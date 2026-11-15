@@ -46,11 +46,11 @@ in one go.
   and play football. In the middle of the farm they dance round the mud
   arena while a mud-wrestling tournament crowns a champion, with flame jets
   and fireworks, and for the party the arena folds into a fire tower on an
-  outdoor rave floor with a DJ stage, lasers and a big wheel. Round it lie
-  the farming lands: a big farmyard, an orchard, a market garden with
-  polytunnels, sunflowers, a vineyard, beehives, pumpkins, wheat and corn.
-  It opens as a village, like a village game: every building and field
-  has a level that grows only from real garden work. There are nine different settings (desert, seaside, snowy mountains,
+  outdoor rave floor with a DJ stage, lasers and a big wheel, with a big
+  farmyard behind it. It opens as a village, like a village game: the
+  garden beds, the waterflow and the mother tree have levels that grow
+  only from real garden work, and the waterflow brings brooks, rivers,
+  waterfalls and a lake as it grows. There are nine different settings (desert, seaside, snowy mountains,
   jungle, a city...), and it can run as a live channel on a TV.
 - 🎈 **Events** for parties, festivals and work days: the next ones on the
   dashboard with one-tap "Going", a QR code and printable poster to invite

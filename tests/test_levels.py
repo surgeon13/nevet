@@ -16,12 +16,14 @@ def test_level_steps():
 
 def test_levels_for_the_farm():
     out = farm_levels.levels()
-    ids = {l["id"] for l in out}
-    assert {"arena", "stage", "garden", "barn", "worms", "orchard", "wheat", "haybarn"} <= ids
+    assert [l["id"] for l in out] == ["garden", "waterflow", "mother"]      # only these three have levels
     for l in out:
-        assert l["view"] in ("village", "fields") and 0 <= l["level"] <= farm_levels.MAX and 0 <= l["pct"] <= 1
+        assert l["view"] == "village" and 0 <= l["level"] <= farm_levels.MAX and 0 <= l["pct"] <= 1
         assert l["grows"] and l["shown"]
         if l["level"] < farm_levels.MAX:
             assert l["next"] > 0 and l["next_shown"]
     by = {l["id"]: l for l in out}
-    assert by["barn"]["level"] >= 1 and by["mother"]["level"] >= 1          # the test farm harvested 1.2 kg and has heroes
+    assert by["mother"]["level"] >= 1 and by["garden"]["level"] >= 1        # the test farm has heroes and plants
+    water = by["waterflow"]
+    assert water["water_now"][0] == "the pond and the pump"                  # the water it has brought so far, and what's next
+    assert water["water_next"] is None or water["water_next"]["level"] > water["level"]

@@ -29,17 +29,16 @@
   var WORLD = WORLDS[D.world] ? D.world : 'classic', WD = WORLDS[WORLD];
   // The farm is open: no fences round it, and its areas are divided by nature (hedges and rows of trees, with gaps
   // where the paths go through). The mud pit is its heart: the arena stands in the very middle of the farm with the
-  // rave's dance field round it and the stage to the north. All round it lie the farming lands: the big farmyard
-  // (beds, garden, barn, pond, windmill) to the north, with the orchard and the mother tree west of it and the market
-  // garden east; the big wheel and a sunflower field west of the dance field, the gladiators' tents and the vineyard
-  // east; the play park south, with the beehives and the pumpkin patch beside it; and wheat, corn and the hay barn
-  // furthest south. When the party starts, the arena folds itself up into a fire tower in the middle of the dance field.
-  // (metres, x to the east, z to the south)
+  // rave's dance field round it and the stage to the north. The big farmyard (beds, garden, barn, pond, windmill) is
+  // to the north, the play park to the south, and open meadows all round: the mother tree west of the yard, the big
+  // wheel and the gladiators' tents beside the dance field, and the farm's water, which grows with its Waterflow level
+  // (see WATER below). A wide band of meadow keeps the world outside well away from the farm. When the party starts,
+  // the arena folds itself up into a fire tower in the middle of the dance field. (metres, x to the east, z to the south)
   var PLAY = { minX: -19.6, maxX: 19.6, minZ: 60, maxZ: 78.4 };      // the play park, south of the dance field
   var PDZ = PLAY.minZ - 16;                                         // (how far south the park moved; its pieces are placed from the old spots)
   var LAND = { minX: -62, maxX: 62, minZ: -40, maxZ: 115 };          // where heroes go (no fence: just the farm's edge), centred on the mud pit
   var HEDGE_X = 20.5;                                  // the rows of hedges and trees between the dance field and the meadows
-  var YARD_X = 31;                                     // ... and between the big farmyard and the orchard and market garden
+  var YARD_X = 31;                                     // ... and along the big farmyard's sides
   var FIRE = V(0, 0, 37.5);                           // the fire pit in the middle of the farm (the mud arena is built round it)
   var FIRE_K = 1.6;                                   // the fire pit, its flames and its glow, bigger than the old yard fire
   var ARENA_N = (D.heroes || []).length;
@@ -57,16 +56,51 @@
   function yz(z) { return YO + (z - YO) * YS; }
   function YV(v) { return V(yx(v.x), (v.y || 0) * YS, yz(v.z)); }
   var FARM_W = { minX: yx(FARM.minX), maxX: yx(FARM.maxX), minZ: yz(FARM.minZ), maxZ: FARM.maxZ };   // the yard on the farm (-30..30, -38..16)
-  var PATH_E = yz(4.5), PATH_W = yz(10);               // the tracks from the yard out to the market garden and the orchard
+  var PATH_E = yz(4.5), PATH_W = yz(10);               // the tracks from the yard out to the east and west meadows
+  // The farm's water grows with its Waterflow level (farm_levels.py: every watering): the yard's pond and pump at
+  // first, then a spring brook into the pond, a lily pond on it, the east river out of the pond, a waterfall at the
+  // spring, the west river past the mother tree, fountains by the dance field, the lake (with a channel from the river
+  // and a jetty at the end of the path), rapids and a second waterfall, a water wheel and, at the very top, a rainbow.
+  // (?water=N on the farm's address shows it at level N.)
+  var WATER_LV = (function () {
+    var q = /[?&]water=(\d+)/.exec(location.search);
+    if (q) return Math.min(20, +q[1]);
+    var l = (D.levels || []).filter(function (x) { return x.id === 'waterflow'; })[0];
+    return l ? l.level : 0;
+  })();
+  var STREAMS = [                                      // [level, name, centre line (from the source), width at the source, at the mouth]
+    [2, 'brook', [[50, -33], [45, -25], [48, -15], [44, -7], [40, -1.3], [36, 4], [31, 7.6], [28.6, 7.8]], 1.2, 2.0],
+    [6, 'east', [[26.4, 12.4], [31.2, 16.2], [36, 22], [40, 34], [37, 47], [42, 60], [38, 74], [44, 90], [40, 104], [46, 118], [43, 131]], 2.6, 4.6],
+    [10, 'west', [[-54, -37], [-50, -28], [-53, -20], [-55, -8], [-52, 7], [-56, 20], [-50, 34], [-55, 50], [-48, 66], [-54, 82], [-49, 98], [-53, 118], [-50, 131]], 2.0, 4.2],
+    [14, 'channel', [[43.2, 93], [32, 95.5], [13.5, 98.5]], 1.8, 2.4]
+  ].filter(function (w) { return w[0] <= WATER_LV; });
+  var POOLS = [                                        // [level, name, x, z, radius east-west, north-south]
+    [4, 'lily', 47.5, -15, 4.6, 3.8], [8, 'plunge', 50, -33, 3.2, 2.8], [16, 'plunge', -54, -37, 3, 2.6],
+    [12, 'fountain', -12.5, 55.6, 2.1, 2.1], [12, 'fountain', 12.5, 55.6, 2.1, 2.1], [14, 'lake', 3, 100.5, 12, 8.6]
+  ].filter(function (w) { return w[0] <= WATER_LV; });
+  var LAKE = POOLS.filter(function (p) { return p[1] === 'lake'; })[0];
+  var WATER_S = [];                                    // points along every stream: {x, z, w (width), st}
+  STREAMS.forEach(function (st) {
+    var c = new THREE.CatmullRomCurve3(st[2].map(function (p) { return V(p[0], 0, p[1]); }), false, 'centripetal');
+    st.curve = c; st.n = Math.max(8, Math.round(c.getLength() / 0.8));
+    c.getSpacedPoints(st.n).forEach(function (p, i) { WATER_S.push({ x: p.x, z: p.z, w: st[3] + (st[4] - st[3]) * i / st.n, st: st }); });
+  });
+  function inWater(x, z, m) {
+    m = m || 0;
+    for (var i = 0; i < WATER_S.length; i++) {
+      var q = WATER_S[i], r = q.w / 2 + m;
+      if (Math.abs(q.x - x) < r && Math.abs(q.z - z) < r && (q.x - x) * (q.x - x) + (q.z - z) * (q.z - z) < r * r) return true;
+    }
+    return POOLS.some(function (p) { var dx = (x - p[2]) / (p[4] + m), dz = (z - p[3]) / (p[5] + m); return dx * dx + dz * dz < 1; });
+  }
   var PATHS = [                                        // every path: [x0, x1, z0, z1]
     [-1.5 * YS, 1.5 * YS, yz(5.75), 18.7],             // from the yard's middle through the arch
     [-18.4, 18.4, 16.7, 18.7],                         // the lane behind the stage
     [-18.4, -16.4, 16.7, 53.5], [16.4, 18.4, 16.7, 53.5],    // down both sides of the dance field
-    [-1.3, 1.3, STAGE_N + 2 * STAGE_HZ, LAND.maxZ - 1],      // from the dance field on through the play park to the wheat and the corn
+    [-1.3, 1.3, STAGE_N + 2 * STAGE_HZ, LAKE ? LAKE[3] - LAKE[5] - 0.3 : PLAY.maxZ],      // from the dance field on through the play park (and on to the lake)
     [LAND.minX + 1.5, -1.4 * YS, PATH_W - 1.6, PATH_W + 1.6], [5.4 * YS, LAND.maxX - 1.5, PATH_E - 1.6, PATH_E + 1.6],   // the yard's tracks east and west
     [-29.5, -18.4, WHEEL.z - 1, WHEEL.z + 1],          // to the big wheel
-    [18.4, 23.6, FIRE.z - 1, FIRE.z + 1],              // to the gladiators' tents
-    [-60.5, 60.5, 80.6, 82.6]                          // the farm track past the beehives and the pumpkins, between the park and the far fields
+    [18.4, 23.6, FIRE.z - 1, FIRE.z + 1]               // to the gladiators' tents
   ];
   function onPath(x, z, m) { m = m || 0; return PATHS.some(function (p) { return x > p[0] - m && x < p[1] + m && z > p[2] - m && z < p[3] + m; }); }
   // The farm blooms with its people (invites.community on the station): the more heroes join, invite friends and
@@ -74,16 +108,7 @@
   var BLOOM = D.community || { level: 0, unlocked: [] }, BL = Math.max(0, Math.min(1, +BLOOM.level || 0));
   function blooms(k) { return (BLOOM.unlocked || []).indexOf(k) >= 0; }
   var PG = { x: 1 + 0.1 * BL, y: 1 + 0.45 * BL };      // how much taller (and a little wider) the plants grow
-  var MOTHER = { x: -46, z: -15 };                     // the farm's mother tree, in a clearing in the orchard west of the yard (never in the way)
-  // The farming lands round the middle (see 'the farming lands' below): [kind, x0, x1, z0, z1]. Heroes walk round the
-  // crops (each field is an obstacle, the orchard's trees one by one).
-  var FIELDS = [
-    ['orchard', -60, -33.5, -38, 3.4], ['market', 33.5, 60, -38, -4.8], ['tunnels', 33.5, 60, 2.4, 13.8],
-    ['sunflowers', -60, -24, 33, 56.6], ['vineyard', 33, 60, 18.6, 56.6],
-    ['hives', -60, -23, 61.5, 78], ['pumpkins', 23, 60, 61.5, 78],
-    ['wheat', -60, -3.4, 84.6, 113], ['corn', 3.4, 34, 84.6, 113], ['haybarn', 37.5, 60, 84.6, 113]
-  ];
-  function inField(x, z, m) { m = m || 0; return FIELDS.some(function (f) { return x > f[1] - m && x < f[2] + m && z > f[3] - m && z < f[4] + m; }); }
+  var MOTHER = { x: -46, z: -15 };                     // the farm's mother tree, in the meadow west of the yard (never in the way)
 
   // seeded random, so the farm looks the same on every visit
   function rng(seed) {
@@ -105,7 +130,7 @@
   controls.dampingFactor = 0.08;
   controls.enablePan = false;
   controls.minDistance = 5;
-  controls.maxDistance = 165;                          // (far enough to see the whole farm, its fields and all)
+  controls.maxDistance = 165;                          // (far enough to see the whole farm and its water)
   controls.maxPolarAngle = 1.36;
   controls.autoRotate = !calm;
   controls.autoRotateSpeed = 0.35;
@@ -217,7 +242,7 @@
   });
   var sky = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 16), skyMat);
   scene.add(sky);
-  scene.fog = new THREE.Fog(SKY.dayHorizon.clone(), WD.fog[0] + 50, WD.fog[1] + 70);   // (the farm is wide: the far fields stay clear)
+  scene.fog = new THREE.Fog(SKY.dayHorizon.clone(), WD.fog[0] + 50, WD.fog[1] + 70);   // (the farm is wide: its far side stays clear)
 
   var hemi = new THREE.HemisphereLight(0xffffff, WD.hemi, 0.62);
   scene.add(hemi);
@@ -269,11 +294,13 @@
   statics.add(YARD);
 
   // ---------------------------------------------------------------- ground
-  var POND = { x: 15.6, z: 10.5 };                    // out east in the yard, by the track to the market garden (yard metres)
+  var POND = { x: 15.6, z: 10.5 };                    // out east in the yard, by the track to the east meadow (yard metres)
   var ANIMALS = [];                                   // worm bins & beds, hives, the chickens, the ducks: 'Animal care' visits them all
   var SEA_Y = -0.38;                                  // the sea's level (the seaside's beach and the island's lagoon)
-  // the box the land around the farm is built round (1 m beyond the farm's edge; farm-worlds.js gets it too)
-  var BOX = { x0: LAND.minX - 1, x1: LAND.maxX + 1, z0: LAND.minZ - 1, z1: LAND.maxZ + 0.2 };
+  // the box the land around the farm is built round (OUT metres of meadow beyond the farm's edge; farm-worlds.js gets
+  // it too, so every setting's hills, trees and scenery stay that far out and the farm reads clearly)
+  var OUT = 16;                                        // the band of open meadow between the farm's edge and the world outside
+  var BOX = { x0: LAND.minX - OUT, x1: LAND.maxX + OUT, z0: LAND.minZ - OUT, z1: LAND.maxZ + OUT };
   function boxDist(x, z, m) {                          // how far beyond the farm (plus a margin m)
     var dx = Math.max(0, x < 0 ? BOX.x0 - x - m : x - BOX.x1 - m), dz = Math.max(0, z < 0 ? BOX.z0 - z - m : z - BOX.z1 - m);
     return Math.sqrt(dx * dx + dz * dz);
@@ -376,7 +403,7 @@
         var inArena = Math.hypot(x - FIRE.x, z - FIRE.z) < CAMP_R + 1.4 || Math.hypot(x - WHEEL.x, z - WHEEL.z) < 3.2 || Math.hypot(x - MOTHER.x, z - MOTHER.z) < 2.2;
         var inPond = Math.hypot(x - yx(POND.x), z - yz(POND.z)) < 4.3 * YS;
         var wet = (WORLD === 'seaside' && z < BOX.z0 - 0.5) || (WORLD === 'island' && hillH(x, z) < 0.02) || (WORLD === 'city' && boxDist(x, z, 0) > 0);
-        if (!inYard && !onAPath && !onStage && !byTents && !inArena && !inPond && !wet && !parkBusy(x, z) && !inField(x, z, 0.3)) return [x, z];
+        if (!inYard && !onAPath && !onStage && !byTents && !inArena && !inPond && !wet && !parkBusy(x, z) && !inWater(x, z, 0.5)) return [x, z];
       }
       return WORLD === 'city' || WORLD === 'island' ? [rr(-58, -40), rr(17, 30)] : [rr(LAND.maxX + 3, LAND.maxX + 20), rr(-18, 30)];
     }
@@ -403,28 +430,25 @@
   var PARK_N = PLAY.minZ - 0.6;                         // the hedge between the dance field and the play park
   var DIVIDE_OBST = [], DIVIDE_TREES = [];
   (function () {
-    var SIDE_S = 79.6;                                 // the hedge south of the park and the fields beside it
-    var rows = [                                       // [x0, z0, x1, z1, gaps: [from, to] along the row]
-      [-YARD_X, LAND.minZ + 0.8, -YARD_X, FARM.maxZ - 0.6, [[PATH_W - 2.1, PATH_W + 2.1]]],     // the yard's west side (the orchard beyond)
-      [YARD_X, LAND.minZ + 0.8, YARD_X, FARM.maxZ - 0.6, [[PATH_E - 2.1, PATH_E + 2.1]]],       // its east side (the market garden)
+    var SIDE_S = 79.6;                                 // the hedge south of the park
+    var rows = [                                       // [x0, z0, x1, z1, gaps: [from, to] along the row] (and wherever water flows through)
+      [-YARD_X, LAND.minZ + 0.8, -YARD_X, FARM.maxZ - 0.6, [[PATH_W - 2.1, PATH_W + 2.1]]],     // the yard's west side (the mother tree beyond)
+      [YARD_X, LAND.minZ + 0.8, YARD_X, FARM.maxZ - 0.6, [[PATH_E - 2.1, PATH_E + 2.1]]],       // its east side
       [-YARD_X + 0.9, FARM.maxZ, YARD_X - 0.9, FARM.maxZ, [[-2.5, 2.5]]],                         // its south side (the arch in the gap)
-      [LAND.minX + 1, FARM.maxZ, -YARD_X - 0.9, FARM.maxZ, [[-47.7, -44.3]]],                      // the orchard / the big wheel's meadow
-      [YARD_X + 0.9, FARM.maxZ, LAND.maxX - 1, FARM.maxZ, [[44.3, 47.7]]],                         // the market garden / the vineyard
       [-HEDGE_X, FARM.maxZ + 0.6, -HEDGE_X, SIDE_S - 0.6, [[WHEEL.z - 1.7, WHEEL.z + 1.7], [68, 71.4]]],   // the dance field and the park, west
       [HEDGE_X, FARM.maxZ + 0.6, HEDGE_X, SIDE_S - 0.6, [[FIRE.z - 1.7, FIRE.z + 1.7], [68, 71.4]]],       // ... and east
       [-HEDGE_X + 0.9, PARK_N, HEDGE_X - 0.9, PARK_N, [[-2.0, 2.0]]],                                   // between the dance field and the play park
-      [LAND.minX + 1, 58.9, -HEDGE_X - 0.9, 58.9, [[-41.7, -38.3]]], [HEDGE_X + 0.9, 58.9, LAND.maxX - 1, 58.9, [[38.3, 41.7]]],   // the sunflowers / the beehives, the vineyard / the pumpkins
-      [LAND.minX + 1, SIDE_S, LAND.maxX - 1, SIDE_S, [[-41.7, -38.3], [-2.0, 2.0], [38.3, 41.7]]]       // the park and the beehives and pumpkins / the farm track and the far fields
+      [-HEDGE_X + 0.9, SIDE_S, HEDGE_X - 0.9, SIDE_S, [[-2.0, 2.0]]]                                    // the park's south side (the path on to the lake)
     ];
     var bushes = [], blooms2 = [];
     rows.forEach(function (row, ri) {
       var alongZ = row[0] === row[2], a0 = alongZ ? row[1] : row[0], a1 = alongZ ? row[3] : row[2], fixed = alongZ ? row[0] : row[1];
-      function gapAt(t) { return row[4].some(function (g) { return t > g[0] && t < g[1]; }); }
+      function gapAt(t) { return row[4].some(function (g) { return t > g[0] && t < g[1]; }) || inWater(alongZ ? fixed : t, alongZ ? t : fixed, 0.7); }
       var trees = [];
       if (alongZ) for (var t = a0 + 3; t < a1 - 1; t += 9) {        // a tree every 9 m on the long rows (not by the barn, the gaps or the tents)
         var nearGap = row[4].some(function (g) { return t > g[0] - 2.6 && t < g[1] + 2.6; });
         var byBarn = fixed < 0 && t > yz(-15) && t < yz(-4), byTents = fixed > 0 && Math.abs(t - FIRE.z) < 9;
-        if (!nearGap && !byBarn && !byTents) { trees.push(t); DIVIDE_TREES.push([fixed, t]); }
+        if (!nearGap && !byBarn && !byTents && !inWater(fixed, t, 2.6)) { trees.push(t); DIVIDE_TREES.push([fixed, t]); }
       }
       var seg0 = null;
       function closeSeg(t) {
@@ -1192,368 +1216,313 @@
   statics = FARM_STATICS;                              // (the yard is built: from here on the cart and the pump are where they stand on the farm)
   CART = YV(CART); PUMP = YV(PUMP);
 
-  // ---------------------------------------------------------------- the farming lands
-  // Round the mud pit and the dance field: the orchard (with the mother tree) and the market garden beside the yard,
-  // the sunflowers and the vineyard beside the dance field, the beehives and the pumpkin patch beside the play park,
-  // and the wheat, the corn and the hay barn furthest south (see FIELDS). The crops are instanced (one draw call each)
-  // and sway in the wind in the vertex shader; the hedges between them are in 'hedges and trees between the areas'.
-  var FIELD_OBST = [];                                 // what heroes walk round: ['c', x, z, r] / ['r', x, z, hw, hd, rotY]
-  var SWAY_T = { value: 0 };                           // the wind's clock (the crops' vertex shader)
+  // ---------------------------------------------------------------- the farm's water (Waterflow)
+  // Built from STREAMS and POOLS (see the top): everything the Waterflow level has brought so far. Streams are ribbons
+  // on the meadow with a bank, stones and reeds, their water a ripple texture that flows downstream; bridges carry the
+  // paths over them, and heroes walk round the rest (WATER_OBST). Reeds and lilies sway in the vertex shader.
+  var WATER_OBST = [];                                 // ['c', x, z, r] / ['p', [[x, z]...]]
+  var SWAY_T = { value: 0 };                           // the wind's clock
   WORLD_ANIM.push(function (now) { SWAY_T.value = now; });
+  var UPV = V(0, 1, 0), M4 = new THREE.Matrix4(), QQ = new THREE.Quaternion(), SV = V(1, 1, 1), PV = V(0, 0, 0), CC = new THREE.Color();
+  function instanced(geo, material, list, colorOf) {  // list: [x, y, z, rotY, scale or [sx, sy, sz]] -> one draw call
+    var im = new THREE.InstancedMesh(geo, material, Math.max(1, list.length));
+    list.forEach(function (it, i) {
+      QQ.setFromAxisAngle(UPV, it[3] || 0);
+      var s = it[4] === undefined ? 1 : it[4];
+      if (Array.isArray(s)) SV.set(s[0], s[1], s[2]); else SV.setScalar(s);
+      M4.compose(PV.set(it[0], it[1], it[2]), QQ, SV); im.setMatrixAt(i, M4);
+      if (colorOf) im.setColorAt(i, CC.set(colorOf(it, i)));
+    });
+    im.count = list.length;
+    scene.add(im);
+    return im;
+  }
+  function mergeGeos(parts) {                          // [[geometry, x, y, z, rotX, rotY, rotZ, sx, sy, sz]] -> one geometry
+    var P = [], N = [], mm = new THREE.Matrix4(), e = new THREE.Euler(), v = V(0, 0, 0), nm = new THREE.Matrix3(), q = new THREE.Quaternion();
+    parts.forEach(function (p) {
+      var g = p[0].index ? p[0].toNonIndexed() : p[0];
+      e.set(p[4] || 0, p[5] || 0, p[6] || 0);
+      mm.compose(V(p[1], p[2], p[3]), q.setFromEuler(e), V(p[7] || 1, p[8] || p[7] || 1, p[9] || p[7] || 1));
+      nm.getNormalMatrix(mm);
+      var pa = g.attributes.position, na = g.attributes.normal;
+      for (var i = 0; i < pa.count; i++) {
+        v.fromBufferAttribute(pa, i).applyMatrix4(mm); P.push(v.x, v.y, v.z);
+        v.fromBufferAttribute(na, i).applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z);
+      }
+    });
+    var out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    out.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+    return out;
+  }
+  function swayCompile(sh) {                           // a slow wave of wind over the farm (on its own x and z, so neighbours sway together)
+    sh.uniforms.uSwayT = SWAY_T;
+    sh.vertexShader = 'uniform float uSwayT;\n' + sh.vertexShader.replace('#include <project_vertex>', [
+      'vec4 mvPosition = vec4( transformed, 1.0 );',
+      '#ifdef USE_INSTANCING',
+      'mvPosition = instanceMatrix * mvPosition;',
+      '#endif',
+      'float swH = max( 0.0, mvPosition.y );',
+      'float sw = sin( uSwayT * 1.3 + mvPosition.x * 0.21 + mvPosition.z * 0.13 ) + 0.35 * sin( uSwayT * 2.1 + mvPosition.x * 0.45 );',
+      'mvPosition.x += sw * 0.045 * swH; mvPosition.z += sw * 0.03 * swH;',
+      'mvPosition = modelViewMatrix * mvPosition;',
+      'gl_Position = projectionMatrix * mvPosition;'].join('\n'));
+  }
+  function swayMat(color) {
+    var m = new THREE.MeshToonMaterial({ color: new THREE.Color(color || '#ffffff') });
+    if (!calm) m.onBeforeCompile = swayCompile;
+    return m;
+  }
   (function () {
-    function F(kind) { return FIELDS.filter(function (f) { return f[0] === kind; })[0]; }
-    function fieldRect(f, pad) { FIELD_OBST.push(['r', (f[1] + f[2]) / 2, (f[3] + f[4]) / 2, (f[2] - f[1]) / 2 + (pad || 0), (f[4] - f[3]) / 2 + (pad || 0), 0]); }
-    function patch(f, color, inset, y) {               // the field's ground (soil, stubble, a meadow)
-      inset = inset || 0;
-      var pm = mesh(new THREE.PlaneGeometry(f[2] - f[1] - 2 * inset, f[4] - f[3] - 2 * inset), color);
-      pm.rotation.x = -PI / 2; pm.position.set((f[1] + f[2]) / 2, y || 0.006, (f[3] + f[4]) / 2);
-      statics.add(pm);
-    }
-    function bigSign(text, x, z, rotY) {               // a field's name board, on two posts
-      var c = textCanvas(text, { px: 46, bg: '#f3e6c8', color: '#4a321c', radius: 12, pad: 24, stroke: '#8a5f3a' });
-      var w = 0.62 * c.width / c.height, g = group([x, 0, z], rotY || 0);
-      [-1, 1].forEach(function (s) { g.add(cyl(0.06, 0.07, 1.75, '#8a5f3a', [s * (w / 2 - 0.12), 0.87, 0], 6)); });
-      var board = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.62), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), side: THREE.DoubleSide }));
-      board.position.set(0, 1.45, 0.07); g.add(board);
-      statics.add(g);
-    }
-    var UP = V(0, 1, 0), m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), sv = V(1, 1, 1), pv = V(0, 0, 0), cc = new THREE.Color();
-    function instanced(geo, material, list, colorOf) { // list: [x, y, z, rotY, scale or [sx, sy, sz]]
-      var im = new THREE.InstancedMesh(geo, material, Math.max(1, list.length));
-      list.forEach(function (it, i) {
-        qq.setFromAxisAngle(UP, it[3] || 0);
-        var s = it[4] === undefined ? 1 : it[4];
-        if (Array.isArray(s)) sv.set(s[0], s[1], s[2]); else sv.setScalar(s);
-        m4.compose(pv.set(it[0], it[1], it[2]), qq, sv); im.setMatrixAt(i, m4);
-        if (colorOf) im.setColorAt(i, cc.set(colorOf(it, i)));
+    if (!STREAMS.length && !POOLS.length) return;
+    var rnd = rng(7070);
+    function rj(a) { return (rnd() - 0.5) * 2 * a; }
+    var BANK = { desert: '#d8c08a', seaside: '#e2cf9e', island: '#e2cf9e', snow: '#e3e9ec', city: '#b8b2a6' }[WORLD] || '#b39c70';
+    var STONE = WORLD === 'desert' ? '#c9a77a' : WORLD === 'snow' ? '#a9b4bc' : '#9aa09a';
+    // the water: soft streaks on blue that flow (v runs downstream, so one offset moves every stream the right way)
+    var wc = document.createElement('canvas'); wc.width = 64; wc.height = 256;
+    var g = wc.getContext('2d');
+    g.fillStyle = '#d2ecff'; g.fillRect(0, 0, 64, 256);
+    for (var i = 0; i < 60; i++) {
+      var x0 = rnd() * 64, y0 = rnd() * 256, len = 10 + rnd() * 34, bend = rj(7), a = 0.3 + rnd() * 0.55, lw = 1 + rnd() * 2.4;
+      [[0, 0], [64, 0], [-64, 0], [0, 256], [0, -256]].forEach(function (o) {
+        g.strokeStyle = 'rgba(255,255,255,' + a + ')'; g.lineWidth = lw; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(x0 + o[0], y0 + o[1]); g.quadraticCurveTo(x0 + bend + o[0], y0 + len / 2 + o[1], x0 + bend * 0.4 + o[0], y0 + len + o[1]); g.stroke();
       });
-      im.count = list.length;
-      scene.add(im);
-      return im;
     }
-    function mergeGeos(parts) {                        // [[geometry, x, y, z, rotX, rotY, rotZ, sx, sy, sz]] -> one geometry
-      var P = [], N = [], mm = new THREE.Matrix4(), e = new THREE.Euler(), v = V(0, 0, 0), nm = new THREE.Matrix3();
-      parts.forEach(function (p) {
-        var g = p[0].index ? p[0].toNonIndexed() : p[0];
-        e.set(p[4] || 0, p[5] || 0, p[6] || 0);
-        mm.compose(V(p[1], p[2], p[3]), qq.setFromEuler(e), V(p[7] || 1, p[8] || p[7] || 1, p[9] || p[7] || 1));
-        nm.getNormalMatrix(mm);
-        var pa = g.attributes.position, na = g.attributes.normal;
-        for (var i = 0; i < pa.count; i++) {
-          v.fromBufferAttribute(pa, i).applyMatrix4(mm); P.push(v.x, v.y, v.z);
-          v.fromBufferAttribute(na, i).applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z);
-        }
-      });
-      var out = new THREE.BufferGeometry();
-      out.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-      out.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
-      return out;
+    var WTEX = new THREE.CanvasTexture(wc); WTEX.wrapS = WTEX.wrapT = THREE.RepeatWrapping;
+    var STILL = WTEX.clone(); STILL.needsUpdate = true; STILL.repeat.set(0.25, 0.25);
+    var FALL = WTEX.clone(); FALL.needsUpdate = true; FALL.repeat.set(1, 1.6);
+    WORLD_ANIM.push(function (now) { if (calm) return; WTEX.offset.y = -((now * 0.3) % 1); FALL.offset.y = (now * 1.5) % 1; STILL.offset.x = (now * 0.01) % 1; });
+    var waterMat = new THREE.MeshToonMaterial({ color: '#58b2e6', map: WTEX, transparent: true, opacity: 0.94 });
+    var stillMat = new THREE.MeshToonMaterial({ color: '#4fa8de', map: STILL, transparent: true, opacity: 0.94 });
+    function ribbon(pts, widths, y, material, uvLen) {  // a flat band along pts of widths[i] (v along it, in uvLen metres)
+      var P = [], U = [], I = [], len = 0;
+      for (var i = 0; i < pts.length; i++) {
+        var a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+        var tx = b.x - a.x, tz = b.z - a.z, tl = Math.hypot(tx, tz) || 1, nx = -tz / tl, nz = tx / tl, w = widths[i] / 2;
+        if (i) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+        P.push(pts[i].x + nx * w, y, pts[i].z + nz * w, pts[i].x - nx * w, y, pts[i].z - nz * w);
+        U.push(0, len / uvLen, 1, len / uvLen);
+        if (i) { var k = i * 2; I.push(k - 2, k, k - 1, k - 1, k, k + 1); }
+      }
+      var geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+      geo.setIndex(I); geo.computeVertexNormals();
+      return new THREE.Mesh(geo, material);
     }
-    // crops sway in the wind: a slow wave across the field (on the farm's own x and z, so neighbours sway together)
-    function swayCompile(sh) {
-      sh.uniforms.uSwayT = SWAY_T;
-      sh.vertexShader = 'uniform float uSwayT;\n' + sh.vertexShader.replace('#include <project_vertex>', [
-        'vec4 mvPosition = vec4( transformed, 1.0 );',
-        '#ifdef USE_INSTANCING',
-        'mvPosition = instanceMatrix * mvPosition;',
-        '#endif',
-        'float swH = max( 0.0, mvPosition.y );',
-        'float sw = sin( uSwayT * 1.3 + mvPosition.x * 0.21 + mvPosition.z * 0.13 ) + 0.35 * sin( uSwayT * 2.1 + mvPosition.x * 0.45 );',
-        'mvPosition.x += sw * 0.045 * swH; mvPosition.z += sw * 0.03 * swH;',
-        'mvPosition = modelViewMatrix * mvPosition;',
-        'gl_Position = projectionMatrix * mvPosition;'].join('\n'));
-    }
-    function swayMat(color) {
-      var m = new THREE.MeshToonMaterial({ color: new THREE.Color(color || '#ffffff') });
-      if (!calm) m.onBeforeCompile = swayCompile;
+    function oval(cx, cz, rx, rz, y, material, seed, wob) {   // a pool with a wobbly shore (uv in 4 m)
+      var shape = new THREE.Shape(), n = 44;
+      for (var i = 0; i <= n; i++) {
+        var a = i / n * TAU, k = 1 + (wob === undefined ? 0.07 : wob) * (Math.sin(a * 3 + seed) + 0.6 * Math.sin(a * 5 + seed * 2.3));
+        var px = Math.cos(a) * rx * k, py = -Math.sin(a) * rz * k;
+        if (i) shape.lineTo(px, py); else shape.moveTo(px, py);
+      }
+      var geo = new THREE.ShapeGeometry(shape, 2), uv = geo.attributes.uv;
+      for (var u = 0; u < uv.count; u++) uv.setXY(u, uv.getX(u) / 4, uv.getY(u) / 4);
+      var m = new THREE.Mesh(geo, material); m.rotation.x = -PI / 2; m.position.set(cx, y, cz);
       return m;
     }
-    var rnd = rng(9090);
-    function rj(a) { return (rnd() - 0.5) * 2 * a; }  // a little jitter
-    var WHITE = 0xffffff;
-
-    // ---- the orchard and the mother tree's clearing (west of the yard)
-    (function () {
-      var f = F('orchard');
-      patch(f, '#8fc267', 0.6);
-      var fruitCols = ['#e0402f', '#f29a2e', '#d8cf3a', '#c7323c'], fruits = [];
-      for (var x = f[1] + 2.5, col = 0; x < f[2] - 1.5; x += 5.4, col++) for (var z = f[3] + 2.6, row = 0; z < f[4] - 1.2; z += 5, row++) {
-        var tx = x + rj(0.4), tz = z + (col % 2) * 2.5 + rj(0.4);
-        if (tz > f[4] - 1.2 || Math.hypot(tx - MOTHER.x, tz - MOTHER.z) < 8.5) continue;     // (the mother tree's clearing)
-        var k = 0.85 + rnd() * 0.3, t = group([tx, 0, tz]), hT = 1.5 * k;
-        t.add(cyl(0.14 * k, 0.2 * k, hT, '#7a5233', [0, hT / 2, 0], 7));
-        t.add(sphere(1.25 * k, col % 2 ? '#4f9a3e' : '#5aa845', [0, hT + 0.75 * k, 0], [1, 0.85, 1], 9));
-        t.add(sphere(0.8 * k, '#4a8f3a', [0.55 * k, hT + 0.35 * k, 0.3 * k], null, 8));
-        t.add(sphere(0.75 * k, '#5fae48', [-0.5 * k, hT + 0.45 * k, -0.35 * k], null, 8));
-        statics.add(outline(t, 1.03));
-        statics.add(blobShadow(1.5 * k, tx, tz));
-        FIELD_OBST.push(['c', tx, tz, 0.45]);
-        var fc = fruitCols[(row + col) % fruitCols.length];
-        for (var fi = 0; fi < 7; fi++) {
-          var a = rnd() * TAU, el = rnd() * 0.9 - 0.15, rr2 = 1.22 * k;
-          fruits.push([tx + Math.cos(a) * Math.cos(el) * rr2, hT + 0.75 * k + Math.sin(el) * rr2 * 0.85, tz + Math.sin(a) * Math.cos(el) * rr2, 0, 1, fc]);
+    function pond(p, banked) {                         // a pool: the bank, then the water
+      if (banked !== false) statics.add(oval(p[2], p[3], p[4] + 1.0, p[5] + 1.0, 0.016, mat(BANK), p[2] * 3, 0.07));
+      scene.add(oval(p[2], p[3], p[4], p[5], 0.034, stillMat, p[2] * 3, 0.07));
+      var pts = [];
+      for (var a = 0; a < 16; a++) pts.push([p[2] + Math.cos(a / 16 * TAU) * p[4] * 0.92, p[3] + Math.sin(a / 16 * TAU) * p[5] * 0.92]);
+      WATER_OBST.push(['p', pts]);
+    }
+    function rock(x, z, s, y, col) {
+      var r = mesh(new THREE.DodecahedronGeometry(s, 0), col || STONE, [x, (y || 0) + s * 0.35, z]);
+      r.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); r.scale.set(1, 0.62 + rnd() * 0.3, 1);
+      statics.add(r);
+      return r;
+    }
+    var reeds = [], heads = [], pads = [], lilies = [];
+    // the streams: bank, water, stones and reeds; bridges where a path crosses
+    STREAMS.forEach(function (st) {
+      var pts = st.curve.getSpacedPoints(st.n), ws = pts.map(function (p, i) { return st[3] + (st[4] - st[3]) * i / st.n; });
+      statics.add(ribbon(pts, ws.map(function (w) { return w + 1.5; }), 0.016, mat(BANK), 3));
+      scene.add(ribbon(pts, ws, 0.032, waterMat, 3.2));
+      var run = [];
+      pts.forEach(function (p, i) {
+        var w = ws[i], path = PATHS.filter(function (r) { return p.x > r[0] - 0.4 && p.x < r[1] + 0.4 && p.z > r[2] - 0.4 && p.z < r[3] + 0.4; })[0];
+        if (path) run.push({ p: p, w: w, path: path, i: i });
+        else {
+          if (run.length) { bridge(run, pts); run = []; }
+          if (i % 2 === 0) WATER_OBST.push(['c', p.x, p.z, w / 2 + 0.25]);
         }
-      }
-      instanced(new THREE.SphereGeometry(0.13, 7, 5), new THREE.MeshToonMaterial({ color: WHITE }), fruits, function (it) { return it[5]; });
-      // fruit crates and a ladder against a tree, by the track
-      [[-36.2, 1.6], [-37.3, 1.9], [-36.7, 1.6, 0.44]].forEach(function (c) {
-        var cr = box(0.7, 0.42, 0.5, '#b07a44', [c[0], (c[2] || 0) + 0.21, c[1]]);
-        statics.add(outline(cr));
-        statics.add(sphere(0.2, '#e0402f', [c[0], (c[2] || 0) + 0.42, c[1]], [1.4, 0.45, 1], 7));
-      });
-      FIELD_OBST.push(['r', -36.7, 1.75, 0.9, 0.4, 0]);
-      bigSign('🍎 Orchard', f[2] - 3, f[4] + 1.4, 0.35);
-    })();
-
-    // ---- the market garden (east of the yard): rows of vegetables, sprinklers
-    (function () {
-      var f = F('market');
-      patch(f, '#7a5236', 0);
-      fieldRect(f, 0.2);
-      var rounds = [], talls = [], z, k = 0;
-      var ROWS = [['round', '#7cc35a', 0.8], ['round', '#9a3f6a', 0.75], ['tall', '#5ab04a', 0.9], ['round', '#5d8f7e', 1.05], ['tall', '#b9d98a', 1.25], ['round', '#a6d26a', 0.85]];
-      for (z = f[3] + 1.2; z < f[4] - 0.8; z += 1.65, k++) {
-        statics.add(box(f[2] - f[1] - 1.6, 0.18, 0.8, '#6b452c', [(f[1] + f[2]) / 2, 0.09, z]));     // the ridge
-        var R0 = ROWS[k % ROWS.length];
-        for (var x = f[1] + 1.3; x < f[2] - 1.1; x += 0.95) (R0[0] === 'round' ? rounds : talls).push([x + rj(0.1), 0.17, z + rj(0.08), rnd() * TAU, R0[2] * (0.85 + rnd() * 0.3), R0[1]]);
-      }
-      var rg = new THREE.IcosahedronGeometry(0.3, 1); rg.scale(1, 0.62, 1); rg.translate(0, 0.16, 0);
-      instanced(rg, swayMat(), rounds, function (it) { return it[5]; });
-      var tg = mergeGeos([[new THREE.ConeGeometry(0.07, 0.62, 4), 0, 0.31, 0], [new THREE.ConeGeometry(0.07, 0.55, 4), 0.09, 0.27, 0.04, 0, 0, -0.35],
-                          [new THREE.ConeGeometry(0.07, 0.55, 4), -0.08, 0.27, -0.05, 0, 0, 0.35]]);
-      instanced(tg, swayMat(), talls, function (it) { return it[5]; });
-      // sprinklers that turn and spray
-      [[f[1] + 7, (f[3] + f[4]) / 2], [(f[1] + f[2]) / 2 + 3, f[3] + 8], [f[2] - 6, f[4] - 7]].forEach(function (sp, i) {
-        statics.add(cyl(0.05, 0.06, 1.1, '#8a8f94', [sp[0], 0.55, sp[1]], 6));
-        var head = group([sp[0], 1.12, sp[1]]);
-        head.add(rot(cyl(0.03, 0.03, 1.1, '#5c7a8f', [0, 0, 0], 5), 0, 0, PI / 2));
-        var spray = new THREE.MeshBasicMaterial({ color: 0x9fdcff, transparent: true, opacity: 0.6, depthWrite: false });
-        [-1, 1].forEach(function (s) {
-          for (var d = 1; d <= 7; d++) { var t = d / 7; head.add(mesh(new THREE.SphereGeometry(0.06 + t * 0.05, 5, 4), spray, [s * (0.5 + t * 2.6), Math.sin(t * PI * 0.8) * 1.2 - t * 0.3, 0])); }
-        });
-        if (NevetHero.merge) NevetHero.merge(head, function () { return false; });
-        scene.add(head);
-        WORLD_ANIM.push(function (now) { head.rotation.y = now * (0.6 + i * 0.15) + i; });
-      });
-      bigSign('🥬 Market garden', f[1] + 3.2, f[4] + 1.5, -0.35);
-    })();
-
-    // ---- polytunnels (tomatoes, peppers, cucumbers), south of the market garden's track
-    (function () {
-      var f = F('tunnels'), L = f[2] - f[1] - 2, cx = (f[1] + f[2]) / 2, R2 = 1.65;
-      var film = new THREE.MeshToonMaterial({ color: 0xf2f6f2, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide });
-      var inside = [], fruit = [];
-      [f[3] + 1.85, (f[3] + f[4]) / 2, f[4] - 1.85].forEach(function (tz, ti) {
-        var cover = mesh(new THREE.CylinderGeometry(R2, R2, L, 16, 1, true, 0, PI), film, [cx, 0, tz]);
-        cover.rotation.z = PI / 2;                       // (the half-round on its side: along the tunnel, the open half down)
-        scene.add(cover);
-        for (var hx = -L / 2; hx <= L / 2 + 0.01; hx += 2.2) {
-          var hoop = mesh(new THREE.TorusGeometry(R2, 0.035, 4, 16, PI), '#dfe5e2', [cx + hx, 0, tz]);
-          hoop.rotation.y = PI / 2; statics.add(hoop);
+        if (i % 3 === 1 && rnd() < 0.55) {            // stones and reeds along the banks
+          var a2 = pts[Math.max(0, i - 1)], b2 = pts[Math.min(pts.length - 1, i + 1)], tl = Math.hypot(b2.x - a2.x, b2.z - a2.z) || 1;
+          var nx = -(b2.z - a2.z) / tl, nz = (b2.x - a2.x) / tl, side = rnd() < 0.5 ? -1 : 1, off = w / 2 + 0.35 + rnd() * 0.4;
+          if (onPath(p.x + nx * side * off, p.z + nz * side * off, 1.2)) return;
+          if (rnd() < 0.4) rock(p.x + nx * side * off, p.z + nz * side * off, 0.22 + rnd() * 0.35);
+          else for (var r2 = 0; r2 < 4; r2++) {
+            var rx = p.x + nx * side * (off + rj(0.25)) + rj(0.35), rz = p.z + nz * side * (off + rj(0.25)) + rj(0.35), h = 0.7 + rnd() * 0.7;
+            reeds.push([rx, 0, rz, rnd() * TAU, [1, h, 1]]);
+            if (r2 % 2 === 0) heads.push([rx, 0, rz, 0, [1, h, 1]]);
+          }
         }
-        statics.add(box(L - 0.6, 0.12, 0.5, '#5b3d27', [cx, 0.06, tz - 0.55])); statics.add(box(L - 0.6, 0.12, 0.5, '#5b3d27', [cx, 0.06, tz + 0.55]));
-        for (var x = cx - L / 2 + 0.8; x < cx + L / 2 - 0.6; x += 0.85) [-0.55, 0.55].forEach(function (dz) {
-          inside.push([x + rj(0.08), 0.1, tz + dz, rnd() * TAU, 0.8 + rnd() * 0.35]);
-          if (rnd() < 0.7) fruit.push([x + rj(0.15), 0.55 + rnd() * 0.5, tz + dz + rj(0.15), 0, 1, ['#e0402f', '#e0402f', '#f2c230', '#5aa845'][(ti + Math.floor(x)) % 4]]);
-        });
-        FIELD_OBST.push(['r', cx, tz, L / 2 + 0.1, R2 + 0.05, 0]);
       });
-      var pg = new THREE.IcosahedronGeometry(0.32, 0); pg.scale(1, 1.6, 1); pg.translate(0, 0.45, 0);
-      instanced(pg, mat('#4f9a3e'), inside);
-      instanced(new THREE.SphereGeometry(0.08, 6, 4), new THREE.MeshToonMaterial({ color: WHITE }), fruit, function (it) { return it[5]; });
-      bigSign('🍅 Polytunnels', f[1] + 3, f[3] - 1.2, 0.3);
-    })();
-
-    // ---- sunflowers (west of the dance field, south of the big wheel)
-    (function () {
-      var f = F('sunflowers'), stems = [], heads = [], hearts = [];
-      patch(f, '#86b85e', 0.4);
-      fieldRect(f, 0.1);
-      for (var x = f[1] + 0.9; x < f[2] - 0.6; x += 1.15) for (var z = f[3] + 0.9; z < f[4] - 0.6; z += 1.2) {
-        var px = x + rj(0.2), pz = z + rj(0.2), h = 1.5 + rnd() * 0.6, face = -0.6 + rj(0.35);   // (they face the sun, south-east)
-        stems.push([px, 0, pz, face, [1, h / 1.8, 1]]);
-        heads.push([px, h, pz, face, 0.9 + rnd() * 0.25]);
-      }
-      var sg = mergeGeos([[new THREE.CylinderGeometry(0.035, 0.05, 1.8, 5), 0, 0.9, 0],
-                          [new THREE.ConeGeometry(0.16, 0.42, 4), 0.14, 0.75, 0, 0, 0, -1.2, 1, 1, 0.25], [new THREE.ConeGeometry(0.15, 0.4, 4), -0.13, 1.1, 0, 0, 0, 1.2, 1, 1, 0.25]]);
-      instanced(sg, swayMat('#4e8f36'), stems);
-      // the heads: petals and a brown heart, tilted towards the sun (baked so they sway with their stems)
-      var petals = new THREE.CylinderGeometry(0.3, 0.3, 0.05, 12); petals.rotateX(PI / 2 - 0.35); petals.translate(0.04, 0.05, 0.12);
-      var heart = new THREE.CylinderGeometry(0.16, 0.16, 0.08, 10); heart.rotateX(PI / 2 - 0.35); heart.translate(0.04, 0.06, 0.15);
-      [petals, heart].forEach(function (g) { g.rotateY(PI / 2); });
-      instanced(petals, swayMat('#f6c623'), heads);
-      instanced(heart, swayMat('#6b3f1f'), heads);
-      bigSign('🌻 Sunflowers', f[2] - 3, f[3] - 1.3, -0.2);
-    })();
-
-    // ---- the vineyard (east of the dance field, behind the gladiators' tents)
-    (function () {
-      var f = F('vineyard'), leaves = [], grapes = [];
-      patch(f, '#a3a55f', 0.3);
-      fieldRect(f, 0.1);
-      for (var x = f[1] + 1.4, r2 = 0; x < f[2] - 0.8; x += 2.7, r2++) {
-        var z0 = f[3] + 1.2, z1 = f[4] - 1.2;
-        for (var z = z0; z <= z1 + 0.01; z += 4.3) statics.add(cyl(0.06, 0.07, 1.6, '#7a5233', [x, 0.8, z], 5));
-        [0.75, 1.35].forEach(function (y) { statics.add(box(0.025, 0.025, z1 - z0, '#5a5a52', [x, y, (z0 + z1) / 2])); });
-        statics.add(box(0.5, 0.75, z1 - z0, '#4f8a37', [x, 1.05, (z0 + z1) / 2]));          // the vines along the wires
-        for (var zz = z0 + 0.3; zz < z1; zz += 0.75) {
-          [-1, 1].forEach(function (s) { leaves.push([x + s * (0.22 + rnd() * 0.08), 0.8 + rnd() * 0.65, zz + rj(0.2), rnd() * TAU, 0.8 + rnd() * 0.4, ['#5aa845', '#4f9a3e', '#6db552'][Math.floor(rnd() * 3)]]); });
-          if (rnd() < 0.55) grapes.push([x + (rnd() < 0.5 ? -1 : 1) * 0.3, 0.72 + rnd() * 0.25, zz + rj(0.2), rnd() * TAU, 0.9 + rnd() * 0.3, r2 % 3 === 2 ? '#c9d65a' : '#6a2f7a']);
-        }
-      }
-      instanced(new THREE.IcosahedronGeometry(0.26, 0), swayMat(), leaves, function (it) { return it[5]; });
-      var bunch = mergeGeos([[new THREE.ConeGeometry(0.12, 0.3, 6), 0, -0.1, 0, PI], [new THREE.SphereGeometry(0.1, 6, 4), 0, 0.02, 0]]);
-      instanced(bunch, new THREE.MeshToonMaterial({ color: WHITE }), grapes, function (it) { return it[5]; });
-      bigSign('🍇 Vineyard', f[1] + 3, f[3] - 1.2, 0.25);
-    })();
-
-    // ---- the beehives in a wildflower meadow (west of the play park)
-    var HIVES = [];
-    (function () {
-      var f = F('hives'), blooms3 = [], stalks = [];
-      patch(f, '#9ccb72', 0.4);
-      for (var i = 0; i < 520; i++) {
-        var x = f[1] + 1 + rnd() * (f[2] - f[1] - 2), z = f[3] + 1 + rnd() * (f[4] - f[3] - 2);
-        if (Math.abs(z - 69.5) < 2.2) continue;            // (the hives' row)
-        stalks.push([x, 0, z, rnd() * TAU, 0.8 + rnd() * 0.6]);
-        blooms3.push([x, 0.42 + rnd() * 0.2, z, 0, 0.8 + rnd() * 0.5, ['#f29bc0', '#f6d743', '#c9a7f2', '#ffffff', '#ff8a65', '#7fb2ff'][i % 6]]);
-      }
-      var stg = new THREE.ConeGeometry(0.05, 0.5, 4); stg.translate(0, 0.25, 0);
-      instanced(stg, swayMat('#5f9e46'), stalks);
-      instanced(new THREE.SphereGeometry(0.09, 6, 4), swayMat(), blooms3, function (it) { return it[5]; });
-      for (var h = 0; h < 7; h++) {
-        var hx = f[1] + 4 + h * ((f[2] - f[1] - 8) / 6), hz = 69.5, g = group([hx, 0, hz], rj(0.15));
-        g.add(box(1.0, 0.3, 0.8, '#6b4a2b', [0, 0.15, 0]));
-        g.add(box(0.85, 0.45, 0.7, ['#f6f1e4', '#f2d16b', '#cfe3f2', '#f6f1e4'][h % 4], [0, 0.53, 0]));
-        g.add(box(0.85, 0.4, 0.7, ['#f2d16b', '#f6f1e4', '#f6f1e4', '#f7c6d9'][h % 4], [0, 0.96, 0]));
-        g.add(box(1.0, 0.1, 0.85, '#8a8f94', [0, 1.21, 0]));
-        g.add(box(0.3, 0.05, 0.04, '#3c2a1e', [0, 0.38, 0.36]));
-        statics.add(outline(g));
-        FIELD_OBST.push(['c', hx, hz, 0.75]);
-        HIVES.push(V(hx, 0, hz));
-      }
-      bigSign('🐝 Beehives', f[2] - 3, f[3] - 1.2, -0.25);
-    })();
-    var beeMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 5, 4), mat('#f2c230'), HIVES.length * 4);
-    scene.add(beeMesh);
-    WORLD_ANIM.push(function (now, dt, n) {
-      beeMesh.visible = n < 0.6;
-      if (!beeMesh.visible) return;
-      for (var i = 0; i < HIVES.length * 4; i++) {
-        var hv = HIVES[i >> 2], a = now * (1.6 + (i % 4) * 0.35) + i * 1.7, r = 0.7 + (i % 4) * 0.35;
-        m4.makeTranslation(hv.x + Math.cos(a) * r, 1.0 + Math.sin(a * 1.9 + i) * 0.35, hv.z + Math.sin(a) * r);
-        beeMesh.setMatrixAt(i, m4);
-      }
-      beeMesh.instanceMatrix.needsUpdate = true;
+      if (run.length) bridge(run, pts);
+      st.pts = pts; st.ws = ws;
     });
-
-    // ---- the pumpkin patch (east of the play park)
-    (function () {
-      var f = F('pumpkins'), pumpkins = [], leaves = [];
-      patch(f, '#6e5236', 0.2);
-      fieldRect(f, 0.1);
-      for (var i = 0; i < 380; i++) {
-        var x = f[1] + 0.8 + rnd() * (f[2] - f[1] - 1.6), z = f[3] + 0.8 + rnd() * (f[4] - f[3] - 1.6);
-        leaves.push([x, 0.08, z, rnd() * TAU, 0.8 + rnd() * 0.6]);
-        if (i % 3 === 0) pumpkins.push([x + rj(0.4), 0, z + rj(0.4), rnd() * TAU, 0.75 + rnd() * 0.7, ['#f08a24', '#e9771a', '#f4a13a', '#f6d743', '#7fae5a'][Math.floor(rnd() * rnd() * 5)]]);
-      }
-      var lg = new THREE.IcosahedronGeometry(0.42, 0); lg.scale(1, 0.32, 1);
-      instanced(lg, swayMat('#5a9e3e'), leaves);
-      var pg = new THREE.SphereGeometry(0.34, 12, 8); pg.scale(1, 0.72, 1); pg.translate(0, 0.24, 0);
-      instanced(pg, new THREE.MeshToonMaterial({ color: WHITE }), pumpkins, function (it) { return it[5]; });
-      instanced(new THREE.CylinderGeometry(0.03, 0.04, 0.14, 5).translate(0, 0.52, 0), mat('#5a3d22'), pumpkins);
-      var sc = group([(f[1] + f[2]) / 2 + 4, 0, (f[3] + f[4]) / 2]);          // a scarecrow keeps the crows off
-      sc.add(cyl(0.06, 0.06, 2.4, '#7a5233', [0, 1.2, 0], 6)); sc.add(box(1.8, 0.1, 0.1, '#7a5233', [0, 1.75, 0]));
-      sc.add(cyl(0.32, 0.38, 0.9, '#c0503a', [0, 1.55, 0], 10)); sc.add(sphere(0.3, '#f08a24', [0, 2.3, 0]));
-      sc.add(cone(0.42, 0.55, '#3c2a1e', [0, 2.75, 0], 10));
-      statics.add(outline(sc));
-      bigSign('🎃 Pumpkin patch', f[1] + 3.5, f[3] - 1.2, 0.25);
-    })();
-
-    // ---- wheat and corn (furthest south, either side of the path), and the hay barn with its pond
-    (function () {
-      var w = F('wheat'), c = F('corn'), clumps = [], corn = [], cobs = [];
-      patch(w, '#cfa955', 0.2); patch(c, '#6e5236', 0.2);
-      fieldRect(w, 0.1); fieldRect(c, 0.1);
-      for (var x = w[1] + 0.6; x < w[2] - 0.4; x += 1.05) for (var z = w[3] + 0.6; z < w[4] - 0.4; z += 1.05)
-        clumps.push([x + rj(0.25), 0, z + rj(0.25), rnd() * TAU, [1, 0.85 + rnd() * 0.35, 1], ['#e3c25a', '#d9b24a', '#eccf6e', '#cfa54a'][Math.floor(rnd() * 4)]]);
-      var parts = [];
-      [[0, 0], [0.16, 0.1], [-0.1, 0.15]].forEach(function (o, i) {
-        parts.push([new THREE.ConeGeometry(0.03, 1.0, 3), o[0], 0.5, o[1], 0, 0, (i - 1) * 0.1]);
-        parts.push([new THREE.OctahedronGeometry(0.06, 0), o[0] - (i - 1) * 0.05, 1.02, o[1], 0, 0, 0, 1, 2.6, 1]);
+    function bridge(run, pts) {                        // a wooden footbridge carrying the path over the water
+      var mid = run[Math.floor(run.length / 2)], r = mid.path, alongX = (r[1] - r[0]) > (r[3] - r[2]);
+      var pw = alongX ? r[3] - r[2] : r[1] - r[0], cx = alongX ? mid.p.x : (r[0] + r[1]) / 2, cz = alongX ? (r[2] + r[3]) / 2 : mid.p.z;
+      var a = pts[Math.max(0, mid.i - 2)], b = pts[Math.min(pts.length - 1, mid.i + 2)], tl = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      var across = Math.abs(alongX ? (b.z - a.z) / tl : (b.x - a.x) / tl);       // how squarely the stream meets the path
+      var L = Math.min(10, (mid.w + 1.6) / Math.max(0.35, across) + 1.2), Wd = pw + 0.5;
+      var bg = group([cx, 0, cz], alongX ? 0 : PI / 2);
+      for (var k = 0; k < Math.round(L / 0.42); k++) bg.add(box(0.38, 0.1, Wd, k % 2 ? '#a8743f' : '#9a6a38', [-L / 2 + 0.21 + k * 0.42, 0.13 + Math.sin(k / Math.round(L / 0.42) * PI) * 0.25, 0]));
+      [-1, 1].forEach(function (sd) {
+        for (var px = -L / 2 + 0.2; px <= L / 2 - 0.1; px += L / 4) bg.add(box(0.1, 0.8, 0.1, '#7a5233', [px, 0.6 + Math.sin((px / L + 0.5) * PI) * 0.25, sd * (Wd / 2 - 0.06)]));
+        bg.add(box(L - 0.2, 0.07, 0.08, '#8a5f3a', [0, 1.0 + 0.15, sd * (Wd / 2 - 0.06)]));
       });
-      instanced(mergeGeos(parts), swayMat(), clumps, function (it) { return it[5]; });
-      for (var cx = c[1] + 0.8; cx < c[2] - 0.5; cx += 1.25) for (var cz = c[3] + 0.7; cz < c[4] - 0.5; cz += 0.95) {
-        var hh = 0.9 + rnd() * 0.25, ry = rnd() * TAU, kx = cx + rj(0.12), kz = cz + rj(0.12);
-        corn.push([kx, 0, kz, ry, [1, hh, 1]]);
-        if (rnd() < 0.6) cobs.push([kx, 0, kz, ry, [1, hh, 1]]);
+      statics.add(outline(bg));
+    }
+    // the spring, or (from level 8) the waterfall where the brook begins; (from 16) one at the west river's head too
+    function waterfall(cx, cz, toX, toZ, H) {          // a cliff of rocks with water falling into the pool at its foot
+      var ang = Math.atan2(toX - cx, toZ - cz), dx = Math.sin(ang), dz = Math.cos(ang), sx = Math.cos(ang), sz = -Math.sin(ang);
+      for (var t = 0; t < 3; t++) for (var k = -2; k <= 2; k++) {
+        var s = 1.5 + rnd() * 0.9 - t * 0.25;
+        rock(cx + sx * k * 1.6 - dx * t * 0.5 + rj(0.3), cz + sz * k * 1.6 - dz * t * 0.5 + rj(0.3), s, t * H / 3.4);
       }
-      var cg = mergeGeos([[new THREE.CylinderGeometry(0.035, 0.05, 2.1, 5), 0, 1.05, 0],
-                          [new THREE.ConeGeometry(0.12, 0.9, 4), 0.22, 0.95, 0, 0, 0, -1.0, 1, 1, 0.3], [new THREE.ConeGeometry(0.12, 0.9, 4), -0.22, 1.35, 0, 0, 0, 1.0, 1, 1, 0.3],
-                          [new THREE.ConeGeometry(0.1, 0.8, 4), 0, 1.6, 0.2, 1.0, 0, 0, 1, 1, 0.3], [new THREE.ConeGeometry(0.06, 0.45, 4), 0, 2.3, 0]]);
-      instanced(cg, swayMat('#5d9c3e'), corn);
-      var cob = mergeGeos([[new THREE.CylinderGeometry(0.06, 0.05, 0.32, 6), 0.09, 1.25, 0, 0, 0, -0.35]]);
-      instanced(cob, swayMat('#f2cf43'), cobs);
-      bigSign('🌾 Wheat', w[2] - 3, w[3] - 1.2, 0.1);
-      bigSign('🌽 Corn', c[1] + 3, c[3] - 1.2, -0.1);
-      // the hay barn: a big roof on posts over the hay, round bales, a pond with a wind pump
-      var hb = F('haybarn'), bx = (hb[1] + hb[2]) / 2, bz = hb[3] + 6.5, g = group([bx, 0, bz]), BW = 15, BD = 8, BH = 4.2;
-      for (var px = -BW / 2; px <= BW / 2 + 0.01; px += BW / 4) [-1, 1].forEach(function (s) { g.add(box(0.28, BH, 0.28, '#7a5233', [px, BH / 2, s * BD / 2])); });
-      [-1, 1].forEach(function (s) { g.add(rot(box(BW + 1.2, 0.18, BD / 2 + 1.0, '#a8423a', [0, BH + 0.9, s * (BD / 4 + 0.35)]), s * 0.42, 0, 0)); });
-      for (var hx = -BW / 2 + 1.3; hx < BW / 2 - 1; hx += 2.05) for (var hy = 0; hy < 3 - (Math.abs(hx) > 4 ? 1 : 0); hy++) g.add(box(1.9, 0.85, 3.4, hy % 2 ? '#e1c25f' : '#d6b450', [hx, 0.43 + hy * 0.86, -0.4 + (hy % 2) * 0.3]));
-      statics.add(outline(g));
-      statics.add(blobShadow(7.5, bx, bz));
-      FIELD_OBST.push(['r', bx, bz, BW / 2 + 0.4, BD / 2 + 0.4, 0]);
-      for (var b = 0; b < 9; b++) {
-        var ba = rnd() * TAU, bxx = bx - 6 + rnd() * 12, bzz = bz + 7 + rnd() * 6;
-        var bale = cyl(0.75, 0.75, 1.2, '#e1c25f', [bxx, 0.75, bzz], 14); bale.rotation.set(0, ba, PI / 2); bale.rotation.order = 'YXZ';
-        statics.add(outline(bale));
-        FIELD_OBST.push(['c', bxx, bzz, 0.95]);
+      rock(cx - dx * 1.4, cz - dz * 1.4, 1.7, H * 0.72); rock(cx - dx * 0.8 + sx * 1.4, cz - dz * 0.8 + sz * 1.4, 1.4, H * 0.6);
+      var fall = new THREE.Mesh(new THREE.PlaneGeometry(1.9, H), new THREE.MeshBasicMaterial({ color: '#d8f1ff', map: FALL, transparent: true, opacity: 0.86, side: THREE.DoubleSide, depthWrite: false }));
+      fall.position.set(cx + dx * 1.1, H / 2 + 0.1, cz + dz * 1.1); fall.rotation.y = ang;
+      scene.add(fall);
+      var foam = [];
+      for (var f = 0; f < 6; f++) { var fm = sphere(0.35 + rnd() * 0.3, '#ffffff', [cx + dx * 1.7 + sx * rj(0.9), 0.15, cz + dz * 1.7 + sz * rj(0.9)], [1, 0.45, 1], 7); scene.add(fm); foam.push(fm); }
+      WORLD_ANIM.push(function (now) { foam.forEach(function (fm, i) { var k2 = 0.85 + 0.25 * Math.sin(now * 4 + i * 1.7); fm.scale.set(k2, 0.45 * k2, k2); }); });
+      WATER_OBST.push(['c', cx - dx * 0.6, cz - dz * 0.6, 3.6]);
+    }
+    POOLS.forEach(function (p) {
+      if (p[1] === 'fountain') return;
+      pond(p);
+      if (p[1] === 'plunge') {
+        if (p[2] > 0) waterfall(p[2] + 2.2, p[3] - 3.4, p[2], p[3], 6.5);
+        else waterfall(p[2] - 2.0, p[3] - 3.2, p[2], p[3], 5.4);
       }
-      var pondX = bx + 2, pondZ = hb[4] - 6.5;
-      var shore = mesh(new THREE.CircleGeometry(5.2, 30), '#d9c79a'); shore.rotation.x = -PI / 2; shore.position.set(pondX, 0.012, pondZ); statics.add(shore);
-      var water = mesh(new THREE.CircleGeometry(4.6, 30), '#5fb3e0'); water.rotation.x = -PI / 2; water.position.set(pondX, 0.028, pondZ); statics.add(water);
-      for (var r3 = 0; r3 < 12; r3++) { var ra = r3 / 12 * TAU + rj(0.2); statics.add(cyl(0.03, 0.04, 1.1 + rnd() * 0.4, '#6d9a3c', [pondX + Math.cos(ra) * 4.8, 0.55, pondZ + Math.sin(ra) * 4.8], 5)); }
-      FIELD_OBST.push(['c', pondX, pondZ, 5.0]);
-      var wp = group([pondX - 6.8, 0, pondZ - 1.5]);              // the wind pump that fills the pond
-      [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]].forEach(function (l) { wp.add(rot(box(0.1, 6.2, 0.1, '#8a8f94', [l[0] * 0.55, 3.1, l[1] * 0.55]), l[1] * 0.1, 0, -l[0] * 0.1)); });
-      var fan = group([0, 6.3, 0.35]);
-      for (var bl = 0; bl < 12; bl++) { var arm = group(); arm.rotation.z = bl / 12 * TAU; arm.add(box(0.14, 1.1, 0.03, '#f4efe4', [0, 0.75, 0])); fan.add(arm); }
-      fan.add(rot(cyl(0.12, 0.12, 0.2, '#5a3d22', [0, 0, 0], 8), PI / 2));
-      wp.add(fan); wp.add(box(0.06, 0.6, 1.0, '#c0503a', [0, 6.3, -0.6]));
-      outline(wp);
-      if (NevetHero.merge) NevetHero.merge(wp, function (o) { return o === fan; });
-      scene.add(wp);
-      FIELD_OBST.push(['c', pondX - 6.8, pondZ - 1.5, 0.7]);
-      WORLD_ANIM.push(function (now) { fan.rotation.z = -now * 1.1; });
-      bigSign('🏚️ Hay barn', hb[1] + 3, hb[3] - 1.2, -0.15);
-    })();
-
-    // ---- a little tractor going up and down the farm track between the park and the far fields
-    (function () {
-      var t = group(), body = group(); t.add(body);
-      body.add(box(1.5, 0.7, 0.95, '#d8402f', [0.2, 0.85, 0]));
-      body.add(box(0.75, 0.9, 0.95, '#d8402f', [-0.45, 1.6, 0]));
-      body.add(box(0.7, 0.55, 0.85, '#bfe6f0', [-0.45, 1.65, 0]));
-      body.add(box(0.85, 0.08, 1.05, '#2f3a40', [-0.45, 2.1, 0]));
-      body.add(cyl(0.06, 0.06, 0.6, '#2f3a40', [0.7, 1.5, 0.25], 6));
-      var wheels = [];
-      [[-0.55, 0.62, 0.6], [0.75, 0.38, 0.42]].forEach(function (w2) {
-        [-1, 1].forEach(function (s) { var wh = cyl(w2[1], w2[1], 0.28, '#2f3a40', [w2[0], w2[1], s * w2[2]], 14); wh.rotation.x = PI / 2; t.add(wh); wheels.push(wh);
-                                       t.add(rot(cyl(w2[1] * 0.45, w2[1] * 0.45, 0.3, '#f2c230', [w2[0], w2[1], s * w2[2]], 8), PI / 2)); });
-      });
-      outline(body, 1.03);
-      if (NevetHero.merge) NevetHero.merge(t, function (o) { return o === body || wheels.indexOf(o) >= 0; });
-      scene.add(t);
-      var T0 = -54, T1 = 54, Z = 81.6;
+      var n = p[1] === 'lake' ? 26 : p[1] === 'lily' ? 16 : 0;
+      for (var k = 0; k < n; k++) {                    // lily pads, some in flower
+        var a = rnd() * TAU, rr2 = 0.35 + rnd() * 0.55;
+        if (p[1] === 'lake' && Math.abs(Math.cos(a)) < 0.25 && Math.sin(a) < 0) continue;   // (not by the jetty)
+        var lx = p[2] + Math.cos(a) * p[4] * rr2, lz = p[3] + Math.sin(a) * p[5] * rr2;
+        pads.push([lx, 0.045, lz, rnd() * TAU, 0.7 + rnd() * 0.6]);
+        if (rnd() < 0.4) lilies.push([lx + 0.1, 0.1, lz, 0, 0.8 + rnd() * 0.4, rnd() < 0.5 ? '#ff9fc4' : '#fff6fb']);
+      }
+    });
+    var brook = STREAMS.filter(function (st) { return st[1] === 'brook'; })[0];
+    if (brook && !POOLS.some(function (p) { return p[1] === 'plunge' && p[2] > 0; })) {     // the spring: a ring of stones, water bubbling up
+      var sp = brook[2][0], bub = [];
+      for (var k = 0; k < 9; k++) rock(sp[0] + Math.cos(k / 9 * TAU) * 1.5, sp[1] + Math.sin(k / 9 * TAU) * 1.3, 0.35 + rnd() * 0.3);
+      scene.add(oval(sp[0], sp[1], 1.25, 1.05, 0.034, stillMat, 5, 0.05));
+      for (var b = 0; b < 4; b++) { var bb = sphere(0.18, '#ffffff', [sp[0] + rj(0.4), 0.08, sp[1] + rj(0.35)], [1, 0.5, 1], 7); scene.add(bb); bub.push(bb); }
+      WORLD_ANIM.push(function (now) { bub.forEach(function (bb, i) { var k2 = Math.max(0.05, Math.sin(now * 3 + i * 1.9)); bb.scale.set(k2, 0.5 * k2, k2); }); });
+      WATER_OBST.push(['c', sp[0], sp[1], 1.8]);
+    }
+    // fountains by the dance field (level 12)
+    var drops = [];
+    POOLS.filter(function (p) { return p[1] === 'fountain'; }).forEach(function (p) {
+      var fg = group([p[2], 0, p[3]]);
+      fg.add(cyl(p[4], p[4] + 0.12, 0.55, '#c9c2b4', [0, 0.27, 0], 20));
+      fg.add(cyl(0.3, 0.38, 1.5, '#d8d1c3', [0, 0.75, 0], 10));
+      fg.add(cyl(0.75, 0.35, 0.3, '#c9c2b4', [0, 1.55, 0], 14));
+      fg.add(sphere(0.18, '#d8d1c3', [0, 1.85, 0]));
+      statics.add(outline(fg));
+      var wd = mesh(new THREE.CylinderGeometry(p[4] - 0.18, p[4] - 0.18, 0.04, 20), stillMat, [p[2], 0.5, p[3]]); scene.add(wd);
+      for (var j = 0; j < 8; j++) for (var d = 0; d < 7; d++) drops.push({ c: p, a: j / 8 * TAU + 0.2, d: d });
+      WATER_OBST.push(['c', p[2], p[3], p[4] + 0.35]);
+    });
+    if (drops.length) {
+      var dropMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 6, 4), new THREE.MeshBasicMaterial({ color: 0xbfe7ff, transparent: true, opacity: 0.85 }), drops.length);
+      scene.add(dropMesh);
       WORLD_ANIM.push(function (now) {
-        var L = T1 - T0, u = (now * 2.2) % (2 * L), back = u > L, x = back ? T1 - (u - L) : T0 + u;
-        t.position.set(x, 0, Z + (back ? 0.45 : -0.45));
-        t.rotation.y = back ? PI : 0;
-        wheels.forEach(function (wh, i) { wh.rotation.y = 0; wh.rotation.z = 0; wh.rotation.x = PI / 2; wh.rotateY(-now * 2.2 / (i < 2 ? 0.62 : 0.38)); });
-        body.position.y = Math.abs(Math.sin(now * 9)) * 0.03;
+        drops.forEach(function (dr, i) {
+          var t = ((calm ? 0.3 : now * 0.9) + dr.d / 7) % 1, r = 0.2 + t * 1.45;
+          M4.makeTranslation(dr.c[2] + Math.cos(dr.a) * r, 1.85 + 1.5 * t - 2.7 * t * t, dr.c[3] + Math.sin(dr.a) * r);
+          dropMesh.setMatrixAt(i, M4);
+        });
+        dropMesh.instanceMatrix.needsUpdate = true;
       });
-    })();
+    }
+    // the lake (level 14): an island with a tree, a jetty at the end of the path, a little rowing boat
+    if (LAKE) {
+      var ix = LAKE[2] + 4.5, iz = LAKE[3] + 2.5;
+      statics.add(sphere(2.6, WD.ground ? WD.ground[0] : '#8cc76a', [ix, -1.1, iz], [1, 0.62, 0.85], 14));
+      statics.add(cyl(0.18, 0.25, 2.4, '#7a5233', [ix, 1.6, iz], 7));
+      statics.add(outline(sphere(1.35, '#4f9a3e', [ix, 3.2, iz], [1, 0.85, 1], 10), 1.04));
+      rock(ix + 1.8, iz + 0.6, 0.45); rock(ix - 1.5, iz - 0.4, 0.38);
+      var jz0 = LAKE[3] - LAKE[5] - 0.5, jz1 = jz0 + 5.2, jg = group();     // (the jetty, where the path ends: x = 0)
+      for (var z2 = jz0; z2 < jz1; z2 += 0.42) jg.add(box(1.8, 0.09, 0.38, z2 % 0.84 < 0.42 ? '#a8743f' : '#9a6a38', [0, 0.28, z2]));
+      [-1, 1].forEach(function (sd) { for (var z3 = jz0 + 1; z3 <= jz1; z3 += 2) jg.add(cyl(0.08, 0.09, 0.9, '#7a5233', [sd * 0.85, 0.1, z3], 6)); });
+      statics.add(outline(jg));
+      var boat = group(), hull = group(); boat.add(hull);
+      hull.add(box(2.2, 0.38, 0.95, '#c0503a', [0, 0.2, 0])); hull.add(box(1.9, 0.08, 0.75, '#e9d3a5', [0, 0.36, 0]));
+      hull.add(rot(box(0.95, 0.38, 0.95, '#c0503a', [1.2, 0.2, 0]), 0, PI / 4, 0)); hull.add(box(0.12, 0.1, 0.9, '#7a5233', [-0.2, 0.42, 0]));
+      [-1, 1].forEach(function (sd) { hull.add(rot(box(1.4, 0.05, 0.08, '#8a5f3a', [0, 0.45, sd * 0.6]), 0, sd * 0.35, 0)); });
+      outline(hull, 1.04);
+      scene.add(boat);
+      WORLD_ANIM.push(function (now) {
+        var a = (calm ? 1 : now * 0.06), bx = LAKE[2] - 2 + Math.cos(a) * LAKE[4] * 0.45, bz = LAKE[3] + Math.sin(a) * LAKE[5] * 0.38;
+        boat.position.set(bx, 0.02, bz); boat.rotation.y = -a + PI;
+        hull.rotation.z = Math.sin(now * 1.3) * 0.04; hull.rotation.x = Math.sin(now * 0.9) * 0.03;
+      });
+    }
+    // rapids on the west river (level 16): white water tumbling over stones
+    var west = STREAMS.filter(function (st) { return st[1] === 'west'; })[0], foamList = [];
+    if (west && WATER_LV >= 16) {
+      for (var i2 = Math.round(west.n * 0.3); i2 < Math.round(west.n * 0.5); i2 += 2) {
+        var p2 = west.pts[i2], w2 = west.ws[i2];
+        if (onPath(p2.x, p2.z, 1)) continue;
+        if (i2 % 4 === 0) rock(p2.x + rj(w2 * 0.3), p2.z + rj(w2 * 0.3), 0.3 + rnd() * 0.25, -0.05, '#7d837d');
+        for (var f2 = 0; f2 < 2; f2++) foamList.push([p2.x + rj(w2 * 0.4), 0.06, p2.z + rj(w2 * 0.4), rnd() * TAU, 0.6 + rnd() * 0.6]);
+      }
+      var fg2 = new THREE.SphereGeometry(0.3, 7, 4); fg2.scale(1, 0.25, 1.5);
+      var foamMesh = instanced(fg2, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 }), foamList);
+      WORLD_ANIM.push(function (now) {
+        if (calm) return;
+        foamList.forEach(function (f, i) {
+          var k2 = f[4] * (0.75 + 0.3 * Math.sin(now * 5 + i * 1.3));
+          QQ.setFromAxisAngle(UPV, f[3]); SV.set(k2, k2, k2); M4.compose(PV.set(f[0], f[1], f[2]), QQ, SV); foamMesh.setMatrixAt(i, M4);
+        });
+        foamMesh.instanceMatrix.needsUpdate = true;
+      });
+    }
+    // a water wheel and its mill on the east river (level 18)
+    var east = STREAMS.filter(function (st) { return st[1] === 'east'; })[0];
+    if (east && WATER_LV >= 18) {
+      var wi = Math.round(east.n * 0.22), wp = east.pts[wi], ww = east.ws[wi];
+      var wa = east.pts[wi - 2], wb = east.pts[wi + 2], wl = Math.hypot(wb.x - wa.x, wb.z - wa.z) || 1, tx = (wb.x - wa.x) / wl, tz = (wb.z - wa.z) / wl;
+      var nx = tz, nz = -tx;                            // (across the river, towards the west bank)
+      var wheel = group([wp.x + nx * (ww / 2 - 0.5), 1.6, wp.z + nz * (ww / 2 - 0.5)]), spin = group(); wheel.add(spin);
+      wheel.rotation.y = Math.atan2(tx, tz) + PI / 2;
+      spin.add(mesh(new THREE.TorusGeometry(2.1, 0.12, 6, 24), '#7a5233'));
+      for (var k3 = 0; k3 < 12; k3++) { var arm = group(); arm.rotation.z = k3 / 12 * TAU; arm.add(box(0.12, 2.1, 0.1, '#8a5f3a', [0, 1.05, 0])); arm.add(box(0.55, 0.12, 0.7, '#a8743f', [0, 2.15, 0])); spin.add(arm); }
+      spin.add(rot(cyl(0.25, 0.25, 0.9, '#5a3d22', [0, 0, 0], 10), PI / 2));
+      outline(spin, 1.03);
+      scene.add(wheel);
+      WORLD_ANIM.push(function (now) { spin.rotation.z = -now * 0.7; });
+      var hx = wp.x + nx * (ww / 2 + 2.4), hz = wp.z + nz * (ww / 2 + 2.4), mill = group([hx, 0, hz], Math.atan2(tx, tz));
+      mill.add(box(3.4, 2.5, 3.0, '#e9dcc0', [0, 1.25, 0])); mill.add(rot(box(3.8, 0.16, 2.0, '#8a4b2a', [0, 2.95, 0.72]), 0.62, 0, 0)); mill.add(rot(box(3.8, 0.16, 2.0, '#8a4b2a', [0, 2.95, -0.72]), -0.62, 0, 0));
+      mill.add(box(0.7, 1.3, 0.06, '#7a5233', [0, 0.65, 1.52])); mill.add(box(0.6, 0.55, 0.06, '#bfe6f0', [1.0, 1.5, 1.52]));
+      statics.add(outline(mill));
+      WATER_OBST.push(['c', hx, hz, 2.3]);
+    }
+    // and at the top (level 20), a rainbow over the waterfall in the daytime
+    if (WATER_LV >= 20) {
+      var bow = group([49, 0, -31]), cols = ['#ff4b4b', '#ff9a3c', '#ffe14d', '#5ad66a', '#4fa7ff', '#8d6bff'];
+      cols.forEach(function (c, i) { bow.add(mesh(new THREE.TorusGeometry(13 - i * 0.55, 0.3, 6, 48, PI), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide }))); });
+      scene.add(bow);
+      WORLD_ANIM.push(function (now, dt, n) { bow.visible = n < 0.5; });
+    }
+    var reedGeo = new THREE.ConeGeometry(0.035, 1.0, 4); reedGeo.translate(0, 0.5, 0);
+    instanced(reedGeo, swayMat('#5f8f3a'), reeds);
+    var headGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.2, 6); headGeo.translate(0, 0.92, 0);
+    instanced(headGeo, swayMat('#6b4426'), heads);
+    var padGeo = new THREE.CircleGeometry(0.42, 12, 0.4, TAU - 0.8); padGeo.rotateX(-PI / 2);
+    if (pads.length) instanced(padGeo, mat('#4f9a3e'), pads);
+    if (lilies.length) instanced(new THREE.ConeGeometry(0.14, 0.18, 6), new THREE.MeshToonMaterial({ color: 0xffffff }), lilies, function (it) { return it[5]; });
   })();
 
   // The campfire in the middle of the farm (the mud arena is built round it): a ring of big stones, a tepee
@@ -2613,9 +2582,11 @@
   // scamper off when a hero comes close.
   var rabbits = [];
   (function () {
-    var homes = [[-60, -22, 17, 32], [22, 32, 17, 58], [-60, -22, 57.5, 60.6], [22, 60, 57.5, 60.6]];    // the meadows and the field edges
+    var homes = [[-60, -22, 17, 56], [24, 34, 17, 58], [-60, -22, 60, 78], [24, 60, 60, 78]];    // the meadows (round the water: see below)
     for (var i = 0; i < 8; i++) {
-      var hm = homes[i % 4], fur = ['#f4efe6', '#b08a62', '#8f7a66'][i % 3], rb = group([rr(hm[0], hm[1]), 0, rr(hm[2], hm[3])]);
+      var hm = homes[i % 4], fur = ['#f4efe6', '#b08a62', '#8f7a66'][i % 3], sx = 0, sz = 0;
+      for (var dry = 0; dry < 20; dry++) { sx = rr(hm[0], hm[1]); sz = rr(hm[2], hm[3]); if (!inWater(sx, sz, 1)) break; }   // (on dry land)
+      var rb = group([sx, 0, sz]);
       var body = group(); rb.add(body);
       body.add(sphere(0.2, fur, [0, 0.2, -0.02], [0.9, 0.85, 1.2], 9));
       body.add(sphere(0.13, fur, [0, 0.37, 0.18], null, 9));
@@ -2637,7 +2608,8 @@
       heroes.forEach(function (h) { var d = h.root.position.distanceToSquared(p); if (d < nd) { nd = d; near = h; } });
       if (near && now > (u.fled || 0)) {               // a hero: off we go
         var away = V(p.x - near.root.position.x, 0, p.z - near.root.position.z).normalize().multiplyScalar(rr(4, 7));
-        u.target.set(Math.max(hm[0], Math.min(hm[1], p.x + away.x)), 0, Math.max(hm[2], Math.min(hm[3], p.z + away.z)));
+        var fx = Math.max(hm[0], Math.min(hm[1], p.x + away.x)), fz = Math.max(hm[2], Math.min(hm[3], p.z + away.z));
+        if (walkable(fx, fz)) u.target.set(fx, 0, fz);
         u.fled = now + 1.2; u.next = now + rr(2, 4); u.fast = true;
       } else if (now > u.next) {                       // a little way, to nibble somewhere else
         for (var tries = 0; tries < 6; tries++) {
@@ -3176,7 +3148,7 @@
     [[-11, -4.2], [-11.4, -2.8], [-11.2, -3.5]].forEach(function (b) { yC(b[0], b[1], 0.75); });
     for (var i = 0; i < (BARN_BINS.length || (MAPG ? 0 : 1)); i++)
       yR(-11.2 + (i % 2) * 1.6, 1.2 + Math.floor(i / 2) * 1.6, 0.65, 0.55);
-    FIELD_OBST.forEach(function (o) { if (o[0] === 'c') obstacleCircle(o[1], o[2], o[3]); else obstacleRect(o[1], o[2], o[3], o[4], o[5]); });   // the farming lands
+    WATER_OBST.forEach(function (o) { if (o[0] === 'c') obstacleCircle(o[1], o[2], o[3]); else obstaclePoly(o[1]); });   // the farm's water (bridges stay open)
     INNER_TREES.forEach(function (t) { obstacleCircle(t[0], t[1], 0.9); });
     EXTRA_OBST.forEach(function (t) { obstacleCircle(t[0], t[1], 0.55); });
     PLAY_OBST.forEach(function (o) { if (o[0] === 'c') obstacleCircle(o[1], o[2], o[3]); else obstacleRect(o[1], o[2], o[3], o[4]); });
@@ -5445,32 +5417,21 @@
 
 
   // ---------------------------------------------------------------- the village view, like a village game's
-  // Two fixed views over the farm, the way a village game shows a village: 🏘️ Village (the mud arena and the rave in
-  // the middle, the big farmyard behind) and 🌾 Fields (all the farming lands round it), seen from high up in the
-  // south through a long lens, so it looks like a painted map. Every building and field wears a bubble with its level
-  // (farm_levels.py: levels only grow from real work, invites and games); tap one to see what grows it and how far it
-  // is to the next level. The heroes keep going about their activity. An activity button goes back to its own camera.
+  // The whole farm the way a village game shows a village (🏘️ Village): the mud arena and the rave in the middle, the
+  // big farmyard behind, the mother tree and the farm's water round them, seen from high up in the south through a
+  // long lens, so it looks like a painted map. Three places wear a bubble with their level (farm_levels.py: levels only
+  // grow from real work and people): the garden beds, the waterflow (its level brings the brooks, rivers and lakes)
+  // and the mother tree; tap one to see what grows it and how far it is to the next level. The heroes keep going about
+  // their activity. An activity button goes back to its own camera.
   var LEVELS = {};
   (D.levels || []).forEach(function (l) { LEVELS[l.id] = l; });
   var VIEW = null, VIEW_FOV = 34, BASE_FOV = camera.fov, BASE_FOG = [scene.fog.near, scene.fog.far], BASE_MAXD = controls.maxDistance;
-  var VIEW_BOX = { village: { x0: -34, x1: 34, z0: FARM_W.minZ - 2, z1: STAGE_N + 2 * STAGE_HZ + 4 },
-                   fields: { x0: LAND.minX - 1, x1: LAND.maxX + 1, z0: LAND.minZ - 1, z1: LAND.maxZ + 1 } };
+  var VIEW_BOX = { village: { x0: -56, x1: 56, z0: LAND.minZ - 1, z1: PLAY.maxZ + 2 } };
   var VIEW_UP = 0.96;                                   // the view's angle above the ground (radians, ~55 degrees)
   var BUBBLES = [];
   (function () {
-    function fc(kind) { var f = FIELDS.filter(function (x) { return x[0] === kind; })[0]; return f ? [(f[1] + f[2]) / 2, (f[3] + f[4]) / 2] : [0, 0]; }
-    var worms = ANIMALS.filter(function (a) { return a.kind === 'worms'; })[0];
     var gc = YV(GARDEN_CENTRE);
-    var at = {
-      arena: V(FIRE.x, 7, FIRE.z), stage: V(PARTY_C.x, 9.5, STAGE_N - 2.5), garden: V(gc.x, 4.5, gc.z),
-      barn: V(yx(-15.5), 10.5, yz(-9.5)), worms: worms ? V(worms.pos.x, 3.4, worms.pos.z) : YV(V(-10.4, 2.2, 2)),
-      pond: V(POND_W.x, 3, POND_W.z), field: YV(V(15.2, 2.2, -8.5)), greenhouse: YV(V(-15, 3.8, 5.5)),
-      windmill: V(yx(13.5), 15.5, yz(-17.5)), park: V(0, 4, (PLAY.minZ + PLAY.maxZ) / 2), mother: V(MOTHER.x, (MOTHER.top || 8) + 1.5, MOTHER.z)
-    };
-    ['orchard', 'market', 'tunnels', 'sunflowers', 'vineyard', 'hives', 'pumpkins', 'wheat', 'corn', 'haybarn'].forEach(function (k) {
-      var c = fc(k), far = k === 'wheat' || k === 'corn' || k === 'haybarn';     // (the far fields: their bubble near the track, in view)
-      at[k] = V(c[0], k === 'haybarn' ? 7.5 : k === 'orchard' ? 6.5 : 4, far ? 92 : c[1]);
-    });
+    var at = { garden: V(gc.x, 4.5, gc.z), waterflow: V(POND_W.x, 3.2, POND_W.z), mother: V(MOTHER.x, (MOTHER.top || 8) + 1.5, MOTHER.z) };
     (D.levels || []).forEach(function (l) {
       if (!at[l.id]) return;
       var tier = l.level >= 20 ? 5 : l.level >= 15 ? 4 : l.level >= 10 ? 3 : l.level >= 5 ? 2 : l.level >= 1 ? 1 : 0;
@@ -5493,7 +5454,7 @@
       BUBBLES.push({ l: l, disc: disc, name: name });
     });
   })();
-  function viewPose(name) {                             // where to stand to see the whole village (or all the fields) through the long lens
+  function viewPose(name) {                             // where to stand to see the whole village through the long lens
     var b = VIEW_BOX[name], t = Math.tan(VIEW_FOV * PI / 360), a = camera.aspect || 1.5;
     var halfW = (b.x1 - b.x0) / 2, halfD = (b.z1 - b.z0) / 2 * Math.sin(VIEW_UP);
     var H = wrap.clientHeight || 800, free = Math.max(0.5, (H - 160) / H);          // (the title above and the buttons below)
@@ -5553,6 +5514,8 @@
     var bar = el('div', 'farm-level-bar'), fill = document.createElement('i'); fill.style.width = Math.round((l.level >= 20 ? 1 : l.pct) * 100) + '%'; bar.appendChild(fill);
     el('div', 'farm-level-now', l.next_shown ? l.shown + ' · level ' + (l.level + 1) + ' at ' + l.next_shown : l.shown);
     el('div', 'farm-level-grows', 'Grows with ' + l.grows + '.');
+    if (l.water_now) el('div', 'farm-level-water', 'Flowing now: ' + l.water_now.join(', ') + '.');
+    if (l.water_next) el('div', 'farm-level-water next', 'Level ' + l.water_next.level + ' brings ' + l.water_next.what + '.');
     viewCard.hidden = false;
   }
   viewChips.forEach(function (c) { c.addEventListener('click', function () { setView(VIEW === c.dataset.view ? null : c.dataset.view, true); }); });
@@ -5587,7 +5550,7 @@
     ui.sound.classList.toggle('active', on); ui.sound.setAttribute('aria-pressed', on);
   });
   function updateUI() {
-    if (ui.name) ui.name.textContent = VIEW ? (VIEW === 'village' ? '🏘️ Nevet village' : '🌾 Nevet fields') : actTitle();
+    if (ui.name) ui.name.textContent = VIEW ? '🏘️ Nevet village' : actTitle();
     ui.chips.forEach(function (c) { c.classList.toggle('active', c.dataset.act === current); c.setAttribute('aria-pressed', c.dataset.act === current); });
     if (ui.auto) { ui.auto.classList.toggle('active', auto); ui.auto.setAttribute('aria-pressed', auto); }
     if (ui.sound) ui.sound.hidden = current !== 'party';
@@ -5621,7 +5584,6 @@
     if (k >= '1' && k <= String(ORDER.length)) { if (VIEW) setView(null, true); setActivity(ORDER[+k - 1], clockNow(), true); }
     else if (k === 'a' || k === 'A') { auto = !auto; if (auto) actStarted = clockNow(); updateUI(); }
     else if (k === 'v' || k === 'V') setView(VIEW === 'village' ? null : 'village', true);
-    else if (k === 'f' || k === 'F') setView(VIEW === 'fields' ? null : 'fields', true);
     else if (k === 'Escape' && VIEW) setView(null, true);
     else if (k === 'Escape') { var back = document.querySelector('.farm-close'); if (back) location.href = back.href; }
   });
@@ -5726,7 +5688,7 @@
   (function () {                                       // the village view first (like a village game), unless an activity or the live view was asked for
     var saved = null;
     try { saved = localStorage.getItem('nevet-farm-view'); } catch (e) { /* private mode */ }
-    if (!TV && !D.start && !EVENT && saved !== 'none') setView(saved === 'fields' ? 'fields' : 'village', false);
+    if (!TV && !D.start && !EVENT && saved !== 'none') setView('village', false);
   })();
   var lastDraw = 0;
   function loop() {

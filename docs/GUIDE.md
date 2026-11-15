@@ -230,18 +230,14 @@ just for fun.
 
 **The farm's layout:** the **mud arena** is the heart of the farm, right in
 the middle, with the rave's dance field round it and the stage on its north
-side. All round it lie the farming lands. The big **farmyard** is to the
-north (five raised beds or your garden map, the planting field, the barn,
-the greenhouse, the pond, the windmill, the worm bins and a signpost),
-with the **orchard** and the farm's mother tree west of it and the
-**market garden** (vegetable rows, sprinklers and polytunnels) east of it.
-Beside the dance field are the big wheel and a **sunflower field** to the
-west, and the gladiators' tents and the **vineyard** to the east. The
-**play park** is south of the dance field, with the **beehives** in a
-wildflower meadow and the **pumpkin patch** either side of it. Furthest
-south, past the farm track where a little tractor drives up and down, are
-the **wheat**, the **corn** and the **hay barn** with its pond. The crops
-sway in the wind. There are no fences: the farm is open to everyone, and
+side. The big **farmyard** is to the north (five raised beds or your garden
+map, the planting field, the barn, the greenhouse, the pond, the windmill,
+the worm bins and a signpost) and the **play park** to the south. All round
+them are open meadows: the **mother tree** west of the yard, the big wheel
+and the gladiators' tents beside the dance field, and the farm's **water**,
+which grows with its Waterflow level (below). A wide band of meadow runs
+all the way round the farm before the world outside begins (the hills,
+the forest, the sea...), so the farm itself stands out clearly. There are no fences: the farm is open to everyone, and
 wild rabbits hop in from the meadows. The areas are divided by nature, with low hedges
 dotted with flowers and rows of trees in the farm's setting (palms by the
 sea, pines in the snow...), and gaps where the paths go through. You walk
@@ -250,21 +246,29 @@ name. Heroes jog when they have a long way to go.
 
 **The village view** 🏘️: the farm opens like a village game, seen from
 high up in the south as one big map: the mud arena and the rave in the
-middle, the farmyard behind them. Every building wears a round bubble with
-its **level**: the mud arena, the rave stage, the garden beds, the barn,
-the worm bins, the pond, the planting field, the greenhouse, the windmill,
-the play park and the mother tree. **🌾 Fields** shows all the farming lands
-round the village with theirs: the orchard, the market garden, the
-polytunnels, the sunflowers, the vineyard, the beehives, the pumpkins, the
-wheat, the corn and the hay barn. Tap a bubble to see what grows that
-level and how far it is to the next. Levels only grow from what really
-happens: plants added, kilograms harvested, worm feedings, waterings,
-bouts in the arena, events, friends who joined through an invite, the XP
-everyone earns, and so on (up to level 20, each level a bit more work than
-the one before). The heroes keep doing their activity while you look; tap
-an activity to go back to its own camera, or press V or F. The farm
-remembers which view you like. When an event is on, or a link asks for
-an activity, the farm opens on that instead.
+middle, the farmyard behind them, the mother tree and the water round
+them. Three places wear a round bubble with their **level**:
+
+- **🌱 Garden beds**: grows with every plant added to the garden;
+- **💧 Waterflow**: grows with every watering. It starts as the yard's
+  pond and pump, and every couple of levels brings more water to the
+  farm: a spring brook into the pond (level 2), a lily pond on it (4),
+  the east river out of the pond (6), a waterfall at the spring (8), the
+  west river past the mother tree (10), fountains by the dance field (12),
+  the lake with a jetty, an island and a little boat at the end of the
+  path (14), rapids and a second waterfall (16), a water wheel and its
+  mill (18) and, at the very top, a rainbow over the waterfall (20).
+  Wooden footbridges carry the paths over the water;
+- **🌳 Mother tree**: grows with every hero on the farm.
+
+Tap a bubble to see what grows it and how far the next level is (the
+Waterflow card also says what's flowing now and what the next level
+brings). Each level takes a bit more than the one before, up to 20, and
+levels never go down. The heroes keep doing their activity while you look;
+tap an activity to go back to its own camera, or press V. The farm
+remembers whether you like the village view. When an event is on, or a
+link asks for an activity, the farm opens on that instead. (Add
+`?water=20` to the farm's address to preview the water at any level.)
 
 **How to look around:** drag to turn, pinch to zoom, tap a hero to follow
 them (they wave at you, and you see their powers), tap the ground to let

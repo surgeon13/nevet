@@ -1,17 +1,21 @@
-"""Levels for the 3D farm's village view, like the building levels in a village game: every building and field on
-the farm has a level, and it only grows from what really happens in the garden and among its people.
+"""Levels for the 3D farm's village view, like the levels in a village game: three places on the farm have a level,
+and it only grows from what really happens in the garden and among its people:
 
-Each place has one measure (plants added, kilograms harvested, worm feedings, bouts in the mud arena, friends who
-joined through an invite...). Level 1 comes with the first `first` of it, and every next level needs GROW times as
-much as the one before (so early levels come quickly and later ones take real work), up to MAX. Everything is counted
-from the records that are already there, so levels never need saving and can't be bought or faked, and the measures
-only ever add up, so a level never goes back down.
+* the garden beds, with every plant added to the garden;
+* the waterflow (the pond and the pump at first), with every watering: its level brings the farm's water, a spring
+  brook, a lily pond, the east river, a waterfall, the west river, fountains, the lake, rapids, a water wheel and a
+  rainbow (static/js/farm3d.js, STREAMS and POOLS);
+* the mother tree, with every hero on the farm.
 
-levels() -> [{id, name, emoji, view ('village' or 'fields'), level, value, shown, next, pct, grows}] for the farm page
+Each has one measure. Level 1 comes with the first `first` of it, and every next level needs GROW times as much as the
+one before (so early levels come quickly and later ones take real work), up to MAX. Everything is counted from the
+records that are already there, so levels never need saving and can't be bought or faked, and the measures only ever
+add up, so a level never goes back down.
+
+levels() -> [{id, name, emoji, view, level, value, shown, next, pct, grows, (waterflow: stages)}] for the farm page
 (static/js/farm3d.js draws a bubble with the level on each place).
 """
 import math
-from datetime import date, datetime
 
 import farm_db
 
@@ -20,27 +24,16 @@ MAX = 20
 
 # id, name, emoji, view, what makes it grow, unit (for "12 waterings"), first level at
 PLACES = [
-    ("arena", "Mud arena", "🤼", "village", "every bout fought in the mud arena", "bouts", 1),
-    ("stage", "Rave stage", "🎧", "village", "every party and event held", "events", 1),
     ("garden", "Garden beds", "🌱", "village", "every plant added to the garden", "plants", 1),
-    ("barn", "Barn", "🧺", "village", "every kilogram harvested", "kg harvested", 0.5),
-    ("worms", "Worm bins", "🪱", "village", "every time the worms are fed", "feedings", 1),
-    ("pond", "Pond & pump", "💧", "village", "every watering", "waterings", 2),
-    ("field", "Planting field", "🌾", "village", "every seed sown, planted or moved", "plantings", 1),
-    ("greenhouse", "Greenhouse", "🪴", "village", "every new kind of plant grown", "kinds of plants", 1),
-    ("windmill", "Windmill", "🌬️", "village", "every job logged in the garden", "jobs", 5),
-    ("park", "Play park", "⚽", "village", "every football match in the park", "matches", 1),
+    ("waterflow", "Waterflow", "💧", "village", "every watering", "waterings", 1),
     ("mother", "Mother tree", "🌳", "village", "every hero on the farm", "heroes", 1),
-    ("orchard", "Orchard", "🍎", "fields", "every friend who joined through an invite", "invited", 1),
-    ("market", "Market garden", "🥬", "fields", "every harvest picked", "harvests", 1),
-    ("tunnels", "Polytunnels", "🍅", "fields", "every weeding, pruning, feeding of the soil and pest check", "care jobs", 1),
-    ("sunflowers", "Sunflowers", "🌻", "fields", "every hero who has done garden work", "gardeners", 1),
-    ("vineyard", "Vineyard", "🍇", "fields", "every connection and group between heroes", "connections", 1),
-    ("hives", "Beehives", "🐝", "fields", "every day the garden is tended", "busy days", 2),
-    ("pumpkins", "Pumpkin patch", "🎃", "fields", "the XP everyone earns", "XP", 50),
-    ("wheat", "Wheat", "🌾", "fields", "every week the farm keeps growing", "weeks", 1),
-    ("corn", "Corn", "🌽", "fields", "every time produce is given away", "gifts", 1),
-    ("haybarn", "Hay barn", "🏚️", "fields", "every kilogram fed to the worms", "kg of worm food", 0.5),
+]
+# what the waterflow's levels bring to the farm (static/js/farm3d.js builds them)
+WATER_STAGES = [
+    (0, "the pond and the pump"), (2, "a spring brook into the pond"), (4, "a lily pond on the brook"),
+    (6, "the east river out of the pond"), (8, "a waterfall at the spring"), (10, "the west river past the mother tree"),
+    (12, "fountains by the dance field"), (14, "the lake, with a jetty and a boat"), (16, "rapids and a second waterfall"),
+    (18, "a water wheel and its mill"), (20, "a rainbow over the waterfall"),
 ]
 
 
@@ -64,50 +57,16 @@ def measures(conn=None):
     """{place id: value} from the records (each one on its own, so a missing table only leaves that one at 0)."""
     own = conn is None
     conn = conn or farm_db.get_conn()
-    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    now = datetime.now().isoformat(timespec="seconds")
     out = {}
 
-    def one(key, sql, *args, need=()):
-        if any(t not in tables for t in need):
-            out[key] = 0
-            return
+    def one(key, sql):
         try:
-            out[key] = conn.execute(sql, args).fetchone()[0] or 0
+            out[key] = conn.execute(sql).fetchone()[0] or 0
         except Exception:                               # (an old database: that place stays at level 0)
             out[key] = 0
-
-    def kg(log_type):
-        return ("""SELECT COALESCE(SUM(CASE WHEN q.units = 'kg' THEN q.value WHEN q.units = 'g' THEN q.value / 1000.0 ELSE 0 END), 0)
-                   FROM quantities q JOIN logs l ON l.id = q.log_id WHERE l.log_type = '%s'""" % log_type)
-    one("arena", "SELECT COUNT(*) FROM game_matches WHERE game = 'arena' AND COALESCE(style, '') != 'ceremony' AND ends_at <= ?", now, need=("game_matches",))
-    one("park", "SELECT COUNT(*) FROM game_matches WHERE game = 'football' AND ends_at <= ?", now, need=("game_matches",))
-    one("stage", "SELECT COUNT(*) FROM events WHERE deleted_at IS NULL AND COALESCE(status, '') != 'cancelled' AND starts_at <= ?", now, need=("events",))
     one("garden", "SELECT COUNT(*) FROM assets WHERE asset_type = 'plant'")
-    one("barn", kg("harvest"), need=("quantities",))
-    one("haybarn", kg("feeding"), need=("quantities",))
-    one("worms", "SELECT COUNT(*) FROM logs WHERE log_type = 'feeding'")
-    one("pond", "SELECT COUNT(*) FROM logs WHERE log_type = 'watering'")
-    one("field", "SELECT COUNT(*) FROM logs WHERE log_type IN ('seeding', 'planting', 'transplant', 'germination')")
-    one("greenhouse", "SELECT COUNT(DISTINCT COALESCE(NULLIF(species, ''), LOWER(name))) FROM assets WHERE asset_type = 'plant'")
-    one("windmill", "SELECT COUNT(*) FROM logs")
+    one("waterflow", "SELECT COUNT(*) FROM logs WHERE log_type = 'watering'")
     one("mother", "SELECT COUNT(*) FROM growers WHERE deleted_at IS NULL")
-    one("orchard", "SELECT COUNT(*) FROM growers WHERE deleted_at IS NULL AND invited_by IS NOT NULL")
-    one("market", "SELECT COUNT(*) FROM logs WHERE log_type = 'harvest'")
-    one("tunnels", "SELECT COUNT(*) FROM logs WHERE log_type IN ('weeding', 'pruning', 'fertilizing', 'pest_control')")
-    one("sunflowers", "SELECT COUNT(DISTINCT grower_id) FROM logs WHERE grower_id IS NOT NULL")
-    one("vineyard", "SELECT (SELECT COUNT(*) FROM relationships WHERE status = 'accepted') + (SELECT COUNT(*) FROM groups)", need=("relationships", "groups"))
-    one("hives", "SELECT COUNT(DISTINCT substr(timestamp, 1, 10)) FROM logs")
-    one("corn", "SELECT COUNT(*) FROM logs WHERE log_type = 'delivery'")
-    try:
-        first = conn.execute("SELECT MIN(substr(timestamp, 1, 10)) FROM logs").fetchone()[0]
-        out["wheat"] = (date.today() - date.fromisoformat(first)).days // 7 + 1 if first else 0
-    except Exception:
-        out["wheat"] = 0
-    try:
-        out["pumpkins"] = sum(farm_db.xp_by_grower("", conn).values())
-    except Exception:
-        out["pumpkins"] = 0
     if own:
         conn.close()
     return out
@@ -137,4 +96,8 @@ def levels(conn=None):
         out.append({"id": pid, "name": name, "emoji": emoji, "view": view, "level": lv, "value": value,
                     "shown": _shown(value, unit), "next": nxt, "next_shown": _shown(nxt, unit) if nxt is not None else None,
                     "pct": round(pct, 3), "grows": grows})
+        if pid == "waterflow":                          # what its water is now, and what the next level brings
+            have = [t for need, t in WATER_STAGES if need <= lv]
+            ahead = [(need, t) for need, t in WATER_STAGES if need > lv]
+            out[-1].update(water_now=have, water_next={"level": ahead[0][0], "what": ahead[0][1]} if ahead else None)
     return out

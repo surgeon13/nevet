@@ -45,10 +45,7 @@ def test_farm_runs_every_activity(server):
         page.evaluate("NevetFarm.view('village')")                            # (the test farm has an event on, so it opens on that)
         page.wait_for_timeout(300)
         assert page.evaluate("NevetFarm.view().view") == "village"              # the village view, with its level bubbles
-        assert page.evaluate("NevetFarm.view().bubbles") >= 8
-        page.click("[data-view=fields]")
-        page.wait_for_timeout(300)
-        assert page.evaluate("NevetFarm.view().view") == "fields"
+        assert page.evaluate("NevetFarm.view().bubbles") == 3                   # the garden beds, the waterflow, the mother tree
         page.click("[data-act=harvest]")                                       # an activity: its own camera again
         assert page.evaluate("NevetFarm.view().view") is None
         for act in ["harvest", "water", "plant", "animals", "play", "campfire", "party", "campfire"]:
@@ -56,12 +53,16 @@ def test_farm_runs_every_activity(server):
         assert page.evaluate("NevetFarm.debugFold().t") == 0          # back at the campfire: the arena is open again
         page.evaluate("NevetFarm.setActivity('party'); NevetFarm.simulate(8)")
         assert page.evaluate("NevetFarm.debugFold().t") == 1          # the party: folded into the fire tower
-        # the farming lands: heroes walk round the crops, and from the yard (through the arch) to the mud pit
-        assert page.evaluate("NevetFarm.blocked(-30, 100, 0.3)")       # the wheat
-        assert page.evaluate("NevetFarm.blocked(46, 37, 0.3)")         # the vineyard
-        assert not page.evaluate("NevetFarm.blocked(0, 81.6, 0.3)")    # the farm track
-        route = page.evaluate("NevetFarm.path([0, -6], [0, 30])")
+        route = page.evaluate("NevetFarm.path([0, -6], [0, 30])")         # from the yard through the arch to the mud pit
         assert route and abs(route[-1][0]) < 1 and abs(route[-1][1] - 30) < 1, route
+        # the waterflow at the top: heroes walk round the rivers and the lake, and over the bridges
+        page.goto(server + "/farm?water=20")
+        page.wait_for_function("window.NevetFarm && NevetFarm.heroes && NevetFarm.heroes.length > 0", timeout=60000)
+        assert page.evaluate("NevetFarm.blocked(40, 34, 0.3)")          # the east river
+        assert page.evaluate("NevetFarm.blocked(3, 100, 0.3)")          # the lake
+        route = page.evaluate("NevetFarm.path([20, -1.25], [56, -1.25])")    # along the east track, over the brook's bridge
+        assert route and abs(route[-1][0] - 56) < 1, route
+        page.evaluate("NevetFarm.simulate(5)")
         assert not errors, errors
         browser.close()
 

@@ -221,3 +221,5 @@ html, body.farm-body { height: 100%; margin: 0; overflow: hidden; background: #6
   font-size: 22px; line-height: 1; cursor: pointer; }
 .farm-level-x:hover { background: rgba(168, 116, 63, 0.15); }
 .farm-tv .farm-level-card { display: none !important; }
+.farm-level-water { margin-top: 5px; color: #2b6e9e; font-size: 13px; }
+.farm-level-water.next { font-weight: 700; color: #1f5f8f; }

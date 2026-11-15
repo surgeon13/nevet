@@ -1,5 +1,25 @@
 # Changelog
 
+## Waterflow, and room to breathe
+
+- **Fewer, clearer levels.** The new fields are gone (orchard, market
+  garden, polytunnels, sunflowers, vineyard, beehives, pumpkins, wheat,
+  corn, hay barn and the tractor), and only three places have a level:
+  **🌱 Garden beds** (every plant added), **💧 Waterflow** and **🌳 Mother
+  tree** (every hero on the farm). The village view is one view now.
+- **Waterflow** takes over from the pond and pump: it grows with every
+  watering, and its levels bring water to the farm. A spring brook into
+  the pond (level 2), a lily pond (4), the east river (6), a waterfall
+  (8), the west river past the mother tree (10), fountains by the dance
+  field (12), the lake with a jetty, an island and a boat (14), rapids and
+  a second waterfall (16), a water wheel and mill (18) and a rainbow (20).
+  The water flows, reeds sway, footbridges carry the paths over it and
+  heroes walk round it. Its card says what's flowing and what's next;
+  `?water=20` on the farm's address previews any level.
+- **More space round the farm.** A wide band of open meadow now runs
+  round the farm before each setting's world begins (hills, forest, sea,
+  city...), so the farm stands out clearly.
+
 ## A village view, like a village game
 
 - **The farm opens as a village**, seen from high up in the south like a

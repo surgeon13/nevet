@@ -209,14 +209,17 @@ A Flask app served by waitress on port 8000:
   into the `YARD` group, which scales it up `YS` times round the arch; while
   it is built `statics` is `YARD`, and anything heroes walk to is turned
   into farm metres with `yx`/`yz`/`YV` (plants keep `lpos`, their yard
-  position). The farming lands round the middle are `FIELDS` (orchard,
-  market garden, polytunnels, sunflowers, vineyard, beehives, pumpkins,
-  wheat, corn, hay barn), built in 'the farming lands' with instanced crops
-  that sway in the vertex shader (`SWAY_T`); their obstacles are
-  `FIELD_OBST`. The big wheel is `WHEEL`, the play park `PLAY`, the hedge
-  rows `HEDGE_X` and `YARD_X`. `BOX`, 1 m beyond the fence, is what the scenery
-  goes round: farm-worlds.js gets it and places its trees, animals and
-  props outside it. The navigation grid covers the whole farm. Each
+  position). The farm's water is `STREAMS` and `POOLS` (each with the
+  Waterflow level that brings it; `WATER_LV` from `data.levels`, or
+  `?water=N`), sampled into `WATER_S` for `inWater()` (hedges, trees,
+  tufts and rabbits keep out of it) and built in 'the farm's water':
+  ribbons with a flowing ripple texture, banks, stones, swaying reeds
+  (`SWAY_T`), bridges where a path crosses, waterfalls, fountains, the lake
+  and the rest; their obstacles are `WATER_OBST` (bridges stay open). The
+  big wheel is `WHEEL`, the play park `PLAY`, the hedge rows `HEDGE_X` and
+  `YARD_X`. `BOX`, `OUT` (16 m) of meadow beyond the farm's edge, is what
+  the scenery goes round: farm-worlds.js gets it and places its trees,
+  animals and props outside it, so the farm stands clear of them. The navigation grid covers the whole farm. Each
   obstacle has a bounding box, and `buildNav()` marks only the cells it
   covers. A hero pushed off its route re-plans, and long walks turn into
   a jog. The Play activity hands out stations (`PST`: the ring, football,
@@ -278,15 +281,16 @@ A Flask app served by waitress on port 8000:
   `D.event` and the garden as a faded `D.background`, saving through
   `/api/events/<id>/map/*`. `today.py`, `timeline.py` and the farm page
   (`data.event`) read events too.
-- **The village view's levels** — `farm_levels.py`. `PLACES` gives every
-  building and field one measure from the records (plants added, kg
-  harvested, feedings, bouts, events, invites, XP...); `level_of()` gives
+- **The village view's levels** — `farm_levels.py`. `PLACES` gives the
+  three places with a level one measure each from the records (garden
+  beds: plants added; waterflow: waterings; mother tree: heroes), and
+  `WATER_STAGES` says what each waterflow level brings; `level_of()` gives
   level 1 at `first` and every next level at `GROW` (1.6) times as much, up
   to `MAX` (20), so levels never drop. `levels()` goes to the farm page as
   `data.levels`; farm3d.js's 'village view' draws a bubble on each place
   (`BUBBLES`, sized to the camera so they stay readable), frames the
-  village or the fields (`VIEW`, `viewPose()`: a long lens from high in the
-  south) and shows a card on a tap (`showLevel()`).
+  whole village (`VIEW`, `viewPose()`: a long lens from high in the south)
+  and shows a card on a tap (`showLevel()`).
 - **Invites and the mother tree** — `invites.py`. Every player has an
   `invite_code` (made when first needed, renewable). `/i/<code>` stores it
   in the session and logs an `opened` row in `invite_events`. Sign-up
