@@ -62,6 +62,8 @@ nevet/                      <- this repo, cloned wherever you like
 │   └── static/
 ├── tests/                    pytest: every page, the code, actions, the 3D farm (headless)
 ├── .github/workflows/        check.yml: runs the tests on every push; moves "stable" when main passes
+├── termux/                   Nevet on an Android phone: install.sh (one line from GitHub) and
+│                              nevet.sh (runs the app, restarts it, follows "stable", phone camera)
 ├── systemd/                  unit file templates (__USER__/__HOME__/__REPO_DIR__
 │                              placeholders, rendered by install.sh)
 ├── config/

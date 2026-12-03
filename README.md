@@ -7,8 +7,9 @@ heroes come out to play together on a little 3D farm.
 
 It's made for small groups who grow things together: families with
 children, couples, housemates, community gardens and volunteer teams.
-It runs on a small computer in the garden (a Raspberry Pi), and everyone
-plays from their phone's web browser. No app to install.
+It runs on a small computer in the garden (a Raspberry Pi, or an Android
+phone), and everyone plays from their phone's web browser. No app to
+install.
 
 ## Start here
 
@@ -17,6 +18,7 @@ plays from their phone's web browser. No app to install.
 | **Play**: join, make a hero, log what I did | [Player guide](docs/GUIDE.md) |
 | **Show a child** how it works | [Nevet for kids](docs/KIDS.md) |
 | **Set up or look after** the station in the garden | [Station guide](docs/STATION.md) |
+| Run it on an **Android phone** instead | [Nevet on a phone](docs/ANDROID.md) |
 | **Fix** something that isn't working | [Troubleshooting](docs/TROUBLESHOOTING.md) |
 | **Change the code** | [Architecture](docs/ARCHITECTURE.md) and [API reference](docs/API.md) |
 | See **what's new** | [Changelog](CHANGELOG.md) |
@@ -103,6 +105,16 @@ curious, ever-changing look at the farm on a bigger screen people walk
 past. The
 [station guide](docs/STATION.md) walks through every step, including the
 camera, opening Nevet from outside the garden and the welcome screen.
+
+**On an Android phone** (in the free Termux app), one line installs it
+from GitHub and keeps it updated:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/surgeon13/nevet/stable/termux/install.sh | bash
+```
+
+Then `nevet open`. The [phone guide](docs/ANDROID.md) covers keeping it
+running with the screen off, photos with the phone's camera and backups.
 
 ## Being kind with data
 

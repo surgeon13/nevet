@@ -8,6 +8,8 @@ screen says back. If you get stuck, [Troubleshooting](TROUBLESHOOTING.md)
 has fixes for the usual problems.
 
 Players don't need any of this: they only need the [player guide](GUIDE.md).
+No Pi? An Android phone can be the station too: see
+[Nevet on a phone](ANDROID.md).
 
 **Words used here**
 

@@ -32,6 +32,6 @@ def test_javascript_parses(path):
 
 
 def test_shell_scripts_parse():
-    for sh in sorted((ROOT / "scripts").glob("*.sh")) + [ROOT / "install.sh"]:
+    for sh in sorted((ROOT / "scripts").glob("*.sh")) + sorted((ROOT / "termux").glob("*.sh")) + [ROOT / "install.sh"]:
         r = subprocess.run(["bash", "-n", str(sh)], capture_output=True, text=True)
         assert r.returncode == 0, f"{sh.name}: {r.stderr}"

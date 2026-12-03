@@ -1,0 +1,231 @@
+# Nevet on an Android phone
+
+Nevet doesn't need a Raspberry Pi. An Android phone can be the station
+instead: a spare phone on a charger in the shed, or the phone in your
+pocket for a garden party. It runs in **Termux**, a free app that gives
+Android a small Linux terminal. Nevet comes straight from GitHub, and the
+phone keeps itself up to date from the same tested `stable` branch the Pi
+follows.
+
+It was set up for a **Samsung Galaxy Note 10**, and works the same on any
+phone with Android 7 or newer.
+
+**Contents**
+
+1. [What you need](#what-you-need)
+2. [Install Nevet (one line)](#install-nevet-one-line)
+3. [Everyday use: `nevet`](#everyday-use-nevet)
+4. [Keep it running with the screen off](#keep-it-running-with-the-screen-off)
+5. [Open it from other phones](#open-it-from-other-phones)
+6. [Garden photos with the phone's camera](#garden-photos-with-the-phones-camera)
+7. [Your data, backups, and moving a farm over from the Pi](#your-data-backups-and-moving-a-farm-over-from-the-pi)
+8. [What's different from the Pi](#whats-different-from-the-pi)
+9. [Can GitHub run it by itself?](#can-github-run-it-by-itself)
+10. [When something goes wrong](#when-something-goes-wrong)
+
+## What you need
+
+- **Termux** from [F-Droid](https://f-droid.org/packages/com.termux/) or
+  from [Termux's GitHub releases](https://github.com/termux/termux-app/releases).
+  Not the Play Store: Termux's own team recommends these two, and the
+  add-ons below only work with a Termux from the same place.
+- Optional, from the **same place** you got Termux (apps from different
+  places can't talk to each other):
+  - **Termux:Boot** starts Nevet when the phone switches on.
+  - **Termux:API** lets Nevet take garden photos with the phone's camera.
+- WiFi, and about 300 MB free.
+
+## Install Nevet (one line)
+
+Open Termux and type (or paste) this, then press Enter:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/surgeon13/nevet/stable/termux/install.sh | bash
+```
+
+It takes a few minutes the first time. The installer:
+
+1. updates Termux and installs Python and git;
+2. gets Nevet from GitHub into `~/nevet` (the tested `stable` branch);
+3. installs Flask and waitress, the only two things the web app needs;
+4. makes the settings file `~/nevet/.env`, with a new private API key;
+5. adds the `nevet` command, and sets Nevet to start with the phone;
+6. starts Nevet and prints its address.
+
+Then open **http://localhost:8000** in the phone's browser (or type
+`nevet open`) and sign up. The first account becomes the admin, as on the
+Pi.
+
+Running the same line again later is safe: it updates everything and
+keeps your farm and settings.
+
+## Everyday use: `nevet`
+
+| Type | What it does |
+|---|---|
+| `nevet` or `nevet status` | Is it running? Its addresses, version and settings |
+| `nevet open` | Open Nevet in the phone's browser |
+| `nevet url` | The addresses for other phones |
+| `nevet start` / `stop` / `restart` | Start or stop it |
+| `nevet logs` | Watch what it's doing (Ctrl+C to stop watching) |
+| `nevet update` | Get the newest tested version now |
+| `nevet boot on` / `off` | Start with the phone, or don't |
+| `nevet photo` | Take a garden photo with the phone's camera |
+| `nevet backup` | Copy the farm's data to the phone's storage |
+
+Nevet looks after itself in the background. If the web app ever stops,
+it starts again within a few seconds. Every 30 minutes it checks GitHub,
+and when a new version has passed all the tests it updates and restarts.
+It won't overwrite changes you made to the code on the phone.
+
+Settings are in `~/nevet/.env` (open it with `nano ~/nevet/.env`, then
+`nevet restart`):
+
+| Setting | Default | |
+|---|---|---|
+| `NEVET_PORT` | `8000` | The port in the address |
+| `NEVET_UPDATE_MIN` | `30` | Minutes between update checks (`0` = never) |
+| `NEVET_UPDATE_BRANCH` | `stable` | Which branch to follow |
+| `NEVET_PHOTO_EVERY_MIN` | `0` | A garden photo every N minutes (`0` = off) |
+| `WEBAPP_OPEN_SIGNUP` | `true` | Anyone on the WiFi can sign up |
+
+Everything else in [config/.env.example](../config/.env.example) works
+here too.
+
+## Keep it running with the screen off
+
+Android likes to stop apps that work in the background. Nevet keeps the
+phone awake while it runs (the Termux notification says "wake lock
+held"), but you also need to tell Android to leave Termux alone:
+
+1. **Battery.** Settings > Apps > Termux > Battery > **Unrestricted**.
+   On a Samsung, also check Settings > Battery and device care > Battery >
+   Background usage limits, and make sure Termux isn't under "Sleeping
+   apps" or "Deep sleeping apps".
+2. **Don't tap "Exit"** in Termux's notification. Closing the Termux
+   window is fine; Exit stops everything.
+3. **Android 12 only** (the Galaxy Note 10's last update, One UI 4.1, is
+   Android 12): Android 12 can kill background programs it thinks are
+   using too much (Termux shows `[Process completed (signal 9)]`). If that
+   happens, connect the phone to a computer with USB debugging on and run
+   this once:
+
+   ```bash
+   adb shell "/system/bin/device_config set_sync_disabled_for_tests persistent; /system/bin/device_config put activity_manager max_phantom_processes 2147483647"
+   ```
+
+   On Android 14 and newer, turn on **Disable child process restrictions**
+   in Developer options instead.
+4. **Start with the phone.** Install **Termux:Boot**, open it once, and
+   Nevet starts by itself after a restart (`nevet boot on` is already
+   set by the installer).
+
+A phone left on a charger all day is fine. Take it off the charger now
+and then if the battery gets warm, or use the charger's or phone's
+"protect battery" setting (Samsung: Battery > More battery settings >
+Protect battery, which stops charging at 85%).
+
+## Open it from other phones
+
+Anyone on the **same WiFi** can open the address that `nevet url` prints,
+like `http://192.168.1.23:8000`. Phones on the WiFi count as the garden's
+own, exactly as with the Pi.
+
+- The address can change when the phone reconnects. To keep it the same,
+  give the phone a fixed address in your router (often called "DHCP
+  reservation"), or use the
+  [Tailscale](https://play.google.com/store/apps/details?id=com.tailscale.ipn)
+  app on the phone and on your own devices: its `100.x.y.z` address never
+  changes and works from anywhere ([station guide](STATION.md#open-nevet-from-outside-the-garden-tailscale)).
+- Guest WiFi networks often keep devices apart ("AP isolation"); use the
+  main WiFi.
+
+## Garden photos with the phone's camera
+
+Install **Termux:API** (same place as Termux), then in Termux:
+
+```bash
+pkg install termux-api
+nevet photo
+```
+
+Android asks once to let Termux:API use the camera. Photos land in the
+same place as the Pi's camera photos (`~/camera_captures/photos/DATE/`),
+so they show up in Nevet's gallery. For a photo every hour, set
+`NEVET_PHOTO_EVERY_MIN=60` in `~/nevet/.env` and `nevet restart`. The
+back camera is used; `NEVET_PHOTO_CAMERA=1` picks the front one. Some
+phones only take photos while the screen is on.
+
+## Your data, backups, and moving a farm over from the Pi
+
+The farm lives inside Termux: `~/webapp/farm.db` (the farm),
+`~/camera_captures/` (photos, logs and game stats) and `~/nevet/.env`
+(settings). **Uninstalling Termux deletes all of it**, so back up:
+
+```bash
+nevet backup
+```
+
+The first time, Android asks to let Termux use the phone's storage
+(say yes, then run `nevet backup` again). Backups go to the **Nevet**
+folder in the phone's storage, where you can copy them to a computer.
+
+The phone runs **its own farm**: it doesn't sync with a Pi. To move the
+Pi's farm onto the phone (with the Pi's Nevet stopped, so nothing
+changes during the copy):
+
+```bash
+pkg install openssh
+nevet stop
+scp your-name@raspi03b:webapp/farm.db ~/webapp/farm.db
+nevet start
+```
+
+Everyone logs in again once (the login keys are new), and their heroes,
+logs and levels are all there. Stickers and QR codes made on the Pi point
+at the Pi's address; make new ones from the phone's Nevet.
+
+## What's different from the Pi
+
+The garden game, the 3D farm, the map, the gallery, tags, invites and
+the digest all work the same. These parts are the Pi's own and don't
+run on a phone:
+
+- the services (systemd) and the WiFi watchdog: on the phone, `nevet`'s
+  own background loop does their job;
+- the Insta360 USB camera (the phone's camera does photos instead);
+- the Pi's own little screen and the shop window print;
+- Tailscale Funnel, opening Nevet to the whole internet (it needs the
+  `tailscale` command line; the Tailscale app covers your own devices).
+
+## Can GitHub run it by itself?
+
+Not quite. GitHub keeps Nevet's code and tests every change, but it
+doesn't run servers for websites like Nevet: GitHub Pages only hosts
+fixed pages, and Nevet needs Python and its database running all the
+time. (GitHub Codespaces can run it for a while, but it stops when idle,
+so it's for trying, not for a farm.)
+
+What GitHub *does* do: the phone installs straight from it with the one
+line above, and then follows the tested `stable` branch by itself, just
+like the Pi. Push to `main`, the tests pass on GitHub, `stable` moves,
+and within 30 minutes the phone has the new version.
+
+## When something goes wrong
+
+- **`nevet: command not found`**: the install didn't finish. Run the
+  install line again and read the last thing it says.
+- **It stopped by itself**: see
+  [Keep it running](#keep-it-running-with-the-screen-off), then
+  `nevet start`. `nevet logs` shows what happened.
+- **Installing Flask failed**: the installer gets the compiler and tries
+  again by itself. If it still fails, run `pkg upgrade`, then the install
+  line again.
+- **"Address already in use"**: another app uses port 8000. Set
+  `NEVET_PORT=8080` in `~/nevet/.env` and `nevet restart`.
+- **Other phones can't open it**: check they're on the same WiFi, that
+  the address is what `nevet url` prints now, and that it isn't a guest
+  WiFi.
+- **Updates stopped**: `nevet update` says why. Usually it's a change
+  someone made to the code on the phone; `cd ~/nevet && git status`
+  shows it, and `git checkout -- .` puts the original back.

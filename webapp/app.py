@@ -2157,9 +2157,10 @@ if __name__ == "__main__":
         from waitress import serve
         # IPv6 too when available: some WiFi networks give the Pi only an
         # IPv6 address, and the site should still answer there.
-        listen = "0.0.0.0:8000 [::]:8000" if _ipv6_works() else "0.0.0.0:8000"
-        app.logger.info("Starting web app with waitress on :8000 (%s)", "IPv4 + IPv6" if "[::]" in listen else "IPv4")
+        port = int(os.environ.get("NEVET_PORT", "8000") or 8000)          # (8000; another one if a phone already uses it)
+        listen = f"0.0.0.0:{port} [::]:{port}" if _ipv6_works() else f"0.0.0.0:{port}"
+        app.logger.info("Starting web app with waitress on :%s (%s)", port, "IPv4 + IPv6" if "[::]" in listen else "IPv4")
         serve(app, listen=listen, threads=6, channel_timeout=60)
     except ImportError:
         app.logger.warning("waitress not installed - using Flask dev server")
-        app.run(host="0.0.0.0", port=8000, threaded=True)
+        app.run(host="0.0.0.0", port=int(os.environ.get("NEVET_PORT", "8000") or 8000), threaded=True)

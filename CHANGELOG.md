@@ -1,5 +1,23 @@
 # Changelog
 
+## Nevet on an Android phone
+
+- **A phone can be the station.** In the free Termux app, one line
+  installs Nevet straight from GitHub: `curl -fsSL
+  https://raw.githubusercontent.com/surgeon13/nevet/stable/termux/install.sh | bash`.
+  It sets up Python, Flask and waitress, a settings file with its own
+  private key, and the `nevet` command, then starts it.
+- **It looks after itself**, like the Pi: if the web app stops it starts
+  again, and every 30 minutes it follows the tested `stable` branch.
+  `nevet status | open | url | logs | update | stop`, and `nevet boot on`
+  starts it with the phone (Termux:Boot). It keeps the phone awake while
+  it runs.
+- **The phone's camera** can take the garden photos (`nevet photo`, or one
+  every N minutes with Termux:API), and `nevet backup` copies the farm to
+  the phone's storage.
+- The web app's port can be changed with `NEVET_PORT` (8000 by default).
+  See the [phone guide](docs/ANDROID.md).
+
 ## Waterflow, and room to breathe
 
 - **Fewer, clearer levels.** The new fields are gone (orchard, market
