@@ -72,22 +72,7 @@
     if (!terminal) openTills(true);
   }
 
-  // ---------------------------------------------------------------- looks: an emoji for each item, a colour for each section
-  var EMOJI = [[/beer|lager|ale\b|ipa|stout/, '🍺'], [/wine|prosecco/, '🍷'], [/cocktail|spritz|mojito/, '🍸'], [/cider/, '🍏'], [/coffee|espresso|latte|cappuccino/, '☕'],
-    [/tea\b|chai/, '🍵'], [/water/, '💧'], [/juice|lemonade/, '🧃'], [/soft|soda|cola|energy|drink/, '🥤'], [/shot|whisk|vodka|arak/, '🥃'], [/ice ?cream|gelato/, '🍦'],
-    [/cake|dessert|brownie|cookie/, '🍰'], [/pizza/, '🍕'], [/burger/, '🍔'], [/falafel/, '🧆'], [/sabich|pita|sandwich|toast/, '🥙'], [/salad/, '🥗'], [/bread|dip|hummus/, '🥖'],
-    [/fries|chips/, '🍟'], [/snack|popcorn|nuts/, '🍿'], [/soup/, '🍲'], [/kid/, '🧒'], [/main|dish|plate|meal/, '🍽️'], [/egg/, '🥚'], [/tomato/, '🍅'], [/vegetable|veg|carrot/, '🥕'],
-    [/herb|basil|mint/, '🌿'], [/seedling|plant|sapling/, '🌱'], [/flower/, '🌻'], [/honey/, '🍯'], [/fruit|apple|orange/, '🍊'], [/compost|worm/, '🪱'], [/t-?shirt|tee|tank/, '👕'],
-    [/hoodie|sweater|jacket/, '🧥'], [/hat|cap/, '🧢'], [/sock/, '🧦'], [/bag|tote/, '👜'], [/sticker|poster/, '🖼️'], [/cup/, '🥤'], [/token/, '🪙'], [/entry|ticket|door/, '🎟️'],
-    [/guest/, '📝'], [/locker/, '🔐'], [/member|card|pass/, '🪪'], [/ice\b/, '🧊']];
-  function emojiOf(it) {
-    var m = /^\p{Extended_Pictographic}/u.exec(it.item);
-    if (m) return '';                                  // (it has its own)
-    var n = it.item.toLowerCase();
-    for (var i = 0; i < EMOJI.length; i++) if (EMOJI[i][0].test(n)) return EMOJI[i][1];
-    return '';
-  }
-  function hueOf(text) { var h = 0; for (var i = 0; i < (text || '').length; i++) h = (h * 31 + text.charCodeAt(i)) % 360; return h; }
+  var emojiOf = window.NevetLook.emoji, hueOf = window.NevetLook.hue;      // (item-look.js)
 
   // ---------------------------------------------------------------- top bar, sections, menu grid
   function renderTop() {
@@ -654,6 +639,7 @@
       '<button type="button" data-go="menu"><span>📋</span><b>Menu and stock</b><small>Items, prices, starter menus</small></button>' +
       '<button type="button" data-go="wallets"><span>👛</span><b>Wallets</b><small>Top up, pay with it, cash out</small></button>' +
       '<button type="button" data-go="payments"><span>📲</span><b>Payments</b><small>Card, Bit, crypto, payment link</small></button>' +
+      '<a href="/kiosk/' + S.place.id + '"><span>📱</span><b>Self-service</b><small>Customers pick and pay by QR code</small></a>' +
       '<button type="button" data-go="tills"><span>🖥️</span><b>Tills</b><small>Which till this device is</small></button>' +
       '<button type="button" data-go="screen"><span>⛶</span><b>Full screen</b><small>For a tablet on the counter</small></button>' +
       '<button type="button" data-go="help"><span>💡</span><b>How it works</b><small>Quick tips and shortcuts</small></button>' +

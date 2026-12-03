@@ -596,6 +596,40 @@ phone, a tablet on the counter or a computer.
   [Payments](PAYMENTS.md); your own wallet is under **Account › My
   wallet**.
 
+### Self-service: customers buy on your phone
+
+A phone or tablet can stand at the stall on its own: customers tap what
+they want on it, then scan a QR code with **their own phone** and pay
+there. Nobody needs to be at the stand.
+
+1. On the till, ☰ › **📱 Self-service**. The page checks that there's a
+   way to pay by QR code (for now, **test payments**: add `PAY_TEST=1` to
+   the settings file and restart Nevet), that the menu has prices, and
+   that the place is open.
+2. **Try it first** shows the customers' screen while you're still
+   signed in.
+3. **Start self-service on this device**: the device signs out of your
+   account and shows only this place's menu. Anything else it's sent to,
+   even the Back button, brings it back to the menu.
+4. A customer taps items (the basket at the bottom shows how many and
+   the total; tap it to change amounts), then **Pay**. A big QR code
+   comes up; they scan it with their phone's camera and pay there. The
+   screen says **Thank you**, with the order number and what to take,
+   and is ready for the next customer by itself.
+5. A basket left alone for a minute asks "Still there?", then starts
+   over (its stock comes back). So does a QR code left unpaid for five
+   minutes.
+6. To take the device back: **press and hold ⋯** in the top corner, then
+   **Leave self-service**, and sign in.
+
+Customers can't buy more than is in stock, and a place marked closed
+shows "Closed". Every sale is on the till's ☰ › Sales, on the
+"Self-service" till, in the name of whoever started it. On Android,
+turn on **App pinning** so customers can't leave the browser
+([Android guide](ANDROID.md#self-service-on-the-phone)). With test
+payments, customers' phones open Nevet itself to pay, so they need to be
+on the same WiFi.
+
 ### The control room
 
 **🎛️ Control room** (on an event's page, or in the map's list) follows

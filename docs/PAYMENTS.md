@@ -32,10 +32,11 @@ how much, through whom, its reference, and what happened to it.
 6. [Your own payment link](#your-own-payment-link)
 7. [Instant confirmations: NEVET_PUBLIC_URL](#instant-confirmations-nevet_public_url)
 8. [On the till](#on-the-till)
-9. [Refunds and voids](#refunds-and-voids)
-10. [Wallets](#wallets)
-11. [The numbers](#the-numbers)
-12. [How it's kept safe](#how-its-kept-safe)
+9. [Self-service](#self-service)
+10. [Refunds and voids](#refunds-and-voids)
+11. [Wallets](#wallets)
+12. [The numbers](#the-numbers)
+13. [How it's kept safe](#how-its-kept-safe)
 
 ## Before using it for real (2027)
 
@@ -197,6 +198,21 @@ come back to a "Paid, thank you" page there after paying.
 - ☰ › **Wallets**: pick a member to see their wallet, top it up (any
   way of paying, online too) or give it back in cash.
 - ☰ › **Payments**: the place's online account and payment link.
+
+## Self-service
+
+A device at the stall can take orders by itself: customers tap what they
+want, scan the QR code with their own phone and pay
+([the guide](GUIDE.md#self-service-customers-buy-on-your-phone)). It uses
+the place's online account when it has one (PayPlus or BTCPay, which
+confirm by themselves), and otherwise the test payment (`PAY_TEST=1`).
+A payment link (Bit, PayBox) isn't offered there: nobody would be at the
+stall to tap "Money arrived".
+
+With test payments, the QR code opens Nevet itself, so customers' phones
+must reach it: on the same WiFi, Nevet gives the device's WiFi address
+(even when it's opened as `localhost` on a phone running Nevet), or set
+`NEVET_PUBLIC_URL`.
 
 ## Refunds and voids
 

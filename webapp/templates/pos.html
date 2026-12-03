@@ -82,6 +82,7 @@
   <div class="pos-toast" id="pos-toast" hidden role="status"></div>
 </div>
 <script>window.NEVET_POS = {{ data | tojson }};</script>
+<script src="{{ url_for('static', filename='js/item-look.js') }}"></script>
 <script src="{{ url_for('static', filename='js/pos.js') }}"></script>
 {% endif %}
 {% endblock %}

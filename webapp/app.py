@@ -24,6 +24,7 @@ import garden_map
 import payments
 import places
 import pos
+import kiosk
 import qr
 import games
 import tags
@@ -72,6 +73,9 @@ traffic_counter = traffic.TrafficCounter(farm_db.get_conn).install(app)
 PUBLIC_ENDPOINTS = {"login", "register", "join", "invite_link", "event_join", "healthz", "static", "api_add_stats", "api_map_geojson", "api_tag_scan",
                     "cards_import", "api_site", "api_places_feed", "api_pay_webhook", "pay_test", "pay_done"}
 CSRF_EXEMPT = {"api_add_stats", "api_tag_scan", "api_pay_webhook"}   # their own API key (or the Pi itself), a provider's signature
+# A device turned into a self-service till (kiosk.py) is signed out and can only open these (and the static files):
+KIOSK_ENDPOINTS = {"kiosk_page", "kiosk_exit", "api_kiosk", "api_kiosk_order", "api_kiosk_payment"}
+KIOSK_ALSO = {"static", "healthz", "api_pay_webhook", "pay_test", "pay_done"}
 
 LOG_FILES = {
     "watchdog": LOGS_DIR / "watchdog.log",
@@ -137,7 +141,12 @@ def load_user_and_guard():
         else:
             session.clear()                       # account deleted or password cleared
     g.viewer = False
-    if g.user is None and request.endpoint not in PUBLIC_ENDPOINTS:
+    g.kiosk = _kiosk_session() if g.user is None and session.get("kiosk") else None
+    if g.kiosk and request.endpoint not in KIOSK_ENDPOINTS | KIOSK_ALSO:
+        if request.path.startswith("/api/"):                       # a self-service till reaches nothing else
+            return jsonify({"error": "This device is a self-service till."}), 403
+        return redirect(url_for("kiosk_page", fid=g.kiosk["fid"]))
+    if g.user is None and request.endpoint not in PUBLIC_ENDPOINTS and not (g.kiosk and request.endpoint in KIOSK_ENDPOINTS):
         looking = viewers.allowed(request.remote_addr)
         if looking and request.method in ("GET", "HEAD") and viewers.viewable(request.endpoint):
             g.user, g.viewer = dict(viewers.GUEST), True          # a viewer: can look, can't change anything
@@ -159,6 +168,23 @@ def load_user_and_guard():
             return render_template("message.html", title="Form expired",
                                    message="That form was open too long or came from somewhere else. "
                                            "Go back, refresh the page and try again."), 400
+
+
+def _kiosk_session():
+    """The self-service till this signed-out device is, checked on every request: the place must still be there, and
+    the crew member who started it must still be able to run its till. Otherwise the device stops being a kiosk."""
+    k = session.get("kiosk") or {}
+    try:
+        fid, by = int(k["fid"]), int(k["by"])
+    except (KeyError, TypeError, ValueError):
+        session.clear()
+        return None
+    row = farm_db.get_grower(by)
+    starter = {"id": by, "name": row["name"], "is_admin": bool(row["is_admin"])} if row and row["password_hash"] and not row["deleted_at"] else None
+    if not starter or not places.feature(fid) or not places.can_run(fid, starter):
+        session.clear()
+        return None
+    return {"fid": fid, "by": by, "by_name": starter["name"]}
 
 
 @app.context_processor
@@ -2121,7 +2147,7 @@ def _payment_json(p, fid):
 
 
 def _pay_ctx():
-    return {"base": payments.public_url(request.url_root)}
+    return {"base": kiosk.reachable_root(request.url_root)}      # (a customer's phone must be able to open it)
 
 
 @app.route("/pos", methods=["GET", "POST"])
@@ -2268,6 +2294,117 @@ def api_pos_payment(fid, pid, action=None):
     if p["status"] == "paid":
         out["state"] = _till_state(places.feature(fid))
     return jsonify(out)
+
+
+# ---------- self-service: a till customers use themselves, paying by QR code (kiosk.py) ----------
+def _kiosk_or_403(fid):
+    """(place row, the user its sales are made under, the self-service till's id, error): the kiosk device for this
+    place, or a crew member trying it out."""
+    row = _place_or_404(fid)
+    if g.kiosk:
+        if g.kiosk["fid"] != fid:
+            return row, None, None, _json_error("This device is the self-service till of another place.", 403)
+        by = g.kiosk["by"]
+    else:
+        if g.viewer or not places.can_run(fid, g.user):
+            return row, None, None, _json_error("Only the crew here can try the self-service till.", 403)
+        by = g.user["id"]
+    return row, by, kiosk.terminal(fid, by), None
+
+
+@app.route("/kiosk/<int:fid>", methods=["GET", "POST"])
+def kiosk_page(fid):
+    """Self-service. For the kiosk device: the customers' screen. For the crew: what it is, a try-out, and starting it
+    (POST: this device leaves the crew member's account and becomes the kiosk)."""
+    row = _place_or_404(fid)
+    if g.kiosk:
+        if g.kiosk["fid"] != fid:
+            return redirect(url_for("kiosk_page", fid=g.kiosk["fid"]))
+        return render_template("kiosk.html", place=row, data=kiosk.state(row), mode="kiosk", api=f"/api/kiosk/{fid}")
+    if g.viewer:
+        return redirect(url_for("login", why="members", next=url_for("kiosk_page", fid=fid)))
+    if not places.can_run(fid, g.user):
+        return render_template("message.html", title="Self-service", message="Only the crew here can set up its self-service till."), 403
+    data = kiosk.state(row)
+    if request.method == "POST":
+        if not data["ready"]:
+            return redirect(url_for("kiosk_page", fid=fid))
+        by = g.user
+        kiosk.terminal(fid, by["id"])
+        session.clear()
+        session.permanent = True
+        session["kiosk"] = {"fid": fid, "by": by["id"]}
+        logger.info("%s turned this device into the self-service till of %s", by["name"], row["name"] or f"place #{fid}")
+        return redirect(url_for("kiosk_page", fid=fid))
+    mode = "try" if request.args.get("try") and data["ready"] else "setup"
+    return render_template("kiosk.html", place=row, data=data, mode=mode, api=f"/api/kiosk/{fid}",
+                           link=kiosk.reachable_root(request.url_root), till=url_for("pos_page", fid=fid))
+
+
+@app.route("/kiosk/exit", methods=["POST"])
+def kiosk_exit():
+    """A crew member takes the device back: it stops being a kiosk, and they sign in."""
+    fid = (g.kiosk or {}).get("fid")
+    if g.kiosk:
+        logger.info("The self-service till of place #%s was closed on this device", fid)
+        session.clear()
+    return redirect(url_for("login", next=url_for("pos_page", fid=fid)) if fid else url_for("login"))
+
+
+@app.route("/api/kiosk/<int:fid>")
+def api_kiosk(fid):
+    row, by, tid, err = _kiosk_or_403(fid)
+    return err or jsonify(kiosk.state(row))
+
+
+@app.route("/api/kiosk/<int:fid>/orders", methods=["POST"])
+def api_kiosk_order(fid):
+    """A customer's order: {lines: [{item_id, qty}], client_ref} -> its payment's QR code."""
+    row, by, tid, err = _kiosk_or_403(fid)
+    if err:
+        return err
+    if not kiosk.state(row)["place"]["open"]:
+        return _json_error("Sorry, we're closed right now.")
+    try:
+        order, p = kiosk.order(row, tid, by, request.get_json(silent=True), _pay_ctx())
+    except ValueError as e:
+        return _json_error(str(e))
+    if not p:
+        return _json_error("The payment couldn't start. Please try again.")
+    logger.info("Self-service at %s: order %s, %s, waiting for the payment", row["name"] or f"place #{fid}", order["id"],
+                pos.money(order["total_cents"]))
+    return jsonify({"order": {"id": order["id"], "total_cents": order["total_cents"]}, "payment": _kiosk_payment(p, fid)})
+
+
+def _kiosk_payment(p, fid):
+    """A payment as the customer's screen needs it: no names, no references, just where it's at."""
+    out = {"id": p["id"], "status": p["status"], "amount_cents": p["amount_cents"]}
+    if p["status"] == "pending" and p["link"]:
+        out["link"] = p["link"]
+        out["qr_svg"] = qr.svg(qr.encode(p["link"]), quiet=2, scale=8, title="Scan to pay")
+    if p["status"] == "paid":
+        o = pos.get_order(fid, p["order_id"])
+        out["order"] = {"number": o["number"], "total_cents": o["total_cents"],
+                        "lines": [{"name": ln["name"], "qty": ln["qty"]} for ln in o["lines"]]}
+    return out
+
+
+@app.route("/api/kiosk/<int:fid>/payments/<int:pid>", methods=["GET"])
+@app.route("/api/kiosk/<int:fid>/payments/<int:pid>/<action>", methods=["POST"])
+def api_kiosk_payment(fid, pid, action=None):
+    """How the customer's payment is doing (asking the provider every few seconds), or cancel it (the order is dropped)."""
+    row, by, tid, err = _kiosk_or_403(fid)
+    if err:
+        return err
+    p = kiosk.payment_of(fid, tid, pid)
+    if not p:
+        return _json_error("That payment isn't here.", 404)
+    if action == "cancel":
+        dropped = kiosk.cancel(fid, p, by)
+        return jsonify({"ok": True, "dropped": dropped, "payment": _kiosk_payment(payments.get(pid), fid)})
+    if action is not None:
+        abort(404)
+    return jsonify(_kiosk_payment(payments.check(pid), fid))
 
 
 @app.route("/api/pos/<int:fid>/wallet/<what>", methods=["POST"])

@@ -1,5 +1,25 @@
 # Changelog
 
+## Self-service: customers buy on your phone and pay by QR code
+
+- **📱 Self-service** (on the till's ☰): a phone or tablet at the stall
+  takes orders by itself. Customers tap what they want, tap **Pay**, scan
+  the big QR code with their own phone and pay there. The screen thanks
+  them with the order number and what to take, and is ready for the next
+  customer by itself.
+- **Locked down**: the device signs out of the crew member's account and
+  can only show this place's menu and take payments. Any other page, even
+  Back, brings it back to the menu. Press and hold ⋯ in the corner to
+  take it back.
+- **Looks after itself**: a basket left alone asks "Still there?" and
+  starts over, an unpaid QR code is cancelled, an earlier customer's
+  unpaid order is dropped, and the stock always comes back. Customers
+  can't buy more than is in stock, and a closed place shows "Closed".
+- Pays with the place's own online account, or **test payments**
+  (`PAY_TEST=1`) until the real ones are set up. QR codes now carry an
+  address customers' phones can open, even when Nevet runs on the same
+  phone.
+
 ## A faster till that sets itself up
 
 - **🧾 Tills** on the home page lists every till you can sell at, with how

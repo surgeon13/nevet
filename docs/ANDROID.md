@@ -232,6 +232,33 @@ own, exactly as with the Pi.
 - Guest WiFi networks often keep devices apart ("AP isolation"); use the
   main WiFi.
 
+## Self-service on the phone
+
+The phone running Nevet can also be the stall's **self-service till**:
+customers tap what they want on it and pay by scanning a QR code with
+their own phone ([the guide](GUIDE.md#self-service-customers-buy-on-your-phone)).
+
+1. Turn on test payments: `nano ~/nevet/.env`, add a line `PAY_TEST=1`,
+   save, then `nevet restart`.
+2. `nevet open`, sign in, open the till, then ☰ › **📱 Self-service** ›
+   **Start self-service on this device**.
+3. **Pin the browser** so customers can't leave it. On the Note 10:
+   Settings › Biometrics and security (or Security and privacy) › Other
+   security settings › **Pin windows** (newer versions: **Pin app**),
+   turn it on. Other phones: Settings › Security › **App pinning**. Then open
+   Recent apps, tap the browser's icon at the top of its card, and **Pin
+   this app**. To unpin, hold Back and Recent apps together.
+4. Keep it on a charger. Nevet keeps the screen on while self-service is
+   open; you can also set Settings › Display › Screen timeout to the
+   longest.
+
+Customers' phones open this phone's WiFi address to pay (the one `nevet
+url` prints), so they need to be **on the same WiFi**. A phone's own
+hotspot works too, but then the customers need the hotspot's password.
+
+To take the phone back: press and hold **⋯** in the corner, **Leave
+self-service**, and sign in.
+
 ## Garden photos with the phone's camera
 
 Install **Termux:API** (same place as Termux), then in Termux:

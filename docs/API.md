@@ -205,6 +205,20 @@ Prices always come from the menu on the server; amounts are in cents.
 | POST | `/api/pos/<id>/wallet/cashout` | `{"customer_id", "amount"}` (no amount: all of it, in cash) |
 | GET | `/api/pos/<id>/wallet/<hero_id>` | A member's balance and latest moves (the crew) |
 
+### Self-service (`kiosk.py`)
+
+A device turned into a self-service till is signed out: it reaches only these (anything else redirects to
+its kiosk page, or answers `403` under `/api/`). The crew can call them too, to try it.
+
+| Method | Path | Does |
+|---|---|---|
+| GET/POST | `/kiosk/<id>` | The kiosk: the customers' screen on the kiosk device; for the crew, the setup page (`?try=1`: the customers' screen while signed in). POST (crew) signs this device out and makes it the kiosk |
+| POST | `/kiosk/exit` | The device stops being a kiosk; on to sign in |
+| GET | `/api/kiosk/<id>` | `place` (name, currency, `open`, hours), `items` (`id`, `item`, `price_cents`, `section`, `unit`, `out`, `few`: no stock counts or sales), `ready`, `test` |
+| POST | `/api/kiosk/<id>/orders` | `{"lines": [{"item_id", "qty"}], "client_ref"}` → `{"order", "payment"}` with the payment's `link` and `qr_svg`. Not more than is in stock; drops whatever an earlier customer left unpaid there; the same `client_ref` again returns the same order |
+| GET | `/api/kiosk/<id>/payments/<pid>` | How it's going: `pending`, `paid` (with `order`: `number`, `total_cents`, `lines`), `failed`, `expired`, `cancelled` |
+| POST | `/api/kiosk/<id>/payments/<pid>/cancel` | The customer gave up: the payment stops and the order is dropped (its stock comes back) |
+
 ### Payments: providers and the public pages (`payments.py`, [PAYMENTS.md](PAYMENTS.md))
 
 | Method | Path | Does |

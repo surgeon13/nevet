@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}{{ place.name or 'Self-service' }}{% endblock %}
+{% block head %}
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<meta name="theme-color" content="#16221a">
+<script>document.documentElement.classList.add('pos-mode', 'kiosk-mode');</script>
+<link rel="stylesheet" href="{{ url_for('static', filename='pos.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='kiosk.css') }}">
+{% endblock %}
+{% block main_attrs %} class="pos-main"{% endblock %}
+{% block fab %}{% endblock %}
+{% block content %}
+{% if mode == 'setup' %}
+<div class="ks-setup">
+  <a class="btn btn-ghost btn-sm" href="{{ till }}">‹ Back to the till</a>
+  <h2>📱 Self-service</h2>
+  <p class="ks-lead">Customers use this phone themselves: they tap what they want, then scan a QR code with
+    <b>their own phone</b> and pay there. You don't need to be at the stand.</p>
+
+  <ol class="ks-checks">
+    <li class="{{ 'ok' if data.ready else 'no' }}">
+      {% if data.ready %}{% if data.test %}<b>Payments: 🧪 test payments.</b> The whole flow, with no real money.{% else %}<b>Payments:</b> {{ data.pay_label }}.{% endif %}
+      {% else %}<b>No way to pay by QR code yet.</b> For test payments (no real money), add the line
+      <code>PAY_TEST=1</code> to Nevet's settings file (<code>~/nevet/.env</code>), then restart Nevet
+      (<code>nevet restart</code> on a phone). For real payments, set up an account: see
+      <a href="https://github.com/surgeon13/nevet/blob/main/docs/PAYMENTS.md">Payments</a>.{% endif %}
+    </li>
+    <li class="{{ 'ok' if data['items'] else 'no' }}">
+      {% if data['items'] %}<b>Menu:</b> {{ data['items'] | length }} item{{ 's' if data['items'] | length != 1 }} with prices.
+      {% else %}<b>Nothing to sell yet.</b> Add items with prices on the till (☰ › Menu and stock).{% endif %}
+    </li>
+    <li class="{{ 'ok' if data.place.open else 'no' }}">
+      {% if data.place.open %}<b>Open.</b>{% else %}<b>The place is marked closed,</b> so customers will see "Closed". Open it on the till.{% endif %}
+    </li>
+    {% if data.test %}
+    <li class="info"><b>Customers' phones open {{ link }}</b> to pay, so they need to be on the same WiFi as this
+      Nevet. (With real payments they pay on the payment company's page, from anywhere.)</li>
+    {% endif %}
+  </ol>
+
+  <h3>Before you hand it over</h3>
+  <ul class="ks-tips">
+    <li><b>Lock the phone to this screen</b> so customers can't leave it: on Android, turn on <b>app pinning</b>
+      (Samsung: Settings › Security › Other security settings › <b>Pin windows</b> or <b>Pin app</b>; other phones:
+      Settings › Security › App pinning), then open Recent apps, tap the browser's icon and <b>Pin</b>.
+      To unpin: hold Back and Recent apps.</li>
+    <li>Keep it on a charger: the screen stays on while self-service is open.</li>
+    <li>This device <b>signs out of your account</b> and can only show this menu and take payments. To use it as a
+      till again, press and hold <b>⋯</b> in the corner, then sign in.</li>
+    <li>Sales show on the till, under ☰ › Sales, on the "{{ 'Self-service' }}" till, and in your name.</li>
+  </ul>
+
+  <div class="ks-setup-actions">
+    {% if data.ready %}
+    <a class="btn btn-ghost" href="{{ url_for('kiosk_page', fid=place.id, try=1) }}">Try it first</a>
+    <form method="post" action="{{ url_for('kiosk_page', fid=place.id) }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-primary" {% if not data['items'] %}disabled{% endif %}>Start self-service on this device</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% else %}
+<div class="ks{% if data.test %} is-test{% endif %}" id="ks" data-api="{{ api }}" data-mode="{{ mode }}"
+     data-back="{{ url_for('pos_page', fid=place.id) if mode == 'try' else '' }}">
+  {% if mode == 'try' %}<div class="ks-try">Trying it out: you're still signed in. <a href="{{ url_for('kiosk_page', fid=place.id) }}">Done</a></div>{% endif %}
+  {% if data.test %}<div class="ks-test">🧪 Test mode: no real money</div>{% endif %}
+  <header class="ks-top">
+    <div class="ks-hello"><h1 id="ks-name">{{ place.name }}</h1><p>Tap what you'd like, then pay with your phone.</p></div>
+    <button type="button" class="ks-staff" id="ks-staff" title="Crew: press and hold" aria-label="For the crew: press and hold">⋯</button>
+  </header>
+  <nav class="ks-sections" id="ks-sections" aria-label="Sections" hidden></nav>
+  <section class="ks-grid" id="ks-grid" aria-label="What we have"></section>
+  <footer class="ks-bar">
+    <button type="button" class="ks-basket" id="ks-basket" aria-label="Your basket"><span id="ks-count">🧺 Your basket is empty</span><b id="ks-total"></b></button>
+    <button type="button" class="ks-pay" id="ks-pay" disabled>Pay</button>
+  </footer>
+  <div class="ks-sheet-back" id="ks-sheet-back" hidden></div>
+  <div class="ks-sheet" id="ks-sheet" role="dialog" aria-modal="true" aria-label="Your basket" hidden></div>
+  <div class="ks-screen" id="ks-screen" hidden role="dialog" aria-modal="true" aria-live="polite"></div>
+  <div class="pos-toast" id="ks-toast" hidden role="status"></div>
+  {% if mode == 'kiosk' %}
+  <form id="ks-exit" method="post" action="{{ url_for('kiosk_exit') }}" hidden><input type="hidden" name="_csrf" value="{{ csrf_token() }}"></form>
+  {% endif %}
+</div>
+<script>window.NEVET_KIOSK = {{ data | tojson }};</script>
+<script src="{{ url_for('static', filename='js/item-look.js') }}"></script>
+<script src="{{ url_for('static', filename='js/kiosk.js') }}"></script>
+{% endif %}
+{% endblock %}

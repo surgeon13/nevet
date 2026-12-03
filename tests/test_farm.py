@@ -181,6 +181,7 @@ def test_till_online_payment_and_wallet(server, monkeypatch):
     import pos
     from conftest import SEED
     monkeypatch.setenv("PAY_TEST", "1")
+    monkeypatch.setenv("NEVET_PUBLIC_URL", server)                          # (where the customer's phone opens the link)
     me = SEED["ids"]["Michael"]
     fid = garden_map.create_feature({"kind": "point", "category": "shop", "name": "Merch tent", "event_id": SEED["event"],
                                      "geometry": {"type": "Point", "coordinates": [34.952, 31.602]}}, me)
@@ -230,6 +231,62 @@ def test_till_online_payment_and_wallet(server, monkeypatch):
         till.click("#pay-ok")
         till.wait_for_selector("#pos-paid:not([hidden])")
         assert "Wallet" in till.inner_text("#pos-paid")
+        assert not errors, errors
+        browser.close()
+
+
+def test_self_service_kiosk(server, monkeypatch):
+    """Self-service in a real browser: the crew start it (the device signs out and stays on the kiosk), a customer
+    taps what they want, scans the QR code and pays on their own phone, the kiosk thanks them, and the crew take the
+    device back by pressing and holding the corner."""
+    import pos
+    from conftest import SEED
+    monkeypatch.setenv("PAY_TEST", "1")
+    monkeypatch.setenv("NEVET_PUBLIC_URL", server)                          # (where the customer's phone opens the link)
+    fid = pos.new_till("Kiosk stand", "farm", None, SEED["ids"]["Michael"])
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(args=GL)
+        ctx = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True)
+        page = ctx.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(server + "/login")
+        page.fill("input[name=name]", "Michael") if page.locator("input[name=name]").is_visible() else \
+            page.locator(".picker-hero[data-name='Michael']").first.click()
+        page.fill("input[name=password]", PASSWORD)
+        page.locator("button[type=submit]").first.click()
+        page.wait_for_url(lambda u: "/login" not in u)
+        page.goto(f"{server}/kiosk/{fid}")
+        page.locator("button", has_text="Start self-service on this device").click()
+        page.wait_for_selector(".ks-item")
+        page.goto(server + "/")                                                # signed out: everything leads back here
+        page.wait_for_selector(".ks-item")
+        assert f"/kiosk/{fid}" in page.url
+        page.locator(".ks-item", has_text="Eggs").click()
+        page.locator(".ks-item", has_text="Eggs").click()
+        page.locator(".ks-item", has_text="Seedling").click()
+        page.click("#ks-basket")
+        page.locator("#ks-sheet li", has_text="Seedling").locator("[data-d='-1']").click()   # changed their mind
+        page.click("#ks-sheet-pay")
+        page.wait_for_selector(".ks-qr svg")
+        st = page.evaluate("NevetKiosk.state()")
+        assert st["totals"]["n"] == 2 and st["payment"]["status"] == "pending", st
+        phone = browser.new_page(viewport={"width": 390, "height": 700})        # the customer's own phone
+        phone.goto(st["payment"]["link"])
+        phone.locator("button[value=pay]").click()
+        phone.wait_for_selector(".pay-state.ok")
+        page.wait_for_selector(".ks-screen.is-paid", timeout=15000)            # the kiosk noticed by itself
+        assert "Thank you" in page.inner_text("#ks-screen") and "2 × Eggs" in page.inner_text("#ks-screen")
+        assert pos.summary(fid)["orders"] == 1
+        page.click("#ks-done")
+        page.wait_for_selector("#ks-screen", state="hidden")
+        box = page.locator("#ks-staff").bounding_box()                          # the crew: press and hold the corner
+        page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        page.mouse.down()
+        page.wait_for_selector("#ks-leave", timeout=4000)
+        page.mouse.up()
+        page.click("#ks-leave")
+        page.wait_for_url(lambda u: "/login" in u)
         assert not errors, errors
         browser.close()
 
