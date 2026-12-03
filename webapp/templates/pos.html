@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Nevet — Till · {{ place.name or 'Point of sale' }}{% endblock %}
+{% block head %}
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<meta name="theme-color" content="#16221a">
+<script>document.documentElement.classList.add('pos-mode');</script>
+<link rel="stylesheet" href="{{ url_for('static', filename='pos.css') }}">
+{% endblock %}
+{% block main_attrs %} class="pos-main"{% endblock %}
+{% block fab %}{% endblock %}
+{% block content %}
+{% if not data %}
+<div class="pos-locked">
+  <h2>🔒 {{ place.name or 'This till' }}</h2>
+  <p>Only the crew here use the till{% if crew %}: <b>{{ crew | map(attribute='name') | join(', ') }}</b>{% endif %}.</p>
+  <p class="muted">Ask one of them to add you to the crew (on the map, in this place's panel).</p>
+  <a class="btn btn-primary" href="{{ back }}">Back to the map</a>
+</div>
+{% else %}
+<div class="pos" id="pos" data-api="{{ api }}" data-back="{{ back }}" data-csv="{{ url_for('pos_csv', fid=place.id) }}"
+     data-place-api="/api/places/{{ place.id }}">
+  <header class="pos-top">
+    <a class="pos-icon-btn" href="{{ back }}" title="Leave the till" aria-label="Leave the till">
+      <svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <button type="button" class="pos-where" id="pos-where" title="Which till is this?">
+      <b id="pos-place"></b><small id="pos-terminal"></small></button>
+    <button type="button" class="pos-status" id="pos-status"></button>
+    <button type="button" class="pos-icon-btn" id="pos-tabs-btn" title="Open tabs" aria-label="Open tabs">
+      <svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><span class="pos-badge" id="pos-tabs-n" hidden></span></button>
+    <button type="button" class="pos-icon-btn" id="pos-menu-btn" title="Sales, menu and tills" aria-label="Sales, menu and tills">
+      <svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </header>
+
+  <nav class="pos-sections" id="pos-sections" aria-label="Sections"></nav>
+  <section class="pos-grid" id="pos-grid" aria-label="Menu"></section>
+
+  <aside class="pos-order" id="pos-order" aria-label="The order">
+    <button type="button" class="pos-order-peek" id="pos-peek"><span id="pos-peek-text">Nothing yet</span><b id="pos-peek-total"></b></button>
+    <div class="pos-order-body">
+      <div class="pos-order-head">
+        <h2 id="pos-order-title">New order</h2>
+        <button type="button" class="pos-chip" id="pos-member">👤 Member</button>
+        <button type="button" class="pos-chip" id="pos-discount">% Discount</button>
+      </div>
+      <ul class="pos-lines" id="pos-lines"></ul>
+      <div class="pos-totals" id="pos-totals"></div>
+      <div class="pos-order-actions">
+        <button type="button" class="btn btn-ghost" id="pos-clear">Clear</button>
+        <button type="button" class="btn btn-ghost" id="pos-keep">Keep as tab</button>
+        <button type="button" class="btn btn-primary pos-pay" id="pos-pay">Pay</button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="pos-dialog-back" id="pos-dialog-back" hidden></div>
+  <div class="pos-dialog" id="pos-dialog" role="dialog" aria-modal="true" hidden>
+    <button type="button" class="pos-dialog-close" id="pos-dialog-close" aria-label="Close">
+      <svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div id="pos-dialog-body"></div>
+  </div>
+  <div class="pos-toast" id="pos-toast" hidden role="status"></div>
+</div>
+<script>window.NEVET_POS = {{ data | tojson }};</script>
+<script src="{{ url_for('static', filename='js/pos.js') }}"></script>
+{% endif %}
+{% endblock %}

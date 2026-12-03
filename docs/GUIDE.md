@@ -19,6 +19,9 @@ page on a phone, you can play. Younger players: there's a
 6. [The garden map](#the-garden-map)
 7. [The 3D farm](#the-3d-farm)
 8. [Events: parties, festivals and gatherings](#events-parties-festivals-and-gatherings)
+   - [Places: venues, points of sale and supplies](#places-venues-points-of-sale-and-supplies)
+   - [The till (POS mode)](#the-till-pos-mode)
+   - [The control room](#the-control-room)
 9. [Tags: tap a sticker to log](#tags-tap-a-sticker-to-log)
 10. [Family and groups](#family-and-groups)
 11. [Our farm story (Time)](#our-farm-story-time)
@@ -220,6 +223,10 @@ close enough to draw single beds.
 Everyone can add to the map, and it remembers who added what. The map
 pictures come from the internet, so the phone needs a connection. "My
 location" only works over a secure (https) address.
+
+Points and areas can also be **places** that do things: venues that host
+events, and points of sale and service like a farm stand or a bar. See
+[Places](#places-venues-points-of-sale-and-supplies) below.
 
 ## The 3D farm
 
@@ -464,6 +471,88 @@ on now and who's next, by the clock; the event page shows the line-up too,
 with "on now" marked. Afterwards the event's numbers include the **garden
 work** done while it was on: jobs, helpers, kilograms harvested and fed to
 the worms, and the XP earned.
+
+### Places: venues, points of sale and supplies
+
+Any point or area on a map can be a **place**. Tap it on the map: below
+its name and type, the **Place** part says what it does.
+
+- **🎪 Hosts events** (on the garden map): a **venue**, like the big lawn,
+  the fire circle or a neighbour's yard, with how many people fit. Its
+  panel lists the events there, with **Plan an event here**. When you
+  plan an event, pick its venue: the event takes the venue's name and
+  capacity, links back to it, and its event map starts right there. The
+  types **Event space** (an area) and **Event venue** (a point) host
+  events by themselves.
+- **🏪 Point of sale or service**: a bar, food stall, farm stand, shop,
+  token booth, entrance, info point, first aid, water, power, storage or
+  crew HQ (these are points of sale or service by themselves; switch it on
+  for anything else). It gets:
+  - **how it's doing**: Open, Busy, Closed, **Needs help** or **Sold
+    out**, with a note ("Need a second medic"). Its pin on the map shows
+    the colour, and the control room shows it to everyone;
+  - **what it has**: items with a price if it sells them, a stock count
+    (leave it empty for things you don't count) and a "low" mark. The
+    stock goes down with every sale, and **+1** counts one more sold or
+    served without the till (a first-aid visit, a water refill);
+  - **a crew**: the first person joins it, and after that the crew add
+    people. Once a place has a crew, only the crew (and the admin) use its
+    till and see who bought what;
+  - **supplies**: **ask** for something ("6 bags of ice") from a place or
+    from anyone, or **send** something to another place. Supplies go
+    *asked for* → *on the way* → *arrived*: when they're sent the stock
+    leaves the place they came from, and when they arrive it's added
+    where they went. Anything with a name and an amount works:
+    volunteers, a cash bag to HQ, cups, power. On the map they're arrows
+    (dotted: asked, dashed and moving: on the way, faded: arrived).
+
+### The till (POS mode)
+
+Every point of sale has a till: **Open the till** in its map panel (or
+**Till** on the event page or in the control room). It's a simple,
+everyday point of sale for a bar, café, club, restaurant, clothes shop,
+farm stand, festival booth or any venue whose members come back. It
+works on a phone, a tablet on the counter or a computer.
+
+- **The menu**: the first time, start from a ready menu (farm stand, bar
+  or café, club, restaurant, clothes shop, members' venue, festival
+  booth) or add items one by one, then change any price under ☰ ›
+  **Menu and stock**. Sections (Drinks, Food, Tops...) become tabs along
+  the top. For sizes or colours, add one item each (T-shirt S, T-shirt M).
+- **Sell**: tap things to build the order, change amounts with − and +,
+  then **Pay**: cash (it works out the change), card, tokens or other.
+  The receipt has its number, and can be printed. Nevet doesn't take card
+  payments itself: it keeps the record of how each sale was paid.
+- **Tabs**: **Keep as tab** keeps the order open under a name (Table 4,
+  or a member) to add to and pay later, from any till here.
+- **Members**: put a hero on the order and the place's member discount
+  applies (set it under the place's "Hours, what it offers, member
+  discount" on the map). Each member's visits and spend here add up, for
+  the crew only. A one-off discount is under **% Discount**.
+- **Tills**: each device that sells is a till ("Bar till 1", "Door"), and
+  remembers which one it is, so every sale says where it was rung up and
+  who sold it. Add more under ☰ › **Tills**.
+- **Sales**: ☰ › **Sales** adds up the day: takings, by payment, by hour,
+  what sold, by till and by who sold, with every receipt. Open a receipt
+  to **void** a sale (its stock comes back). Download every sale as a
+  spreadsheet (CSV, without customers' names).
+- **Close the shift**: ☰ › **Close the shift** shows what was taken since
+  the last close; type the float the drawer started with and the cash
+  counted now, and it says if the drawer is spot on, over or short.
+- **Full screen** (☰) turns a tablet into a counter till.
+
+### The control room
+
+**🎛️ Control room** (on an event's page, or in the map's list) follows
+all the points of sale and service at once, live: people here against the
+capacity, how many points are open, takings, sales, open tabs and
+supplies on the move. **What needs attention** comes first (a point that
+needs help or sold out, anything running low or out, supplies nobody has
+sent for 15 minutes). Every point has a card with its status (change it
+right there), stock, sales and crew. The **Supplies** board asks for and
+sends supplies, picks who sends what was asked for "from anyone", and
+marks deliveries as arrived. The garden map has a control room of its
+own, for the farm stand, venues and storage.
 
 ## Tags: tap a sticker to log
 

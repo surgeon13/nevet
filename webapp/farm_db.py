@@ -376,6 +376,138 @@ def get_conn():
             conn.execute(f"ALTER TABLE events ADD COLUMN {col} INTEGER NOT NULL DEFAULT 0")
     if "lineup" not in ev_cols:                       # the event's line-up (added later): "21:00 DJ Dana" a line
         conn.execute("ALTER TABLE events ADD COLUMN lineup TEXT")
+    if "venue_id" not in ev_cols:                     # the venue on the garden map it's at (places.py, added later)
+        conn.execute("ALTER TABLE events ADD COLUMN venue_id INTEGER")
+    # Places (places.py, added later): map items that host events or run as points of sale and service, with
+    # their crew, what they have (items, stock), every sale and stock change (moves), and supplies between them (flows).
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS places (
+            feature_id INTEGER PRIMARY KEY,
+            hosts_events INTEGER,
+            capacity INTEGER,
+            pos INTEGER,
+            hours TEXT,
+            offer TEXT,
+            status TEXT,
+            status_note TEXT,
+            status_at TEXT,
+            status_by INTEGER,
+            currency TEXT,
+            member_discount REAL,
+            receipt_note TEXT,
+            updated_at TEXT,
+            updated_by INTEGER
+        );
+        CREATE TABLE IF NOT EXISTS place_crew (
+            feature_id INTEGER NOT NULL,
+            grower_id INTEGER NOT NULL,
+            since TEXT NOT NULL,
+            PRIMARY KEY (feature_id, grower_id)
+        );
+        CREATE TABLE IF NOT EXISTS place_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            feature_id INTEGER NOT NULL,
+            item TEXT NOT NULL,
+            unit TEXT,
+            qty REAL,
+            low REAL,
+            price_cents INTEGER,
+            section TEXT,
+            sort INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT,
+            updated_by INTEGER,
+            deleted_at TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_place_items_feature ON place_items(feature_id);
+        CREATE TABLE IF NOT EXISTS place_moves (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            feature_id INTEGER NOT NULL,
+            item_id INTEGER,
+            kind TEXT NOT NULL,
+            qty REAL NOT NULL DEFAULT 0,
+            note TEXT,
+            flow_id INTEGER,
+            by_id INTEGER,
+            at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_place_moves_feature ON place_moves(feature_id, at);
+        CREATE INDEX IF NOT EXISTS idx_place_moves_item ON place_moves(item_id, kind);
+        CREATE TABLE IF NOT EXISTS place_flows (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_id INTEGER,
+            from_id INTEGER,
+            to_id INTEGER NOT NULL,
+            item TEXT NOT NULL,
+            qty REAL NOT NULL,
+            unit TEXT,
+            note TEXT,
+            status TEXT NOT NULL DEFAULT 'asked',
+            created_by INTEGER,
+            created_at TEXT NOT NULL,
+            sent_by INTEGER,
+            sent_at TEXT,
+            done_by INTEGER,
+            done_at TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_place_flows_event ON place_flows(event_id, status);
+        -- the till (pos.py): each point of sale's terminals, its orders (open tabs, paid, voided), their lines,
+        -- and each closed shift with its cash count
+        CREATE TABLE IF NOT EXISTS pos_terminals (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            feature_id INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            created_by INTEGER,
+            created_at TEXT NOT NULL,
+            last_seen TEXT,
+            deleted_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS pos_orders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            feature_id INTEGER NOT NULL,
+            terminal_id INTEGER,
+            number INTEGER,
+            status TEXT NOT NULL DEFAULT 'open',
+            label TEXT,
+            customer_id INTEGER,
+            discount_pct REAL NOT NULL DEFAULT 0,
+            subtotal_cents INTEGER NOT NULL DEFAULT 0,
+            total_cents INTEGER NOT NULL DEFAULT 0,
+            method TEXT,
+            given_cents INTEGER,
+            note TEXT,
+            opened_by INTEGER,
+            opened_at TEXT NOT NULL,
+            paid_by INTEGER,
+            paid_at TEXT,
+            void_by INTEGER,
+            void_at TEXT,
+            void_reason TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_pos_orders_place ON pos_orders(feature_id, status, paid_at);
+        CREATE INDEX IF NOT EXISTS idx_pos_orders_customer ON pos_orders(customer_id);
+        CREATE TABLE IF NOT EXISTS pos_lines (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            order_id INTEGER NOT NULL REFERENCES pos_orders(id) ON DELETE CASCADE,
+            item_id INTEGER,
+            name TEXT NOT NULL,
+            price_cents INTEGER NOT NULL,
+            qty INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_pos_lines_order ON pos_lines(order_id);
+        CREATE TABLE IF NOT EXISTS pos_shifts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            feature_id INTEGER NOT NULL,
+            terminal_id INTEGER,
+            started_at TEXT,
+            closed_at TEXT NOT NULL,
+            closed_by INTEGER,
+            orders INTEGER NOT NULL DEFAULT 0,
+            total_cents INTEGER NOT NULL DEFAULT 0,
+            cash_expected_cents INTEGER NOT NULL DEFAULT 0,
+            cash_counted_cents INTEGER,
+            note TEXT
+        );
+    """)
     # Hero cards from other Nevet sites (cards.py): kept with a hero here, shown as "Also a hero at ..."
     conn.execute("""CREATE TABLE IF NOT EXISTS hero_cards (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -898,6 +1030,13 @@ def purge_hero(grower_id):
         conn.execute("UPDATE events SET created_by = NULL WHERE created_by = ?", (grower_id,))
         conn.execute("UPDATE event_tasks SET created_by = NULL WHERE created_by = ?", (grower_id,))
         conn.execute("UPDATE tag_scans SET grower_id = NULL WHERE grower_id = ?", (grower_id,))
+        conn.execute("DELETE FROM place_crew WHERE grower_id = ?", (grower_id,))
+        for table, col in (("places", "status_by"), ("places", "updated_by"), ("place_items", "updated_by"),
+                           ("place_moves", "by_id"), ("place_flows", "created_by"), ("place_flows", "sent_by"),
+                           ("place_flows", "done_by"), ("pos_terminals", "created_by"), ("pos_orders", "customer_id"),
+                           ("pos_orders", "opened_by"), ("pos_orders", "paid_by"), ("pos_orders", "void_by"),
+                           ("pos_shifts", "closed_by")):
+            conn.execute(f"UPDATE {table} SET {col} = NULL WHERE {col} = ?", (grower_id,))
         conn.execute("UPDATE tags SET created_by = NULL WHERE created_by = ?", (grower_id,))
         conn.execute("UPDATE tags SET deleted_at = ?, uid = NULL WHERE kind = 'hero' AND target_id = ? AND deleted_at IS NULL", (_now(), grower_id))
         conn.execute("DELETE FROM growers WHERE id = ?", (grower_id,))

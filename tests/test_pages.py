@@ -14,6 +14,7 @@ SAMPLES = {
     "group_id": lambda s: s["group"], "tag_id": lambda s: s["tag"]["id"], "rel_id": lambda s: 1, "task_id": lambda s: 1,
     "note_id": lambda s: 1, "fid": lambda s: 1, "name": lambda s: "acid", "filepath": lambda s: "index.html",
     "fmt": lambda s: "csv", "what": lambda s: "x", "day": lambda s: "2026-11-01", "card_id": lambda s: 1,
+    "item_id": lambda s: 1, "oid": lambda s: 1, "tid": lambda s: 1, "flow_id": lambda s: 1, "action": lambda s: "send",
 }
 SKIP = {"static", "logout"}
 NO_ARGS_CODE = {"/i/<code>": lambda s: s["invite"], "/t/<code>": lambda s: s["tag"]["code"]}

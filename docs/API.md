@@ -36,7 +36,11 @@ other pages redirect to `/login?why=members`.
 | POST | `/recycle-bin/<id>/purge` | Delete a binned hero for good; its plants and actions stay, unassigned (admin) |
 | POST | `/recycle-bin/empty` | Delete every binned hero for good (admin) |
 | GET | `/farm` | The farm: all heroes doing a group activity in 3D (`?act=harvest`/`water`/`plant`/`campfire`/`party` starts on one; otherwise auto). Built from the garden map when areas are drawn (`garden_map.farm_layout()`), with this week's numbers and each plant's days since watering (`farm_db.farm_numbers()`) |
-| GET | `/map` | Garden map: draw beds/areas, paths and points, pin plants; `?asset=ID` shows (or starts pinning) that plant |
+| GET | `/map` | Garden map: draw beds/areas, paths and points, pin plants; `?asset=ID` shows (or starts pinning) that plant, `?place=ID` opens a place's panel |
+| GET | `/map/control` | The control room for the garden map's places (venues, farm stand, storage) |
+| GET | `/events/<id>/map` | An event's map (`?place=ID` opens a place's panel) |
+| GET | `/events/<id>/control` | The event's control room: every point of sale and service live, alerts, the supplies board |
+| GET | `/pos/<id>` | POS mode: the till of one point of sale (the crew, the admin, or anyone while it has no crew) |
 | GET | `/map/export.geojson` | Download the whole garden map as a GeoJSON file |
 | GET | `/assets` | Plants: 3D garden + table with a picture of each plant |
 | GET | `/assets/<id>` | One plant: 3D model (tap a stage to see it), full history |
@@ -52,7 +56,7 @@ other pages redirect to `/login?why=members`.
 | GET | `/i/<code>` | A player's own invite link: logs the visit (once per visitor) in the invite log, then sign-up with their code filled in and "<name> invited you". A logged-in player goes to that hero's page. An old or unknown code shows "This invite link has expired". Public |
 | POST | `/growers/<id>/inviter` | Who invited this hero (`inviter` = hero id; `clear=1` for admins). The hero can set it once; admins can always change it. A loop is refused |
 | GET | `/time` | The farm story; `?view=tree` opens the mother tree, `&hero=<id>` focuses a hero's branch. The page's data includes `tree` (`nodes`: id, name, joined, by, via, color, kids; `links`: a, b, kind, group, la, lb, date) and `counts` |
-| GET, POST | `/events` | All events (now, upcoming, past); POST creates one |
+| GET, POST | `/events` | All events (now, upcoming, past); POST creates one (`venue_id`: a venue on the garden map; an empty place and capacity are taken from it) |
 | GET | `/events/<id>` | One event: answers, volunteers, check-ins, walk-in counter, log, feedback, photos, numbers, Invite card. `?join=1` (from a QR code) highlights "Are you coming?" |
 | POST | `/events/<id>/rsvp` | `answer` = going / maybe / no / clear, `guests`, `bring`, optional `next`. With `X-Requested-With: fetch` it answers JSON: `{ok, error, answer, going, maybe, expected}` (the dashboard's one-tap buttons) |
 | GET | `/e/<id>` | An event's short link (its QR code). Counts the scan once per visitor; players go to the event, visitors see the invitation (event details only, no names) and log in or sign up (`?i=` invite code), then land on the event. Public |
@@ -141,13 +145,70 @@ GeoJSON in WGS84 (`[longitude, latitude]`).
 | POST | `/api/map/home` | Admin: save `{"lat", "lng", "zoom"}` as the view the map opens on |
 
 Kinds and their categories: `area` (Polygon) bed, zone, greenhouse,
-orchard, herbs, lawn, compost, water, wild, seating, community, other;
+orchard, herbs, lawn, compost, water, wild, seating, community, venue,
+other;
 `path` (LineString) path, irrigation, fence, other; `point` (Point) tap,
-compost, tree, tools, seat, hive, rain, gate, node, note; `asset` (Point)
+compost, tree, tools, seat, hive, rain, gate, node, venue, stand, store,
+note; `asset` (Point)
 a plant or worm bin. Each feature's `properties` also carry
 `category_label`, `area_m2` or `length_m`, `created_by`, `updated_by` and
 their times; plant pins add the plant's `name`, `variety`, `stage` and
-`owner`.
+`owner`; points and areas add `place` (`pos`, `hosts_events`, `capacity`,
+`hours`, `offer`, `status`).
+
+### Places, supplies and the control room (`/api/places/...`, `/api/flows`)
+
+Members only (a logged-in session, `X-CSRF-Token` on every `POST`). Each
+place call answers with the whole place: its settings (`hosts_events`,
+`capacity`, `pos`, `hours`, `offer`, `status`, `currency`,
+`member_discount`, `receipt_note`), `crew`, `items` (`item`, `unit`,
+`qty` (stock: `null` = not counted), `low`, `price_cents` (`null` = not for
+sale), `section`, `sold`, `sold_today`, `low_now`, `out`), `sales`
+(`orders`, `total_cents`, `open_tabs`), `flows`, its `events` (venues) and
+`can_run`.
+
+| Method | Path | Does |
+|---|---|---|
+| GET/POST | `/api/places/<id>` | A map point's or area's place; POST changes any of `hosts_events`, `capacity`, `pos`, `hours`, `offer`, `member_discount`, `currency`, `receipt_note` |
+| POST | `/api/places/<id>/status` | `{"status": "open" \| "busy" \| "closed" \| "help" \| "out", "note"}` |
+| POST | `/api/places/<id>/crew` | `{"join": true}` yourself (only while it has no crew), or `{"join", "grower_id"}` (the crew) |
+| POST | `/api/places/<id>/items[/<item_id>]` | Add (or change) an item: `item`, `price`, `section`, `qty`, `unit`, `low` |
+| POST | `/api/places/<id>/items/<item_id>/tap` | One more sold or served (`{"n": -1}` takes one back) |
+| POST | `/api/places/<id>/items/<item_id>/delete` | Remove an item from the menu (past sales keep it) |
+| POST | `/api/places/<id>/preset` | `{"preset": "farm" \| "bar" \| "club" \| "restaurant" \| "shop" \| "members" \| "festival"}` adds a starter menu |
+| POST | `/api/flows` | Supplies: `{"to_id", "from_id" (null: from anyone), "item", "qty", "unit", "note", "send"}` (`send`: on the way now) |
+| POST | `/api/flows/<id>/send` \| `arrive` \| `cancel` | Moves them along (`send` may say `{"from_id"}`); the stock follows |
+| GET | `/api/map/board`, `/api/events/<id>/board` | The control room: `places`, `flows`, `alerts` (worst first), `totals`, the `event` |
+
+### The till (`/api/pos/<place_id>/...`)
+
+Only the place's crew (or anyone while it has no crew, and the admin).
+Prices always come from the menu on the server; amounts are in cents.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/api/pos/<id>` | The till: place, menu items, `terminals`, open `tabs`, today's `summary`, payment `methods`, `presets` |
+| POST | `/api/pos/<id>/terminals` | Add a till `{"name"}`; `/terminals/<tid>/delete` removes one |
+| POST | `/api/pos/<id>/orders` | `{"lines": [{"item_id", "qty"}], "action": "keep" \| "pay", "method": "cash" \| "card" \| "tokens" \| "other", "given" (cash), "id" (a tab), "terminal_id", "label", "customer_id", "discount_pct", "note"}` → `{"order", "state"}` |
+| GET | `/api/pos/<id>/orders/<oid>` | One order with its lines (a receipt, or a tab to carry on) |
+| POST | `/api/pos/<id>/orders/<oid>/void` | Void a sale or drop a tab `{"reason"}`; the stock comes back |
+| GET | `/api/pos/<id>/members?q=` | Heroes to put on an order, with their visits and spend here |
+| GET | `/api/pos/<id>/report` | Sales since `?since=` (default: today, or the event): totals, `by_method`, `by_item`, `by_hour`, `by_terminal`, `by_seller`, voids, open tabs, `recent`; `?shift=1&terminal=` for the shift on now |
+| POST | `/api/pos/<id>/close` | Close the shift: `{"terminal_id", "float", "counted", "note"}` → expected cash and the difference |
+| GET | `/pos/<id>/sales.csv` | Every sale line (no customers' names) |
+
+### `GET /api/places.json`
+
+The garden map's places (or `?event=<id>`) as GeoJSON for other programs
+and Nevet sites: each place a Point with its status, hours, offer,
+capacity, items (stock, prices, sold today) and sales totals; each supply
+on the move a LineString from one place to the other; plus `totals` and
+`alerts`. No names of people. Same access as `/api/map.geojson`: a
+logged-in browser or `X-API-Key`.
+
+```bash
+curl -H "X-API-Key: $WEBAPP_API_KEY" "http://<pi-ip>:8000/api/places.json?event=3"
+```
 
 ### `GET /api/map.geojson`
 
@@ -173,7 +234,16 @@ migrated automatically by `webapp/farm_db.py`:
 | `quantities` | Amounts attached to a log (harvest weight, pieces given away) |
 | `captures` | Every photo/video the camera took |
 | `map_features` | Garden map items: `kind` (area / path / point / asset), `category`, `name`, `notes`, `color`, `geometry` (GeoJSON), `asset_id` (plant pins), `created_by` / `updated_by` (growers.id) with times, `deleted_at` (removed, can be restored) |
-| `app_settings` | Small key/value settings, e.g. `map_home` (the view the map opens on) |
+| `places` | What a map point or area does as a place (`feature_id` = map_features.id): `hosts_events`, `capacity`, `pos`, `hours`, `offer`, `status` (+ `status_note`, `status_at`, `status_by`), till settings `currency`, `member_discount`, `receipt_note` (NULL = by its type / the default) |
+| `place_crew` | Who runs a place: `feature_id`, `grower_id`, `since` |
+| `place_items` | What a place has: `item`, `unit`, `qty` (stock; NULL = not counted), `low`, `price_cents` (NULL = not for sale), `section`, `sort`, `deleted_at` |
+| `place_moves` | Every stock change and status: `kind` (sold (minus = given back), set (counted), in, out, status), `qty`, `note`, `flow_id`, `by_id`, `at` |
+| `place_flows` | Supplies between places on one map: `event_id`, `from_id` (NULL = from anyone), `to_id`, `item`, `qty`, `unit`, `note`, `status` (asked / sent / done / cancelled) and who and when for each step |
+| `pos_terminals` | A place's tills: `name`, `last_seen`, `deleted_at` |
+| `pos_orders` | Till orders: `status` (open = a tab, paid, void), `number` (the receipt, per place), `terminal_id`, `label`, `customer_id`, `discount_pct`, `subtotal_cents`, `total_cents`, `method`, `given_cents`, who opened, paid and voided it and when |
+| `pos_lines` | An order's lines: `item_id`, `name` and `price_cents` (as sold), `qty` |
+| `pos_shifts` | Closed shifts: `terminal_id`, `started_at`, `closed_at`, `orders`, `total_cents`, `cash_expected_cents` (float + cash sales), `cash_counted_cents` |
+| `app_settings` | Small key/value settings, e.g. `map_home` (the view the map opens on), `pos_currency` (the tills' currency sign, default ₪) |
 | `web_traffic` | Data the web app moved, per `day` × `kind` (media / static / page / api) × `via` (lan / tailscale / internet): `requests`, `bytes_in`, `bytes_out`. Requests from the Pi itself aren't counted |
 
 Action types (`log_type`): watering, pruning, fertilizing, weeding,

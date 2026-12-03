@@ -58,6 +58,7 @@ nevet/                      <- this repo, cloned wherever you like
 │   ├── logging_config.py      rotating file logging setup
 │   ├── digest.py              the weekly garden digest
 │   ├── cards.py, ed25519.py   signed hero cards between Nevet sites (plain-Python Ed25519)
+│   ├── places.py, pos.py      venues, points of sale and service, supplies, the control room; the till
 │   ├── templates/
 │   └── static/
 ├── tests/                    pytest: every page, the code, actions, the 3D farm (headless)
@@ -340,6 +341,24 @@ A Flask app served by waitress on port 8000:
   (vendored in `static/vendor/`) over OpenStreetMap or Esri satellite
   tiles, which the viewer's browser fetches directly. `/api/map.geojson`
   is the read-only door for other programs and future Nevet nodes.
+- **Places** — `places.py` makes points and areas on any map into places:
+  venues that host events (`events.venue_id`) and points of sale and
+  service with a status, crew, items (stock, price, till section) and a
+  log of every stock change (`places`, `place_crew`, `place_items`,
+  `place_moves`). Supplies move between places on the same map
+  (`place_flows`: asked → sent → arrived, the stock following each step).
+  `board()` gathers a map for the control room (`/map/control`,
+  `/events/<id>/control`, `static/js/control.js`) with alerts worst
+  first, and `feed()` shares it as GeoJSON (`/api/places.json`) without
+  anyone's name. What a type is by default (a bar sells, a venue hosts) is
+  `garden_map.HOSTS_BY_DEFAULT` and `POS_BY_DEFAULT`.
+- **The till** — `pos.py` is POS mode (`/pos/<id>`, `static/js/pos.js`):
+  terminals, orders (open tabs, paid, void) and their lines, shifts with a
+  cash count (`pos_terminals`, `pos_orders`, `pos_lines`, `pos_shifts`).
+  Prices are kept in cents and always taken from the menu on the server;
+  saving an order moves the stock by the difference from what it held
+  before, so tabs, payments and voids keep the stock right. Only the crew
+  (once a place has one) and the admin use a till and see customers.
 - **3D** — three.js (vendored in `static/js/`) draws the dashboard hub
   (brain with mycelium threads out to the section nodes; the highlighted one blooms), the
   plant garden, plant models (`plants3d.js`) and procedural heroes (`hero3d.js`, with idle motion,

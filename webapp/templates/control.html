@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Nevet — Control room{{ ' · ' ~ event.title if event }}{% endblock %}
+{% block head %}
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='control.css') }}">
+{% endblock %}
+{% block fab %}{% endblock %}
+{% block content %}
+<div class="cr" id="cr">
+  <header class="cr-head">
+    <div>
+      <p class="cr-kicker">🎛️ Control room</p>
+      <h2>{% if event %}{{ event.kind_info.emoji }} {{ event.title }}{% else %}The garden’s places{% endif %}</h2>
+      <p class="muted">{% if event %}{{ event.when }} · {% endif %}<span class="cr-live" id="cr-live">Live</span></p>
+    </div>
+    <div class="cr-links">
+      <a class="btn btn-ghost btn-small" href="{{ data.urls.map }}">🗺️ Map</a>
+      {% if event %}<a class="btn btn-ghost btn-small" href="{{ url_for('event_page', event_id=event.id) }}">Event page</a>{% endif %}
+      <a class="btn btn-ghost btn-small" href="{{ data.urls.feed }}" title="The live data as GeoJSON, for other programs and Nevet sites">Data feed</a>
+    </div>
+  </header>
+  <section class="cr-kpis" id="cr-kpis" aria-label="At a glance"></section>
+  <section class="cr-alerts" id="cr-alerts" aria-label="Needs attention"></section>
+  <div class="cr-cols">
+    <section class="cr-panel" aria-labelledby="cr-places-h">
+      <h3 id="cr-places-h">Points of sale and service</h3>
+      <div class="cr-places" id="cr-places"></div>
+    </section>
+    <section class="cr-panel" aria-labelledby="cr-flows-h">
+      <h3 id="cr-flows-h">Supplies</h3>
+      <form class="cr-form" id="cr-flow-form" autocomplete="off">
+        <div class="cr-row">
+          <label>What<input name="item" maxlength="40" required placeholder="e.g. Beer, Ice, 2 volunteers" list="cr-names"></label>
+          <label class="cr-narrow">How many<input name="qty" inputmode="decimal" required placeholder="2"></label>
+          <label class="cr-narrow">Unit<input name="unit" maxlength="12" placeholder="kegs"></label>
+        </div>
+        <datalist id="cr-names"></datalist>
+        <div class="cr-row">
+          <label>To<select name="to_id" required></select></label>
+          <label>From<select name="from_id"></select></label>
+        </div>
+        <div class="cr-row"><label>Note<input name="note" maxlength="200" placeholder="(optional)"></label></div>
+        <div class="cr-form-actions">
+          <button type="submit" name="how" value="ask" class="btn btn-ghost btn-small">Ask for it</button>
+          <button type="submit" name="how" value="send" class="btn btn-primary btn-small">Send it now</button>
+        </div>
+      </form>
+      <div class="cr-board" id="cr-board"></div>
+      <div id="cr-venues"></div>
+    </section>
+  </div>
+  <div class="cr-toast" id="cr-toast" hidden role="status"></div>
+</div>
+<script>window.NEVET_CONTROL = {{ data | tojson }};</script>
+<script src="{{ url_for('static', filename='js/control.js') }}"></script>
+{% endblock %}

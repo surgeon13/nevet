@@ -8,6 +8,11 @@
  * The same page maps an event (/events/<id>/map, D.event set): the event's
  * own areas, lines and points with event types (stage, food, parking, first
  * aid...), drawn over the garden map, which is shown faded (D.background).
+ *
+ * Points and areas can also be places (places.py, /api/places/*): venues
+ * that host events, and points of sale and service with a status, crew,
+ * items and stock, a till (POS mode, /pos/<id>) and supplies that move
+ * between them, drawn as arrows (D.urls.board).
  */
 (function () {
   'use strict';
@@ -72,7 +77,14 @@
     tent: '<path d="M2.5 20L12 4l9.5 16zM12 4v16M9 20l3-5 3 5"/>',
     bolt: '<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/>',
     camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
-    star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>'
+    star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+    venue: '<path d="M3 20.5h18M4.5 20.5V11L12 4l7.5 7v9.5M9.5 20.5v-5h5v5M4.5 11h15"/>',
+    shop: '<path d="M4 9.5V20h16V9.5M3 9.5l2-5.5h14l2 5.5M3 9.5c0 1.4 1.3 2.5 3 2.5s3-1.1 3-2.5c0 1.4 1.3 2.5 3 2.5s3-1.1 3-2.5c0 1.4 1.3 2.5 3 2.5s3-1.1 3-2.5M10 20v-4.5h4V20"/>',
+    box: '<path d="M3.5 8L12 3.5 20.5 8v8.5L12 21l-8.5-4.5zM3.5 8L12 12.5 20.5 8M12 12.5V21M7.7 5.8l8.5 4.5"/>',
+    coin: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5"/><path d="M12 9.5v5"/>',
+    radio: '<rect x="4" y="9" width="16" height="11.5" rx="2"/><path d="M8 9l9-5.5M8 13.5h4M8 16.5h4"/><circle cx="16" cy="15" r="2"/>',
+    till: '<rect x="3.5" y="10" width="17" height="10.5" rx="1.5"/><path d="M6 10V4.5h8V10M7 14h2M11 14h2M15 14h2M7 17h2M11 17h2M15 17h2M16 4.5h3V7"/>',
+    arrow: '<path d="M4 12h15M13 6l6 6-6 6"/>'
   };
   function svg(name) { return '<svg class="mi" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || ICONS.pin) + '</svg>'; }
 
@@ -190,11 +202,16 @@
   function assetDone(p) { var a = p.kind === 'asset' && assets[p.asset_id]; return !!(a && a.done); }
   function pinIcon(p, selected) {
     var cls = 'map-pin' + (selected ? ' is-selected' : '') + (p.kind === 'asset' ? ' is-asset' : '') + (assetDone(p) ? ' is-done' : '');
+    var pl = p.place, st = pl && pl.pos && pl.status && STAT[pl.status];
+    var badge = st ? '<span class="pin-status" style="--s:' + st.color + '" title="' + esc(st.label) + '"></span>'
+                   : pl && pl.hosts_events ? '<span class="pin-status is-venue" title="Hosts events"></span>' : '';
     return L.divIcon({
       className: 'map-pin-wrap', iconSize: [34, 34], iconAnchor: [17, 17],
-      html: '<div class="' + cls + '" style="--c:' + esc(p.color || '#4c9a5b') + '">' + svg(kindIcon(p.kind, p.category)) + '</div>'
+      html: '<div class="' + cls + '" style="--c:' + esc(p.color || '#4c9a5b') + '">' + svg(kindIcon(p.kind, p.category)) + badge + '</div>'
     });
   }
+  var PL = D.places || {}, STAT = {};
+  (PL.statuses || []).forEach(function (x) { STAT[x.id] = x; });
   function titleOf(p) { return p.name || p.category_label || 'Map item'; }
   function toLatLngs(coords) { return coords.map(function (c) { return L.latLng(c[1], c[0]); }); }
 
@@ -276,6 +293,11 @@
   }
   function goHome(animate) {
     if (EV && Object.keys(items).length) return map.fitBounds(allBounds(), { padding: [50, 50], maxZoom: 20, animate: !!animate });
+    if (EV && D.venue) {                 // a new event's map starts at its venue
+      var v = D.venue.geometry;
+      if (v.type === 'Point') return map.setView([v.coordinates[1], v.coordinates[0]], 19, { animate: !!animate });
+      return map.fitBounds(L.polygon(toLatLngs(v.coordinates[0])).getBounds(), { padding: [50, 50], maxZoom: 20, animate: !!animate });
+    }
     if (D.home) return map.setView([D.home.lat, D.home.lng], D.home.zoom, { animate: !!animate });
     if (EV && groups.background && groups.background.getLayers().length) return map.fitBounds(groups.background.getBounds(), { padding: [40, 40], maxZoom: 20, animate: !!animate });
     var b = allBounds();
@@ -596,6 +618,7 @@
            '</div></div>';
     }
     h += '<label class="ed-field"><span>Notes</span><textarea id="ed-notes" maxlength="500" rows="2" placeholder="Anything worth remembering">' + esc(p.notes || '') + '</textarea></label>';
+    if (!isNew && (kind === 'point' || kind === 'area') && PL.api) h += '<div class="pl" id="ed-place"><p class="muted">Loading…</p></div>';
     if (!isNew && p.created_at) {
       h += '<p class="ed-meta">Added' + (p.created_by ? ' by ' + esc(p.created_by) : '') + ' · ' + fmtDate(p.created_at) +
            (p.updated_at ? ' · edited' + (p.updated_by ? ' by ' + esc(p.updated_by) : '') + ' ' + fmtDate(p.updated_at) : '') + '</p>';
@@ -629,6 +652,7 @@
     if ($('ed-shape')) $('ed-shape').addEventListener('click', startShapeEdit);
     if ($('ed-delete')) $('ed-delete').addEventListener('click', deleteItem);
     if (isNew && nameEl) setTimeout(function () { if (window.innerWidth >= 820) nameEl.focus(); }, 60);
+    if ($('ed-place')) loadPlace(p.id);
   }
   function syncSwatches() {
     var d = editing.draft, cat = catOf(editing.it.f.properties.kind, d.category) || {};
@@ -724,6 +748,243 @@
 
   map.on('click', function () { if (mode === 'idle' && editing && !editing.isNew) { deselect(); closeSheet(); } });
 
+  // ---------------------------------------------------------------- places: venues, points of sale and service
+  function money(c, cur) {
+    if (c == null) return '';
+    var neg = c < 0; c = Math.abs(Math.round(c));
+    var s = (cur || PL.currency || '') + Math.floor(c / 100).toLocaleString() + (c % 100 ? '.' + ('0' + c % 100).slice(-2) : '');
+    return (neg ? '-' : '') + s;
+  }
+  function qty(q) { return q == null ? '' : (Math.round(q * 1000) / 1000).toString(); }
+  function ago(iso) {
+    if (!iso) return '';
+    var m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : fmtDate(iso);
+  }
+  function placeApi(fid, path, body) { return api(body === undefined ? 'GET' : 'POST', PL.api + fid + (path || ''), body); }
+  var place = null;                     // the place open in the sheet
+  function loadPlace(fid) {
+    placeApi(fid).then(renderPlace).catch(function (err) { var el = $('ed-place'); if (el) el.innerHTML = '<p class="muted">' + esc(err.message) + '</p>'; });
+  }
+  function syncPlace(d) {                // the pin shows the place's status
+    var it = items[d.id];
+    if (!it) return;
+    it.f.properties.place = { pos: d.pos, hosts_events: d.hosts_events, status: d.status, capacity: d.capacity, hours: d.hours, offer: d.offer };
+    if (it.f.properties.kind === 'point') it.layer.setIcon(pinIcon(it.f.properties, selectedId === d.id));
+  }
+  function plToggle(key, on, title, sub) {
+    return '<label class="pl-toggle"><input type="checkbox" data-pl-set="' + key + '"' + (on ? ' checked' : '') + '>' +
+           '<span><b>' + title + '</b><small>' + sub + '</small></span></label>';
+  }
+  function flowLine(f, d) {
+    var inbound = f.to_id === d.id, other = inbound ? (f.from_name || (f.from_id ? 'another place' : 'anyone')) : (f.to_name || 'another place');
+    var h = '<li class="pl-flow is-' + f.status + '"><span class="pl-flow-dir">' + (inbound ? '⬅' : '➡') + '</span><span class="pl-flow-text"><b>' + esc(f.what) + '</b> ' +
+            (inbound ? 'from ' : 'to ') + esc(other) + '<small>' + esc(f.status_label) + ' · ' + ago(f.status === 'done' ? f.done_at : f.created_at) +
+            (f.note ? ' · ' + esc(f.note) : '') + '</small></span><span class="pl-flow-act">';
+    if (f.status === 'asked' && f.from_id) h += '<button type="button" class="btn btn-ghost btn-sm" data-flow="send" data-id="' + f.id + '">Send</button>';
+    if (f.status === 'sent' || f.status === 'asked') h += '<button type="button" class="btn btn-ghost btn-sm" data-flow="arrive" data-id="' + f.id + '">Arrived</button>' +
+         '<button type="button" class="btn btn-ghost btn-sm pl-x" data-flow="cancel" data-id="' + f.id + '" title="Cancel">✕</button>';
+    return h + '</span></li>';
+  }
+  function itemForm(d, it) {
+    it = it || {};
+    return '<form class="pl-form" id="pl-item-form" data-id="' + (it.id || '') + '">' +
+      '<div class="pl-row"><label>Name<input name="item" maxlength="40" required value="' + esc(it.item || '') + '" placeholder="e.g. Beer, Ice, Volunteers"></label></div>' +
+      '<div class="pl-row"><label>Price (' + esc(d.currency) + ')<input name="price" inputmode="decimal" value="' + (it.price_cents == null ? '' : it.price_cents / 100) + '" placeholder="not for sale"></label>' +
+      '<label>Section<input name="section" maxlength="24" value="' + esc(it.section || '') + '" placeholder="e.g. Drinks"></label></div>' +
+      '<div class="pl-row"><label>In stock<input name="qty" inputmode="decimal" value="' + qty(it.qty) + '" placeholder="not counted"></label>' +
+      '<label>Unit<input name="unit" maxlength="12" value="' + esc(it.unit || '') + '" placeholder="kegs, kg…"></label>' +
+      '<label>Low at<input name="low" inputmode="decimal" value="' + qty(it.low) + '" placeholder="—"></label></div>' +
+      '<div class="pl-form-actions">' + (it.id ? '<button type="button" class="btn btn-ghost btn-sm ed-delete" data-item-del="' + it.id + '">' + svg('trash') + ' Remove</button>' : '') +
+      '<button type="button" class="btn btn-ghost btn-sm" data-item-cancel>Cancel</button><button type="submit" class="btn btn-primary btn-sm">Save</button></div></form>';
+  }
+  function renderPlace(d) {
+    var el = $('ed-place');
+    if (!el || !editing || editing.it.f.properties.id !== d.id) return;
+    place = d;
+    syncPlace(d);
+    var h = '<h3 class="pl-title">Place</h3><div class="pl-toggles">';
+    if (!EV) h += plToggle('hosts_events', d.hosts_events, '🎪 Hosts events', 'A venue: events can be planned here');
+    h += plToggle('pos', d.pos, '🏪 Point of sale or service', 'Its status, stock and till, and supplies from other places');
+    h += '</div>';
+    if (d.hosts_events) {
+      h += '<div class="pl-block"><div class="pl-row"><label>Room for<input type="number" min="0" id="pl-capacity" value="' + (d.capacity == null ? '' : d.capacity) + '" placeholder="people"></label></div>';
+      h += '<p class="pl-sub">Events here</p>' + ((d.events || []).length
+        ? '<ul class="pl-events">' + d.events.map(function (e) { return '<li><a href="' + esc(e.url) + '">' + esc(e.emoji + ' ' + e.title) + '</a><small>' + esc(e.when) + '</small></li>'; }).join('') + '</ul>'
+        : '<p class="muted pl-none">Nothing planned here yet.</p>') +
+        '<a class="btn btn-ghost btn-sm" href="' + esc(d.new_event) + '">' + svg('plus') + ' Plan an event here</a></div>';
+    }
+    if (d.pos) {
+      var st = STAT[d.status];
+      h += '<div class="pl-block"><p class="pl-sub">How it’s doing' + (d.status_at ? ' <small>· ' + ago(d.status_at) + '</small>' : '') + '</p><div class="pl-status">' +
+           (PL.statuses || []).map(function (x) {
+             return '<button type="button" class="chip' + (x.id === d.status ? ' active' : '') + '" data-status="' + x.id + '" style="--c:' + x.color + '">' + esc(x.label) + '</button>';
+           }).join('') + '</div>' +
+           '<input class="pl-note" id="pl-note" maxlength="120" placeholder="' + (st ? 'Note: ' + esc(d.status_note || 'what’s up? (optional)') : 'A note with it (optional)') + '">';
+      if (d.sales) h += '<p class="pl-stats"><b>' + money(d.sales.total_cents, d.currency) + '</b> today · ' + d.sales.orders + ' sale' + (d.sales.orders === 1 ? '' : 's') +
+                       (d.sales.open_tabs ? ' · ' + d.sales.open_tabs + ' open tab' + (d.sales.open_tabs === 1 ? '' : 's') : '') + '</p>';
+      h += '<div class="pl-btns"><a class="btn btn-primary btn-sm" href="' + esc(d.till) + '">' + svg('till') + ' Open the till</a>' +
+           (D.urls.control ? '<a class="btn btn-ghost btn-sm" href="' + esc(D.urls.control) + '">🎛️ Control room</a>' : '') + '</div>';
+      h += '<p class="pl-sub">Crew</p><p class="pl-crew">' + (d.crew.length ? d.crew.map(function (c) { return esc(c.name); }).join(', ') : '<span class="muted">Nobody yet: anyone can use the till.</span>') +
+           (d.is_crew ? ' <button type="button" class="link-btn pl-join" data-crew="0">Leave the crew</button>'
+                      : !d.crew.length ? ' <button type="button" class="link-btn pl-join" data-crew="1">Join the crew</button>' : '') + '</p>';
+      if (d.crew.length && !d.can_run) h += '<p class="muted pl-none">Only the crew use its till. Ask one of them to add you.</p>';
+      if (d.can_run && d.crew.length && (d.heroes || []).length) h += '<div class="pl-row pl-add-crew"><label>Add someone to the crew<select id="pl-add-crew"><option value="">Pick a hero…</option>' +
+           d.heroes.map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + '</option>'; }).join('') + '</select></label></div>';
+      h += '<p class="pl-sub">What it has</p>';
+      if (d.items.length) {
+        h += '<ul class="pl-items">' + d.items.map(function (it) {
+          var stock = it.qty == null ? '' : '<span class="pl-qty' + (it.out ? ' is-out' : it.low_now ? ' is-low' : '') + '">' + qty(it.qty) + (it.unit ? ' ' + esc(it.unit) : '') + '</span>';
+          return '<li><button type="button" class="pl-iname" data-item-edit="' + it.id + '"><b>' + esc(it.item) + '</b><small>' +
+                 [it.price_cents == null ? '' : money(it.price_cents, d.currency), it.sold_today ? it.sold_today + ' today' : ''].filter(Boolean).join(' · ') + '</small></button>' + stock +
+                 '<button type="button" class="pl-tap" data-tap="' + it.id + '" title="One more sold or served">+1</button></li>';
+        }).join('') + '</ul>';
+      } else h += '<p class="muted pl-none">Nothing yet. Add what it sells or keeps (drinks, ice, tokens, volunteers…), or start from a menu in the till.</p>';
+      h += '<div id="pl-item-slot"></div><button type="button" class="link-btn" data-item-add>+ Add an item</button>';
+      h += '<p class="pl-sub">Supplies</p>';
+      if ((d.flows || []).length) h += '<ul class="pl-flows">' + d.flows.map(function (f) { return flowLine(f, d); }).join('') + '</ul>';
+      var others = '<option value="">Anyone</option>' + d.others.map(function (o) { return '<option value="' + o.id + '">' + esc(o.name) + '</option>'; }).join('');
+      h += '<details class="pl-more"><summary>Ask for supplies, or send some</summary><form class="pl-form" id="pl-flow-form">' +
+           '<div class="pl-seg"><label><input type="radio" name="dir" value="ask" checked> Ask for</label><label><input type="radio" name="dir" value="send"> Send to</label></div>' +
+           '<div class="pl-row"><label>What<input name="item" maxlength="40" required list="pl-names" placeholder="e.g. Beer, Ice, Volunteers"></label></div>' +
+           '<datalist id="pl-names">' + d.items.map(function (it) { return '<option value="' + esc(it.item) + '">'; }).join('') + '</datalist>' +
+           '<div class="pl-row"><label>How many<input name="qty" inputmode="decimal" required placeholder="2"></label><label>Unit<input name="unit" maxlength="12" placeholder="kegs"></label></div>' +
+           '<div class="pl-row"><label><span id="pl-other-label">From</span><select name="other">' + others + '</select></label></div>' +
+           '<div class="pl-row"><label>Note<input name="note" maxlength="200" placeholder="(optional)"></label></div>' +
+           '<div class="pl-form-actions"><button type="submit" class="btn btn-primary btn-sm">Send the request</button></div></form></details>';
+      h += '<details class="pl-more"><summary>Hours, what it offers, member discount</summary><form class="pl-form" id="pl-details">' +
+           '<div class="pl-row"><label>Opening hours<input name="hours" maxlength="80" value="' + esc(d.hours) + '" placeholder="e.g. 18:00–02:00"></label></div>' +
+           '<div class="pl-row"><label>What it offers<textarea name="offer" maxlength="500" rows="2" placeholder="Menu, prices, what to find here">' + esc(d.offer) + '</textarea></label></div>' +
+           '<div class="pl-row"><label>Member discount %<input name="member_discount" inputmode="decimal" value="' + (d.member_discount || '') + '" placeholder="0"></label>' +
+           '<label>Currency<input name="currency" maxlength="4" value="' + esc(d.currency) + '"></label></div>' +
+           '<div class="pl-row"><label>Receipt note<input name="receipt_note" maxlength="200" value="' + esc(d.receipt_note) + '" placeholder="Thank you! See you soon"></label></div>' +
+           '<div class="pl-form-actions"><button type="submit" class="btn btn-primary btn-sm">Save</button></div></form></details></div>';
+    }
+    el.innerHTML = h;
+    bindPlace(el, d);
+  }
+  function placeDo(promise, msg) {
+    return promise.then(function (d) { renderPlace(d); if (msg) toast(msg); refreshBoard(); }).catch(function (err) { toast(err.message); });
+  }
+  function formData(form) {
+    var o = {};
+    Array.prototype.forEach.call(form.elements, function (x) { if (x.name && (x.type !== 'radio' || x.checked)) o[x.name] = x.value; });
+    return o;
+  }
+  function bindPlace(el, d) {
+    el.querySelectorAll('[data-pl-set]').forEach(function (cb) {
+      cb.addEventListener('change', function () { var b = {}; b[cb.dataset.plSet] = cb.checked; placeDo(placeApi(d.id, '', b)); });
+    });
+    var cap = $('pl-capacity');
+    if (cap) cap.addEventListener('change', function () { placeDo(placeApi(d.id, '', { capacity: cap.value }), 'Saved.'); });
+    el.querySelectorAll('[data-status]').forEach(function (b) {
+      b.addEventListener('click', function () { placeDo(placeApi(d.id, '/status', { status: b.dataset.status, note: $('pl-note').value }), (STAT[b.dataset.status] || {}).label + '.'); });
+    });
+    el.querySelectorAll('[data-crew]').forEach(function (b) {
+      b.addEventListener('click', function () { placeDo(placeApi(d.id, '/crew', { join: b.dataset.crew === '1' })); });
+    });
+    var addCrew = $('pl-add-crew');
+    if (addCrew) addCrew.addEventListener('change', function () {
+      if (addCrew.value) placeDo(placeApi(d.id, '/crew', { join: true, grower_id: +addCrew.value }), 'Added to the crew.');
+    });
+    el.querySelectorAll('[data-tap]').forEach(function (b) {
+      b.addEventListener('click', function () { placeDo(placeApi(d.id, '/items/' + b.dataset.tap + '/tap', { n: 1 })); });
+    });
+    function openItemForm(it) {
+      var slot = $('pl-item-slot');
+      slot.innerHTML = itemForm(d, it);
+      var f = $('pl-item-form');
+      f.querySelector('[name=item]').focus();
+      f.addEventListener('submit', function (e) {
+        e.preventDefault();
+        placeDo(placeApi(d.id, '/items' + (f.dataset.id ? '/' + f.dataset.id : ''), formData(f)), 'Saved.');
+      });
+      f.querySelector('[data-item-cancel]').addEventListener('click', function () { slot.innerHTML = ''; });
+      var del = f.querySelector('[data-item-del]');
+      if (del) del.addEventListener('click', function () { placeDo(placeApi(d.id, '/items/' + del.dataset.itemDel + '/delete', {}), 'Removed.'); });
+    }
+    el.querySelectorAll('[data-item-edit]').forEach(function (b) {
+      b.addEventListener('click', function () { openItemForm(d.items.filter(function (x) { return x.id === +b.dataset.itemEdit; })[0]); });
+    });
+    var add = el.querySelector('[data-item-add]');
+    if (add) add.addEventListener('click', function () { openItemForm(null); });
+    el.querySelectorAll('[data-flow]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var body = b.dataset.from ? { from_id: +b.dataset.from } : {};
+        api('POST', PL.flows + '/' + b.dataset.id + '/' + b.dataset.flow, body)
+          .then(function () { loadPlace(d.id); refreshBoard(); toast(b.dataset.flow === 'arrive' ? 'Arrived: the stock is updated.' : b.dataset.flow === 'send' ? 'On the way.' : 'Cancelled.'); })
+          .catch(function (err) { toast(err.message); });
+      });
+    });
+    var ff = $('pl-flow-form');
+    if (ff) {
+      ff.querySelectorAll('[name=dir]').forEach(function (r) {
+        r.addEventListener('change', function () {
+          var send = ff.querySelector('[name=dir]:checked').value === 'send';
+          $('pl-other-label').textContent = send ? 'To' : 'From';
+          ff.querySelector('[name=other] option[value=""]').hidden = send;
+          if (send && !ff.elements.other.value && d.others.length) ff.elements.other.value = d.others[0].id;
+          ff.querySelector('[type=submit]').textContent = send ? 'Send them' : 'Send the request';
+        });
+      });
+      ff.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var o = formData(ff), send = o.dir === 'send';
+        if (send && !o.other) { toast('Pick where they go.'); return; }
+        var body = { item: o.item, qty: o.qty, unit: o.unit, note: o.note,
+                     to_id: send ? +o.other : d.id, from_id: send ? d.id : (o.other ? +o.other : null), send: send };
+        api('POST', PL.flows, body).then(function () { loadPlace(d.id); refreshBoard(); toast(send ? 'On the way.' : 'Asked. It’s on the control room’s board.'); })
+          .catch(function (err) { toast(err.message); });
+      });
+    }
+    var det = $('pl-details');
+    if (det) det.addEventListener('submit', function (e) { e.preventDefault(); placeDo(placeApi(d.id, '', formData(det)), 'Saved.'); });
+  }
+
+  // supplies on the move: arrows between places, kept up to date with the board
+  var flowLayer = L.layerGroup().addTo(map), boardTimer = null;
+  var FLOW_COLOR = { asked: '#e69138', sent: '#3d85c6', done: '#4c9a5b' };
+  function drawFlows(b) {
+    flowLayer.clearLayers();
+    var at = {};
+    (b.places || []).forEach(function (p) { at[p.id] = p.center; });
+    (b.flows || []).forEach(function (f) {
+      var a = at[f.from_id], z = at[f.to_id];
+      if (!a || !z || f.status === 'cancelled') return;
+      var A = L.latLng(a[1], a[0]), Z = L.latLng(z[1], z[0]), c = FLOW_COLOR[f.status] || '#888';
+      var line = L.polyline([A, Z], { color: c, weight: f.status === 'done' ? 3 : 4, opacity: f.status === 'done' ? 0.45 : 0.9,
+                                      dashArray: f.status === 'asked' ? '2 9' : f.status === 'sent' ? '10 8' : null, className: 'flow-line is-' + f.status });
+      var mid = L.latLng(A.lat + (Z.lat - A.lat) * 0.6, A.lng + (Z.lng - A.lng) * 0.6);
+      var ang = Math.atan2(-(Z.lat - A.lat), (Z.lng - A.lng) * Math.cos(rad(A.lat))) * 180 / Math.PI;
+      var head = L.marker(mid, { interactive: true, keyboard: false, icon: L.divIcon({ className: 'flow-head-wrap', iconSize: [22, 22], iconAnchor: [11, 11],
+        html: '<div class="flow-head" style="--c:' + c + ';transform:rotate(' + ang.toFixed(1) + 'deg)">' + svg('arrow') + '</div>' }) });
+      var tip = esc(f.what) + ' · ' + esc(f.status_label) + '<br><small>' + esc((f.from_name || '?') + ' → ' + (f.to_name || '?')) + '</small>';
+      line.bindTooltip(tip, { sticky: true, className: 'flow-tip' });
+      head.bindTooltip(tip, { className: 'flow-tip' });
+      head.on('click', function () { if (mode === 'idle') select(f.to_id); });
+      flowLayer.addLayer(line); flowLayer.addLayer(head);
+    });
+  }
+  function refreshBoard() {
+    if (!D.urls.board) return;
+    api('GET', D.urls.board).then(function (b) {
+      drawFlows(b);
+      (b.places || []).forEach(function (p) {
+        var it = items[p.id];
+        if (!it) return;
+        var old = it.f.properties.place || {};
+        if (old.status !== p.status || old.pos !== p.pos || old.hosts_events !== p.hosts_events) syncPlace(p);
+      });
+    }).catch(function () { /* offline for a moment: try again next time */ });
+  }
+  function hasPlaces() {
+    return Object.keys(items).some(function (id) { var pl = items[id].f.properties.place; return pl && (pl.pos || pl.hosts_events); });
+  }
+  if (D.urls.board) {
+    refreshBoard();
+    boardTimer = setInterval(function () { if (!document.hidden && hasPlaces()) refreshBoard(); }, 20000);
+  }
+
   // ---------------------------------------------------------------- garden list
   var hidden = {};
   function openList() {
@@ -740,6 +1001,7 @@
     ];
     if (!EV) rows.push(['asset', 'sprout', 'Plants & bins', pinned, D.assets.length ? pinned + ' of ' + D.assets.length + ' pinned' : '']);
     else rows.push(['background', 'tools', 'The garden underneath', D.background ? D.background.features.length : 0, 'faded, for reference']);
+    if (D.urls.board) rows.push(['flows', 'arrow', 'Supplies on the move', flowLayer.getLayers().length / 2, 'arrows between places']);
     var h = EV ? '<h2 class="sheet-title">' + esc(EV.emoji + ' ' + EV.title) + '</h2><p class="muted" style="margin:-4px 0 10px">' + esc(EV.when) + ' · <a href="' + esc(EV.url) + '">back to the event</a></p>'
                : '<h2 class="sheet-title">Garden map</h2>';
     if (EV && !Object.keys(items).length) {
@@ -769,7 +1031,9 @@
                esc(p.name ? (p.category_label || '') : '') + (p.name && meas ? ' · ' : '') + meas + '</small></span></button></li>';
       }).join('') + '</ul>';
     }
+    var nPlaces = Object.keys(items).filter(function (id) { var pl = items[id].f.properties.place; return pl && (pl.pos || pl.hosts_events); }).length;
     h += '<div class="list-foot">';
+    if (D.urls.control) h += '<a class="btn btn-primary btn-sm" href="' + esc(D.urls.control) + '">🎛️ Control room' + (nPlaces ? ' (' + nPlaces + ' place' + (nPlaces === 1 ? '' : 's') + ')' : '') + '</a>';
     if (D.isAdmin && !EV) h += '<button type="button" class="btn btn-ghost btn-sm" id="set-home">' + svg('tools') + ' Save this view as the garden’s spot</button>';
     h += '<a class="btn btn-ghost btn-sm" href="' + D.urls.export + '">' + (EV ? 'Download the event map (.geojson)' : 'Download map (.geojson)') + '</a></div>';
     h += '<details class="removed" id="removed"><summary>Recently removed</summary><ul class="removed-list" id="removed-list"><li class="muted">Loading…</li></ul></details>';
@@ -779,7 +1043,8 @@
       cb.addEventListener('change', function () {
         var k = cb.dataset.kind;
         hidden[k] = !cb.checked;
-        if (cb.checked) groups[k].addTo(map); else map.removeLayer(groups[k]);
+        var layer = k === 'flows' ? flowLayer : groups[k];
+        if (cb.checked) layer.addTo(map); else map.removeLayer(layer);
       });
     });
     sheetBody.querySelectorAll('.item-list button').forEach(function (b) {
@@ -819,12 +1084,14 @@
 
   // ---------------------------------------------------------------- start
   goHome(false);
-  if (D.focus) {                       // /map?asset=ID from a plant page
+  if (D.focusPlace && items[D.focusPlace]) {     // /map?place=ID: a venue or point of sale from an event or the till
+    setTimeout(function () { select(D.focusPlace, { show: true }); }, 50);
+  } else if (D.focus) {                // /map?asset=ID from a plant page
     var pin = pinForAsset(D.focus);
     if (pin) setTimeout(function () { select(pin.f.id, { show: true }); }, 50);
     else if (assets[D.focus]) setTimeout(function () { startPinAsset(assets[D.focus]); }, 50);
   } else if (!Object.keys(items).length && (!D.home || EV)) {
     openList();                        // first visit: show how to start
   }
-  window.NevetMap = { map: map, items: items };   // handy for debugging in the console
+  window.NevetMap = { map: map, items: items, flows: flowLayer, refreshBoard: refreshBoard };   // handy for debugging (and the tests)
 })();

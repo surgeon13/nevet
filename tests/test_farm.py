@@ -98,3 +98,50 @@ def test_mother_tree_page(server):
         assert page.evaluate("NevetTime.state().selected")
         assert not errors, errors
         browser.close()
+
+
+def test_till_map_panel_and_control_room(server):
+    """POS mode sells in a real browser (order, cash, change, receipt), the map shows the place's panel, and the
+    control room draws without a JavaScript error."""
+    import garden_map
+    import places
+    import pos
+    from conftest import SEED
+    me = SEED["ids"]["Michael"]
+    fid = garden_map.create_feature({"kind": "point", "category": "food", "name": "Soup stall", "event_id": SEED["event"],
+                                     "geometry": {"type": "Point", "coordinates": [34.95, 31.6]}}, me)
+    pos.add_preset(fid, "restaurant", me)
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(args=GL)
+        page = browser.new_page(viewport={"width": 1000, "height": 700})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.route("**/tile.openstreetmap.org/**", lambda r: r.fulfill(status=200, content_type="image/png", body=b""))
+        page.goto(server + "/login")
+        page.fill("input[name=name]", "Michael") if page.locator("input[name=name]").is_visible() else \
+            page.locator(".picker-hero[data-name='Michael']").first.click()
+        page.fill("input[name=password]", PASSWORD)
+        page.locator("button[type=submit]").first.click()
+        page.wait_for_url(lambda u: "/login" not in u)
+        page.goto(f"{server}/pos/{fid}")
+        page.wait_for_selector(".pos-item")
+        page.locator(".pos-item", has_text="Main course").click()
+        page.locator(".pos-item", has_text="Main course").click()
+        page.locator(".pos-item", has_text="Coffee").click()
+        state = page.evaluate("NevetPOS.state()")
+        assert state["totals"]["total"] == 2 * 6800 + 1200 and state["terminal"], state
+        page.click("#pos-pay")
+        page.click("[data-m=cash]")
+        page.fill("#pay-given", "200")
+        assert "Change" in page.inner_text("#pay-change")
+        page.click("#pay-ok")
+        page.wait_for_selector("#pos-receipt")
+        assert "Receipt 1" in page.inner_text("#pos-receipt")
+        assert places.items(fid)[0]["sold"] >= 0 and pos.summary(fid)["orders"] == 1
+        page.goto(f"{server}/events/{SEED['event']}/map?place={fid}")
+        page.wait_for_selector("#ed-place .pl-status")
+        page.goto(f"{server}/events/{SEED['event']}/control")
+        page.wait_for_selector(".cr-place")
+        assert page.locator(".cr-place", has_text="Soup stall").count() == 1
+        assert not errors, errors
+        browser.close()

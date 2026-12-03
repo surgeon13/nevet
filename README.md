@@ -58,6 +58,13 @@ in one go.
   dashboard with one-tap "Going", a QR code and printable poster to invite
   people, volunteer jobs, a map of the site, check-ins and photos. While
   one is on it drives the 3D farm, with its line-up on the stage.
+- 🏪 **Places that do things**: venues on the map that host events, and
+  points of sale and service (bars, food stalls, the farm stand, shops,
+  tokens, first aid, water, storage) with their status, crew and stock.
+  Each has a **till** (POS mode) for a bar, club, shop, restaurant or
+  members' venue: a menu, tabs, cash/card/tokens, receipts, members with a
+  discount, voids, the day's sales and closing the shift. Supplies move
+  between places, and a live **control room** follows a whole festival.
 - 🏷️ **Tags**: stickers and QR labels on plants. Tap one with a phone and
   the job is logged.
 - 👀 **Look around first**: visitors without an account get the brain,

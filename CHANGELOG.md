@@ -1,5 +1,39 @@
 # Changelog
 
+## Places, a till for every point of sale, and the control room
+
+- **Places that host events.** Mark a point or area on the garden map as
+  a venue (🎪 Hosts events, with how many fit; the new **Event space**
+  and **Event venue** types are venues by themselves). Its panel lists
+  what's on there and plans a new event there; an event at a venue takes
+  its name and capacity, links back to it, and its event map opens on it.
+- **Points of sale and service.** Bars, food stalls, the farm stand,
+  shops, token booths, info, first aid, water, power, storage and crew HQ
+  (new types: Shop / merch, Tokens / cashier, Storage / supply, Crew HQ,
+  Farm stand) share how they're doing (Open, Busy, Closed, Needs help,
+  Sold out, shown on their pin), what they have (items with prices, stock
+  that goes down with every sale, a low mark) and their crew.
+- **The till (POS mode)** on every point of sale, on a phone, a tablet or
+  a computer: a generic basic point of sale for a bar, café, club,
+  restaurant, clothes shop, farm stand, festival booth or members' venue.
+  Starter menus, sections, open tabs, cash (with change), card, tokens or
+  other (recorded, no card processing), numbered receipts to print,
+  members with a discount and their visits, voids that put the stock
+  back, several tills per place, the day's sales by payment, item, hour,
+  till and seller, a CSV, and closing the shift with a cash count. Once a
+  place has a crew, only the crew (and the admin) use its till.
+- **Supplies between places**: ask for something (from a place or from
+  anyone) or send it; it goes asked for → on the way → arrived, and the
+  stock leaves one place and reaches the other. Arrows on the map.
+- **The control room** for an event (and for the garden's places): people
+  here, points open, takings, sales, open tabs, supplies on the move, and
+  what needs attention first, refreshed every 10 seconds, with each
+  point's status, stock and crew and a supplies board to run deliveries.
+- **Sharing**: `/api/places.json` (login or API key) gives the live
+  places and supplies as GeoJSON for other programs and Nevet sites, with
+  nobody's name in it. An event's JSON export includes its places, stock,
+  supplies and sales.
+
 ## Nevet on an Android phone
 
 - **A phone can be the station.** In the free Termux app, one line

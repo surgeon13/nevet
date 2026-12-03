@@ -31,7 +31,15 @@
       <label>Ends on <small>(leave empty for the same day)</small><input type="date" name="end_date" value="{{ form.end_date or '' }}"></label>
       <label>Ends at <small>(optional)</small><input type="time" name="end_time" value="{{ form.end_time or '' }}"></label>
     </div>
-    <label>Where <small>On the farm, or anywhere else</small>
+    {% if venues %}
+    <label>Venue on the map <small>Places on the garden map that host events</small>
+      <select name="venue_id">
+        <option value="">None (somewhere else)</option>
+        {% for v in venues %}<option value="{{ v.id }}" {% if form.venue_id|string == v.id|string %}selected{% endif %}>{{ v.name }}{% if v.capacity %} · room for {{ v.capacity }}{% endif %}</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    <label>Where <small>{{ 'Leave empty to use the venue’s name' if venues else 'On the farm, or anywhere else' }}</small>
       <input type="text" name="place" maxlength="120" value="{{ form.place or '' }}" placeholder="e.g. The big lawn by the pond">
     </label>
     <label>About it <small>What's planned, what to bring, how to get there</small>

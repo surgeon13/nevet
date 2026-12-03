@@ -113,9 +113,13 @@ def clean(form):
     lineup, err = clean_lineup(form.get("lineup"))
     if err:
         return {}, err
+    try:
+        venue = int(form.get("venue_id") or 0) or None        # a venue on the garden map (places.py; checked by the app)
+    except (TypeError, ValueError):
+        venue = None
     return {"title": title, "kind": kind, "starts_at": start.isoformat(timespec="minutes"),
             "ends_at": end.isoformat(timespec="minutes") if end else None, "place": place,
-            "description": desc or None, "capacity": cap or None, "farm_act": act, "lineup": lineup}, None
+            "description": desc or None, "capacity": cap or None, "farm_act": act, "lineup": lineup, "venue_id": venue}, None
 
 
 _SLOT = re.compile(r"^\s*(\d{1,2})[:.](\d{2})\s*[-–—·:]?\s*(.+?)\s*$")
@@ -163,17 +167,17 @@ def now_next(ev, now=None):
 
 
 def create(fields, user_id):
-    cur = _run("INSERT INTO events (title, kind, starts_at, ends_at, place, description, capacity, farm_act, lineup, created_by, created_at) "
-               "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    cur = _run("INSERT INTO events (title, kind, starts_at, ends_at, place, description, capacity, farm_act, lineup, venue_id, created_by, created_at) "
+               "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                (fields["title"], fields["kind"], fields["starts_at"], fields["ends_at"], fields["place"],
-                fields["description"], fields["capacity"], fields["farm_act"], fields.get("lineup"), user_id, _now()))
+                fields["description"], fields["capacity"], fields["farm_act"], fields.get("lineup"), fields.get("venue_id"), user_id, _now()))
     return cur.lastrowid
 
 
 def update(event_id, fields):
-    keys = ("title", "kind", "starts_at", "ends_at", "place", "description", "capacity", "farm_act", "lineup")
+    keys = ("title", "kind", "starts_at", "ends_at", "place", "description", "capacity", "farm_act", "lineup", "venue_id")
     _run(f"UPDATE events SET {', '.join(k + ' = ?' for k in keys)}, updated_at = ? WHERE id = ?",
-         tuple(fields[k] for k in keys) + (_now(), event_id))
+         tuple(fields.get(k) for k in keys) + (_now(), event_id))
 
 
 def set_status(event_id, status):
@@ -510,7 +514,7 @@ def export(ev):
     import garden_map
     s = summary(ev)
     return {
-        "event": {k: ev[k] for k in ("id", "title", "kind", "starts_at", "ends_at", "place", "description", "capacity", "status", "farm_act")}
+        "event": {k: ev.get(k) for k in ("id", "title", "kind", "starts_at", "ends_at", "place", "venue_id", "description", "capacity", "status", "farm_act")}
                  | {"created_by": ev["created_by_name"]},
         "summary": s,
         "rsvps": [{"hero": r["name"], "answer": r["answer"], "guests": r["guests"], "bringing": r["bring"], "at": r["updated_at"]} for r in rsvps(ev["id"])],
@@ -522,4 +526,23 @@ def export(ev):
         "feedback": [{"hero": f["name"], "rating": f["rating"], "comment": f["comment"], "at": f["at"]} for f in feedback(ev["id"])],
         "photos": [p["path"] for p in photos(ev, 1000)],
         "map": garden_map.feature_collection(event_id=ev["id"], garden_name=ev["title"]),
+        "places": places_export(ev),
     }
+
+
+def places_export(ev):
+    """The event's points of sale and service: their items and stock, the supplies that moved between them, and
+    every sale (no customers' names)."""
+    import places
+    import pos
+    b = places.board(ev["id"])
+    out = {"places": [], "flows": [{k: f[k] for k in ("id", "from_name", "to_name", "item", "qty", "unit", "note", "status",
+                                                      "created_at", "sent_at", "done_at")} for f in b["flows"]]}
+    for p in b["places"]:
+        entry = {k: p.get(k) for k in ("id", "name", "category_label", "status", "hours", "offer", "currency")}
+        entry["items"] = [{k: i[k] for k in ("item", "unit", "qty", "low", "price_cents", "sold")} for i in p.get("items", [])]
+        if p.get("pos"):
+            entry["sales"] = pos.report(p["id"], since="0000")
+            entry["sales"].pop("recent", None)
+        out["places"].append(entry)
+    return out

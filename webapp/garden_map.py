@@ -43,6 +43,7 @@ CATEGORIES = {
         {"id": "wild", "label": "Wildflowers", "color": "#c27ba0"},
         {"id": "seating", "label": "Seating / shade", "color": "#b39a7a"},
         {"id": "community", "label": "Community garden", "color": "#e69138"},
+        {"id": "venue", "label": "Event space", "color": "#c2185b"},
         {"id": "other", "label": "Other area", "color": "#9aa39a"},
     ],
     "path": [
@@ -61,6 +62,9 @@ CATEGORIES = {
         {"id": "rain", "label": "Rain barrel", "color": "#5b9bd5", "icon": "barrel"},
         {"id": "gate", "label": "Gate / entrance", "color": "#6b6b6b", "icon": "gate"},
         {"id": "node", "label": "Nevet node", "color": "#4c9a5b", "icon": "antenna"},
+        {"id": "venue", "label": "Event venue", "color": "#c2185b", "icon": "venue"},
+        {"id": "stand", "label": "Farm stand / shop", "color": "#e69138", "icon": "shop"},
+        {"id": "store", "label": "Storage / supply", "color": "#8a6d1f", "icon": "box"},
         {"id": "note", "label": "Note", "color": "#d9534f", "icon": "pin"},
     ],
     "asset": [
@@ -108,8 +112,20 @@ EVENT_CATEGORIES = {
         {"id": "bins", "label": "Bins / recycling", "color": "#5f9e4f", "icon": "recycle"},
         {"id": "photo", "label": "Photo spot", "color": "#c27ba0", "icon": "camera"},
         {"id": "meet", "label": "Meeting point", "color": "#e8473c", "icon": "star"},
+        {"id": "shop", "label": "Shop / merch", "color": "#c27ba0", "icon": "shop"},
+        {"id": "tokens", "label": "Tokens / cashier", "color": "#b8860b", "icon": "coin"},
+        {"id": "store", "label": "Storage / supply", "color": "#8a6d1f", "icon": "box"},
+        {"id": "hq", "label": "Crew HQ / control", "color": "#455a64", "icon": "radio"},
         {"id": "note", "label": "Note", "color": "#d9534f", "icon": "pin"},
     ],
+}
+# Places (places.py): what a point or area is until someone says otherwise. Venues on the garden map host events;
+# points of sale and service share how they're doing, what they have and what they sold, and get supplies.
+HOSTS_BY_DEFAULT = {("area", "venue"), ("point", "venue")}                       # (the garden map's)
+POS_BY_DEFAULT = {
+    False: {("point", "stand"), ("point", "store")},                             # the garden map
+    True: {("point", c) for c in ("entrance", "info", "food", "bar", "water", "first_aid", "power",
+                                  "shop", "tokens", "store", "hq")},              # an event's map
 }
 PALETTE = ["#5f9e4f", "#8fbf6a", "#3f7d3a", "#9bbf3b", "#e69138", "#d9a400",
            "#c27ba0", "#d9534f", "#5b9bd5", "#6aa6b0", "#8d6e52", "#9aa39a"]
@@ -256,8 +272,11 @@ def clean(data, existing=None, event_id=None):
 _SELECT = """
     SELECT f.*, cg.name AS created_by_name, ug.name AS updated_by_name,
            a.name AS asset_name, a.asset_type AS asset_type, a.variety AS asset_variety,
-           a.life_stage AS asset_stage, ag.name AS asset_owner
+           a.life_stage AS asset_stage, ag.name AS asset_owner,
+           pl.hosts_events AS pl_hosts, pl.capacity AS pl_capacity, pl.pos AS pl_pos, pl.hours AS pl_hours,
+           pl.offer AS pl_offer, pl.status AS pl_status, pl.status_note AS pl_status_note, pl.status_at AS pl_status_at
     FROM map_features f
+    LEFT JOIN places pl ON pl.feature_id = f.id
     LEFT JOIN growers cg ON cg.id = f.created_by
     LEFT JOIN growers ug ON ug.id = f.updated_by
     LEFT JOIN assets a ON a.id = f.asset_id
@@ -409,6 +428,22 @@ def set_home(lat, lng, zoom):
 
 # ---------------------------------------------------------------- output
 
+def place_props(row):
+    """What a point or area does as a place (places.py): hosts events (venues on the garden map), and/or runs as a
+    point of sale or service with a status. None for lines and plant pins."""
+    kind = row["kind"]
+    if kind not in ("area", "point"):
+        return None
+    ev = bool(row["event_id"])
+    key = (kind, row["category"])
+    hosts = row["pl_hosts"] if row["pl_hosts"] is not None else key in HOSTS_BY_DEFAULT
+    pos = row["pl_pos"] if row["pl_pos"] is not None else key in POS_BY_DEFAULT[ev]
+    return {"hosts_events": bool(hosts) and not ev, "capacity": row["pl_capacity"], "pos": bool(pos),
+            "hours": row["pl_hours"] or "", "offer": row["pl_offer"] or "",
+            "status": row["pl_status"] if pos else None, "status_note": (row["pl_status_note"] or "") if pos else "",
+            "status_at": row["pl_status_at"] if pos else None}
+
+
 def feature_dict(row):
     """One map item as a GeoJSON Feature."""
     geom = json.loads(row["geometry"])
@@ -430,6 +465,9 @@ def feature_dict(row):
     ev = row["event_id"] if "event_id" in row.keys() else None
     if ev:
         props["event_id"] = ev
+    place = place_props(row)
+    if place:
+        props["place"] = place
     cat = category(kind, props["category"], bool(ev))
     props["category_label"] = cat["label"] if cat else ""
     if not props["color"] and cat:

@@ -21,6 +21,8 @@ import bulk
 import extras
 import events
 import garden_map
+import places
+import pos
 import qr
 import games
 import tags
@@ -67,7 +69,7 @@ traffic_counter = traffic.TrafficCounter(farm_db.get_conn).install(app)
 # Pages anyone can open without logging in. Visitors without an account can also look around a set of pages
 # as viewers (viewers.ENDPOINTS: the brain, the farm, the story, leaderboards...), but can't change anything.
 PUBLIC_ENDPOINTS = {"login", "register", "join", "invite_link", "event_join", "healthz", "static", "api_add_stats", "api_map_geojson", "api_tag_scan",
-                    "cards_import", "api_site"}
+                    "cards_import", "api_site", "api_places_feed"}
 CSRF_EXEMPT = {"api_add_stats", "api_tag_scan"}        # their own API key (or the Pi itself)
 
 LOG_FILES = {
@@ -1379,10 +1381,19 @@ def map_page():
         "defaultView": garden_map.default_view(),
         "isAdmin": g.user["is_admin"],
         "focus": request.args.get("asset", type=int),
+        "focusPlace": request.args.get("place", type=int),
+        "places": _places_js(),
         "urls": {"features": url_for("api_map_features"), "home": url_for("api_map_home"),
-                 "deleted": url_for("api_map_deleted"), "export": url_for("map_export")},
+                 "deleted": url_for("api_map_deleted"), "export": url_for("map_export"),
+                 "board": url_for("api_board"), "control": url_for("control_room")},
     }
     return render_template("map.html", data=data)
+
+
+def _places_js():
+    """What the map's place panel needs to know (places.py)."""
+    return {"statuses": [places.STATUS[s[0]] for s in places.STATUSES], "currency": places.currency_default(),
+            "api": "/api/places/", "flows": url_for("api_flows"), "pos": "/pos/", "newEvent": url_for("event_new")}
 
 
 def _map_json(fid, status=200):
@@ -1588,9 +1599,10 @@ def _wants_json():
 @app.route("/events", methods=["GET", "POST"])
 def events_page():
     if request.method == "POST":
-        fields, err = events.clean(request.form)
+        fields, err = _event_fields()
         if err:
-            return render_template("event_form.html", ev=None, form=request.form, error=err, kinds=events.KINDS, acts=events.FARM_ACTS), 400
+            return render_template("event_form.html", ev=None, form=request.form, error=err, kinds=events.KINDS, acts=events.FARM_ACTS,
+                                   venues=places.venues()), 400
         eid = events.create(fields, g.user["id"])
         logger.info("%s planned the event %s (%s)", g.user["name"], fields["title"], fields["starts_at"])
         return redirect(url_for("event_page", event_id=eid))
@@ -1600,11 +1612,32 @@ def events_page():
                            past=list(reversed([e for e in evs if e["phase"] in ("past", "cancelled")])))
 
 
+def _event_fields():
+    """The event form, with its venue checked: a place on the garden map that hosts events. An event at a venue
+    takes the venue's name as its place, and its capacity, unless they're filled in."""
+    fields, err = events.clean(request.form)
+    if err or not fields.get("venue_id"):
+        return fields, err
+    venue = next((v for v in places.venues() if v["id"] == fields["venue_id"]), None)
+    if not venue:
+        return fields, "That venue isn't on the garden map any more. Pick another, or none."
+    fields["place"] = fields["place"] or venue["name"]
+    fields["capacity"] = fields["capacity"] or venue["capacity"]
+    return fields, None
+
+
+def _venue_feature(ev):
+    vid = ev.get("venue_id")
+    row = places.feature(vid) if vid else None
+    return garden_map.feature_dict(row) if row and not row["event_id"] else None
+
+
 @app.route("/events/new")
 def event_new():
     day = request.args.get("date") or (datetime.now() + timedelta(days=7)).strftime("%Y-%m-%d")
-    return render_template("event_form.html", ev=None, form={"date": day, "time": "18:00", "kind": request.args.get("kind", "party")},
-                           error=None, kinds=events.KINDS, acts=events.FARM_ACTS)
+    form = {"date": day, "time": "18:00", "kind": request.args.get("kind", "party"), "venue_id": request.args.get("venue", type=int)}
+    return render_template("event_form.html", ev=None, form=form, error=None, kinds=events.KINDS, acts=events.FARM_ACTS,
+                           venues=places.venues())
 
 
 @app.route("/events/<int:event_id>")
@@ -1625,6 +1658,7 @@ def event_page(event_id):
         my_feedback=next((f for f in fb if f["grower_id"] == me), None),
         summary=events.summary(ev), arrivals=events.arrivals(ev), lineup=events.lineup(ev), on_now=events.now_next(ev)[0],
         map_count=len(garden_map.list_features(event_id)),
+        venue=_venue_feature(ev), points=[p for p in places.board(event_id)["places"] if p["pos"]], statuses=places.STATUS,
         acts=dict(events.FARM_ACTS),
         link=_event_link(ev), qr_svg=_event_qr(ev, scale=5),
         joining=bool(request.args.get("join")), welcome=bool(request.args.get("welcome")))
@@ -1635,16 +1669,18 @@ def event_edit(event_id):
     ev = _event_or_404(event_id)
     _event_manager(ev)
     if request.method == "POST":
-        fields, err = events.clean(request.form)
+        fields, err = _event_fields()
         if err:
-            return render_template("event_form.html", ev=ev, form=request.form, error=err, kinds=events.KINDS, acts=events.FARM_ACTS), 400
+            return render_template("event_form.html", ev=ev, form=request.form, error=err, kinds=events.KINDS, acts=events.FARM_ACTS,
+                                   venues=places.venues()), 400
         events.update(event_id, fields)
         return redirect(url_for("event_page", event_id=event_id))
     form = {"title": ev["title"], "kind": ev["kind"], "date": ev["start"].strftime("%Y-%m-%d"), "time": ev["start"].strftime("%H:%M"),
             "end_date": ev["ends_at"][:10] if ev["ends_at"] else "", "end_time": ev["ends_at"][11:16] if ev["ends_at"] else "",
             "place": ev["place"] or "", "description": ev["description"] or "", "capacity": ev["capacity"] or "", "farm_act": ev["farm_act"],
-            "lineup": ev.get("lineup") or ""}
-    return render_template("event_form.html", ev=ev, form=form, error=None, kinds=events.KINDS, acts=events.FARM_ACTS)
+            "lineup": ev.get("lineup") or "", "venue_id": ev.get("venue_id")}
+    return render_template("event_form.html", ev=ev, form=form, error=None, kinds=events.KINDS, acts=events.FARM_ACTS,
+                           venues=places.venues())
 
 
 @app.route("/events/<int:event_id>/status", methods=["POST"])
@@ -1792,11 +1828,16 @@ def event_map(event_id):
         "defaultView": garden_map.default_view(),
         "isAdmin": False,
         "focus": None,
+        "focusPlace": request.args.get("place", type=int),
+        "places": _places_js(),
+        "venue": _venue_feature(ev),
         "event": {"id": ev["id"], "title": ev["title"], "emoji": ev["kind_info"]["emoji"], "when": ev["when"],
                   "url": url_for("event_page", event_id=event_id)},
         "urls": {"features": url_for("api_event_map_features", event_id=event_id),
                  "deleted": url_for("api_event_map_deleted", event_id=event_id),
-                 "export": url_for("event_export", event_id=event_id, fmt="geojson"), "home": None},
+                 "export": url_for("event_export", event_id=event_id, fmt="geojson"), "home": None,
+                 "board": url_for("api_event_board", event_id=event_id),
+                 "control": url_for("event_control", event_id=event_id)},
     }
     return render_template("map.html", data=data, event=ev)
 
@@ -1832,6 +1873,333 @@ def api_event_map_deleted(event_id):
     _event_or_404(event_id)
     return jsonify({"features": [garden_map.feature_dict(r) | {"deleted_at": r["deleted_at"]}
                                  for r in garden_map.recently_deleted(event_id=event_id)]})
+
+
+# ---------- places: venues, points of sale and service, supplies, the control room (places.py) ----------
+def _place_or_404(fid):
+    row = places.feature(fid)
+    if not row:
+        abort(404)
+    return row
+
+
+def _json_error(msg, status=400):
+    return jsonify({"error": msg}), status
+
+
+def _place_json(row):
+    d = places.card(row, since=places.sales_since(row["event_id"]))
+    d["flows"] = places.flows(row["event_id"], place_id=row["id"])
+    d["can_run"] = places.can_run(row["id"], g.user)
+    d["is_crew"] = any(c["id"] == g.user["id"] for c in d["crew"])
+    if d["can_run"]:                                   # (the crew can add people)
+        in_crew = {c["id"] for c in d["crew"]}
+        d["heroes"] = [{"id": r["id"], "name": r["name"]} for r in farm_db.list_growers() if r["id"] not in in_crew]
+    d["till"] = url_for("pos_page", fid=row["id"])
+    if d.get("hosts_events"):
+        d["events"] = [{"id": e["id"], "title": e["title"], "when": e["when"], "emoji": e["kind_info"]["emoji"],
+                        "url": url_for("event_page", event_id=e["id"])} for e in places.events_at(row["id"])]
+        d["new_event"] = url_for("event_new", venue=row["id"])
+    others = [r for r in garden_map.list_features(row["event_id"]) if r["id"] != row["id"] and garden_map.place_props(r)]
+    d["others"] = [{"id": r["id"], "name": r["name"] or garden_map.category(r["kind"], r["category"], bool(r["event_id"]))["label"]}
+                   for r in others]
+    return jsonify(d)
+
+
+@app.route("/api/places/<int:fid>", methods=["GET", "POST"])
+def api_place(fid):
+    row = _place_or_404(fid)
+    if request.method == "POST":
+        fields, err = places.clean_settings(request.get_json(silent=True), row)
+        if err:
+            return _json_error(err)
+        places.save_settings(fid, fields, g.user["id"])
+        row = places.feature(fid)
+    return _place_json(row)
+
+
+@app.route("/api/places/<int:fid>/status", methods=["POST"])
+def api_place_status(fid):
+    row = _place_or_404(fid)
+    data = request.get_json(silent=True) or {}
+    try:
+        places.set_status(fid, data.get("status"), data.get("note"), g.user["id"])
+    except ValueError:
+        return _json_error("Pick how it's doing.")
+    logger.info("%s: %s is %s", g.user["name"], row["name"] or f"place #{fid}", data.get("status"))
+    return _place_json(places.feature(fid))
+
+
+@app.route("/api/places/<int:fid>/crew", methods=["POST"])
+def api_place_crew(fid):
+    """Join or leave the crew yourself ({join}), or (crew) add or take off someone else ({grower_id, join})."""
+    _place_or_404(fid)
+    data = request.get_json(silent=True) or {}
+    on = bool(data.get("join"))
+    try:
+        who = int(data.get("grower_id") or g.user["id"])
+    except (TypeError, ValueError):
+        return _json_error("Pick someone.")
+    if not places.may_set_crew(fid, g.user, who, on):
+        return _json_error("Only the crew here can add people to it. Ask one of them.", 403)
+    if who != g.user["id"] and not farm_db.get_grower(who):
+        return _json_error("That hero isn't here any more.", 404)
+    places.set_crew(fid, who, on)
+    return _place_json(places.feature(fid))
+
+
+@app.route("/api/places/<int:fid>/items", methods=["POST"])
+@app.route("/api/places/<int:fid>/items/<int:item_id>", methods=["POST"])
+def api_place_item(fid, item_id=None):
+    _place_or_404(fid)
+    if item_id and not (places.get_item(item_id) or {"feature_id": None})["feature_id"] == fid:
+        return _json_error("That item is gone. Refresh.", 404)
+    fields, err = places.clean_item(request.get_json(silent=True), existing=item_id)
+    if err:
+        return _json_error(err)
+    try:
+        places.save_item(fid, fields, g.user["id"], item_id)
+    except ValueError as e:
+        return _json_error(str(e))
+    return _place_json(places.feature(fid))
+
+
+@app.route("/api/places/<int:fid>/items/<int:item_id>/<what>", methods=["POST"])
+def api_place_item_do(fid, item_id, what):
+    _place_or_404(fid)
+    item = places.get_item(item_id)
+    if not item or item["feature_id"] != fid:
+        return _json_error("That item is gone. Refresh.", 404)
+    if what == "delete":
+        places.delete_item(item_id, g.user["id"])
+    elif what == "tap":
+        n = (request.get_json(silent=True) or {}).get("n", 1)
+        places.tap(item_id, -1 if n == -1 else 1, g.user["id"])
+    else:
+        abort(404)
+    return _place_json(places.feature(fid))
+
+
+@app.route("/api/places/<int:fid>/preset", methods=["POST"])
+def api_place_preset(fid):
+    _place_or_404(fid)
+    try:
+        n = pos.add_preset(fid, (request.get_json(silent=True) or {}).get("preset"), g.user["id"])
+    except ValueError as e:
+        return _json_error(str(e))
+    places.save_settings(fid, {"pos": 1}, g.user["id"])
+    return _place_json(places.feature(fid)) if n else _json_error("Those are all on the menu already.")
+
+
+@app.route("/api/flows", methods=["POST"])
+def api_flows():
+    fields, err = places.clean_flow(request.get_json(silent=True))
+    if err:
+        return _json_error(err)
+    try:
+        fid = places.create_flow(fields, g.user["id"])
+    except ValueError as e:
+        return _json_error(str(e))
+    logger.info("%s asked for %s %s for place #%s", g.user["name"], fields["qty"], fields["item"], fields["to_id"])
+    return jsonify({"ok": True, "id": fid})
+
+
+@app.route("/api/flows/<int:flow_id>/<action>", methods=["POST"])
+def api_flow_step(flow_id, action):
+    if action not in ("send", "arrive", "cancel"):
+        abort(404)
+    data = request.get_json(silent=True) or {}
+    try:
+        frm = int(data["from_id"]) if data.get("from_id") else None
+        places.move_flow(flow_id, action, g.user["id"], from_id=frm)
+    except (ValueError, TypeError) as e:
+        return _json_error(str(e) or "That didn't work.")
+    return jsonify({"ok": True})
+
+
+@app.route("/api/map/board")
+def api_board():
+    return jsonify(places.board())
+
+
+@app.route("/api/events/<int:event_id>/board")
+def api_event_board(event_id):
+    _event_or_404(event_id)
+    return jsonify(places.board(event_id))
+
+
+def _control(ev=None):
+    data = {"board": places.board(ev["id"] if ev else None),
+            "urls": {"board": url_for("api_event_board", event_id=ev["id"]) if ev else url_for("api_board"),
+                     "map": url_for("event_map", event_id=ev["id"]) if ev else url_for("map_page"),
+                     "flows": url_for("api_flows"), "places": "/api/places/", "pos": "/pos/",
+                     "feed": url_for("api_places_feed", event=ev["id"]) if ev else url_for("api_places_feed")}}
+    return render_template("control.html", data=data, event=ev)
+
+
+@app.route("/map/control")
+def control_room():
+    """The control room for the garden map's places: venues, the farm stand, storage..."""
+    return _control()
+
+
+@app.route("/events/<int:event_id>/control")
+def event_control(event_id):
+    """The festival's control room: every point of sale and service, their stock and takings, supplies on the move."""
+    return _control(_event_or_404(event_id))
+
+
+@app.route("/api/places.json")
+def api_places_feed():
+    """The places of the garden map (or ?event=ID) as GeoJSON with their live state, for other programs and Nevet
+    sites: a logged-in browser, or an X-API-Key header matching WEBAPP_API_KEY (once it's changed from the default).
+    Never says who bought what."""
+    key = os.environ.get("WEBAPP_API_KEY", "")
+    sent = request.headers.get("X-API-Key", "")
+    if not g.user and not (key and key != "changeme-api-key" and hmac.compare_digest(sent, key)):
+        return _json_error("login or API key required", 401)
+    event_id = request.args.get("event", type=int)
+    if event_id and not events.get(event_id):
+        abort(404)
+    return jsonify(places.feed(event_id))
+
+
+# ---------- the till: POS mode for each point of sale (pos.py) ----------
+def _till_or_403(fid):
+    row = _place_or_404(fid)
+    if not places.can_run(fid, g.user):
+        names = ", ".join(c["name"] for c in places.crew(fid))
+        return row, _json_error(f"Only the crew here use the till ({names}). Ask one of them to add you.", 403)
+    return row, None
+
+
+def _till_state(row):
+    fid = row["id"]
+    s = places.settings(row)
+    cat = garden_map.category(row["kind"], row["category"], bool(row["event_id"])) or {}
+    return {"place": {"id": fid, "name": row["name"] or cat.get("label", "Till"), "category_label": cat.get("label", ""),
+                      "event_id": row["event_id"], "status": s.get("status"), "currency": s["currency"],
+                      "member_discount": s["member_discount"], "receipt_note": s["receipt_note"], "hours": s["hours"]},
+            "items": places.items(fid), "terminals": pos.terminals(fid), "tabs": pos.open_tabs(fid),
+            "summary": pos.summary(fid, since=places.sales_since(row["event_id"])),
+            "methods": [pos.METHOD[m[0]] for m in pos.METHODS],
+            "presets": [{"id": k, "label": v[0]} for k, v in pos.PRESETS.items()],
+            "statuses": [places.STATUS[x[0]] for x in places.STATUSES],
+            "me": {"id": g.user["id"], "name": g.user["name"]}}
+
+
+@app.route("/pos/<int:fid>")
+def pos_page(fid):
+    """POS mode: the till for one point of sale, full screen on a phone, tablet or computer."""
+    row = _place_or_404(fid)
+    allowed = places.can_run(fid, g.user)
+    data = _till_state(row) if allowed else None
+    back = url_for("event_map", event_id=row["event_id"], place=fid) if row["event_id"] else url_for("map_page", place=fid)
+    return render_template("pos.html", data=data, place=row, crew=places.crew(fid), back=back,
+                           api=f"/api/pos/{fid}")
+
+
+@app.route("/api/pos/<int:fid>")
+def api_pos(fid):
+    row, err = _till_or_403(fid)
+    return err or jsonify(_till_state(row))
+
+
+@app.route("/api/pos/<int:fid>/terminals", methods=["POST"])
+@app.route("/api/pos/<int:fid>/terminals/<int:tid>/delete", methods=["POST"])
+def api_pos_terminals(fid, tid=None):
+    row, err = _till_or_403(fid)
+    if err:
+        return err
+    if tid:
+        pos.remove_terminal(fid, tid)
+        return jsonify({"terminals": pos.terminals(fid)})
+    new_id = pos.add_terminal(fid, (request.get_json(silent=True) or {}).get("name"), g.user["id"])
+    return jsonify({"id": new_id, "terminals": pos.terminals(fid)})
+
+
+@app.route("/api/pos/<int:fid>/orders", methods=["POST"])
+def api_pos_order(fid):
+    row, err = _till_or_403(fid)
+    if err:
+        return err
+    fields, msg = pos.clean_order(request.get_json(silent=True))
+    if msg:
+        return _json_error(msg)
+    try:
+        order = pos.save_order(fid, fields, g.user["id"])
+    except ValueError as e:
+        return _json_error(str(e))
+    if order["status"] == "paid":
+        logger.info("%s sold %s at %s (receipt %s, %s)", g.user["name"], pos.money(order["total_cents"]),
+                    row["name"] or f"place #{fid}", order["number"], order["method"])
+    return jsonify({"order": order, "state": _till_state(places.feature(fid))})
+
+
+@app.route("/api/pos/<int:fid>/orders/<int:oid>")
+def api_pos_order_get(fid, oid):
+    row, err = _till_or_403(fid)
+    if err:
+        return err
+    order = pos.get_order(fid, oid)
+    return jsonify(order) if order else _json_error("That order isn't here.", 404)
+
+
+@app.route("/api/pos/<int:fid>/orders/<int:oid>/void", methods=["POST"])
+def api_pos_void(fid, oid):
+    row, err = _till_or_403(fid)
+    if err:
+        return err
+    try:
+        pos.void_order(fid, oid, g.user["id"], (request.get_json(silent=True) or {}).get("reason"))
+    except ValueError as e:
+        return _json_error(str(e))
+    logger.info("%s voided order %s at %s", g.user["name"], oid, row["name"] or f"place #{fid}")
+    return jsonify({"ok": True, "state": _till_state(places.feature(fid))})
+
+
+@app.route("/api/pos/<int:fid>/members")
+def api_pos_members(fid):
+    row, err = _till_or_403(fid)
+    return err or jsonify({"members": pos.members(fid, request.args.get("q", ""))})
+
+
+@app.route("/api/pos/<int:fid>/report")
+def api_pos_report(fid):
+    row, err = _till_or_403(fid)
+    if err:
+        return err
+    tid = request.args.get("terminal", type=int)
+    if request.args.get("shift"):
+        return jsonify(pos.shift(fid, tid))
+    return jsonify(pos.report(fid, since=request.args.get("since") or places.sales_since(row["event_id"]), terminal_id=tid))
+
+
+@app.route("/api/pos/<int:fid>/close", methods=["POST"])
+def api_pos_close(fid):
+    row, err = _till_or_403(fid)
+    if err:
+        return err
+    data = request.get_json(silent=True) or {}
+    try:
+        counted = places.money_cents(data.get("counted"))
+        float_ = places.money_cents(data.get("float")) or 0
+        tid = int(data["terminal_id"]) if data.get("terminal_id") else None
+    except (ValueError, TypeError):
+        return _json_error("The cash is an amount, like 1250 or 1250.50.")
+    result = pos.close_shift(fid, tid, counted, float_, data.get("note"), g.user["id"])
+    logger.info("%s closed a shift at %s: %s", g.user["name"], row["name"] or f"place #{fid}", pos.money(result["total_cents"]))
+    return jsonify(result)
+
+
+@app.route("/pos/<int:fid>/sales.csv")
+def pos_csv(fid):
+    row = _place_or_404(fid)
+    if not places.can_run(fid, g.user):
+        abort(403)
+    body = pos.orders_csv(fid, since=request.args.get("since"))
+    name = f"nevet-sales-{re.sub(r'[^a-z0-9]+', '-', (row['name'] or 'till').lower()).strip('-')}-{datetime.now():%Y-%m-%d}.csv"
+    return app.response_class(body, mimetype="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 # ---------- NFC / RFID tags and QR labels (tags.py; readers: scripts/nevet_tags.py) ----------

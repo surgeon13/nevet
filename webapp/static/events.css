@@ -235,3 +235,9 @@
 .ev-lineup time { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 3.2em; }
 .ev-lineup li.on { background: rgba(255, 94, 168, 0.14); outline: 1px solid rgba(255, 94, 168, 0.5); }
 .ev-live { margin-left: auto; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; color: #ff5ea8; }
+
+/* points of sale and service on the event page (places.py) */
+.ev-points { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ev-points li { position: relative; padding: 8px 52px 8px 22px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); line-height: 1.35; }
+.ev-point-dot { position: absolute; left: 8px; top: 14px; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.ev-point-till { position: absolute; right: 10px; top: 8px; font-size: .85rem; font-weight: 600; }
