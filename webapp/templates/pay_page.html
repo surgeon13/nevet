@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Nevet — {{ 'Pay' if p.status == 'pending' else p.status_label }} · {{ where }}{% endblock %}
+{% block fab %}{% endblock %}
+{% block content %}
+{% set amount = '{:,.2f}'.format(p.amount_cents / 100).rstrip('0').rstrip('.') %}
+<div class="pay-card">
+  <p class="pay-where">{{ where }}</p>
+  <p class="pay-amount">{{ amount }} <small>{{ p.currency }}</small></p>
+  {% if test and p.status == 'pending' %}
+  <p class="pay-test">🧪 <b>Test payment</b>: no real money moves. This is what a customer sees on the payment provider's page.</p>
+  <form method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <button class="btn btn-primary pay-btn" name="do" value="pay">Pay {{ amount }} (test)</button>
+    <button class="btn btn-ghost pay-btn" name="do" value="fail">Decline (test)</button>
+  </form>
+  {% elif p.status == 'paid' %}
+  <p class="pay-state ok">✓ Paid. Thank you!</p>
+  <p class="muted">You can close this page. The till already knows.</p>
+  {% elif p.status == 'pending' %}
+  <p class="pay-state">Waiting for the payment to come through…</p>
+  <p class="muted">This page checks again when you reload it.</p>
+  {% else %}
+  <p class="pay-state bad">{{ p.status_label }}</p>
+  <p class="muted">Nothing was charged here. Ask at the counter.</p>
+  {% endif %}
+</div>
+<style>
+.pay-card { max-width: 420px; margin: 8vh auto; padding: 26px 22px; text-align: center; background: var(--bg-card); border: 1px solid var(--border); border-radius: 18px; }
+.pay-where { margin: 0; font-weight: 700; color: var(--text-dim); }
+.pay-amount { margin: 6px 0 14px; font-size: 44px; font-weight: 800; }
+.pay-amount small { font-size: 16px; color: var(--text-dim); }
+.pay-test { padding: 10px 12px; border-radius: 10px; background: rgba(217,164,0,.14); font-size: 14px; }
+.pay-btn { display: block; width: 100%; margin-top: 10px; padding: 14px; font-size: 17px; }
+.pay-state { font-size: 20px; font-weight: 800; }
+.pay-state.ok { color: var(--accent-2); }
+.pay-state.bad { color: #c94a4a; }
+</style>
+{% endblock %}

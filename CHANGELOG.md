@@ -1,5 +1,31 @@
 # Changelog
 
+## Payments: QR codes, cards, Bit, crypto and wallets
+
+- **Pay by QR code on any till.** The customer scans and pays on the
+  payment company's own page, on their own phone, and the till finishes
+  the sale by itself. Card numbers never reach Nevet.
+- **PayPlus** (cards, Bit, Apple Pay, Google Pay, official receipts with
+  Invoice+), **BTCPay Server** (Bitcoin and Lightning, priced in shekels,
+  money straight to your own wallet) and **your own payment link** (Bit,
+  PayBox or any payment page: the crew tap "Money arrived").
+- **Accounts** are set in the settings file only (`PAY_<NAME>_...`), and
+  each point of sale picks its own, so every vendor can use their own
+  account. `PAY_TEST=1` adds a **test payment** that goes through every
+  step with no money.
+- **Safe by design**: signed confirmations (checked, then confirmed with
+  the provider and the amount compared, never counted twice), prices only
+  from the server, a record of every payment, refunds on voids through the
+  way it was paid, and payments that come in after being cancelled kept
+  for a refund.
+- **Wallets** for members: top up at any till (cash, card or online), pay
+  from it at any till, get the rest back in cash; members see theirs under
+  Account › My wallet.
+- **Clearer numbers**: sold, money taken and wallets are kept apart, and
+  every online account shows by its own name in the sales.
+- [docs/PAYMENTS.md](docs/PAYMENTS.md) has the set-up, a sandbox checklist
+  and what to check with an accountant before using it for real in 2027.
+
 ## Places, a till for every point of sale, and the control room
 
 - **Places that host events.** Mark a point or area on the garden map as

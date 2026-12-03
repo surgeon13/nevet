@@ -821,7 +821,7 @@
              return '<button type="button" class="chip' + (x.id === d.status ? ' active' : '') + '" data-status="' + x.id + '" style="--c:' + x.color + '">' + esc(x.label) + '</button>';
            }).join('') + '</div>' +
            '<input class="pl-note" id="pl-note" maxlength="120" placeholder="' + (st ? 'Note: ' + esc(d.status_note || 'what’s up? (optional)') : 'A note with it (optional)') + '">';
-      if (d.sales) h += '<p class="pl-stats"><b>' + money(d.sales.total_cents, d.currency) + '</b> today · ' + d.sales.orders + ' sale' + (d.sales.orders === 1 ? '' : 's') +
+      if (d.sales) h += '<p class="pl-stats"><b>' + money(d.sales.sales_cents, d.currency) + '</b> sold today · ' + d.sales.orders + ' sale' + (d.sales.orders === 1 ? '' : 's') +
                        (d.sales.open_tabs ? ' · ' + d.sales.open_tabs + ' open tab' + (d.sales.open_tabs === 1 ? '' : 's') : '') + '</p>';
       h += '<div class="pl-btns"><a class="btn btn-primary btn-sm" href="' + esc(d.till) + '">' + svg('till') + ' Open the till</a>' +
            (D.urls.control ? '<a class="btn btn-ghost btn-sm" href="' + esc(D.urls.control) + '">🎛️ Control room</a>' : '') + '</div>';

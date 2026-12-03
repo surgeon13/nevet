@@ -90,10 +90,11 @@ def center(row):
 
 
 def _extra(conn, fid):
-    row = conn.execute("SELECT currency, member_discount, receipt_note FROM places WHERE feature_id = ?", (fid,)).fetchone()
+    row = conn.execute("SELECT currency, member_discount, receipt_note, pay_account, pay_link FROM places WHERE feature_id = ?", (fid,)).fetchone()
     return {"currency": (row["currency"] if row else None) or currency_default(),
             "member_discount": (row["member_discount"] if row else None) or 0,
-            "receipt_note": (row["receipt_note"] if row else None) or ""}
+            "receipt_note": (row["receipt_note"] if row else None) or "",
+            "pay_account": (row["pay_account"] if row else None) or "", "pay_link": (row["pay_link"] if row else None) or ""}
 
 
 def currency_default():
@@ -148,6 +149,17 @@ def clean_settings(data, row):
         out["currency"] = _text(data["currency"], 4) or None
     if "receipt_note" in data:
         out["receipt_note"] = _text(data["receipt_note"], NOTE_MAX) or None
+    if "pay_account" in data:                          # (payments.py: an account set up in .env, or none)
+        import payments
+        acc = str(data["pay_account"] or "")
+        if acc and (acc not in payments.accounts() or acc == "link"):
+            return {}, "That payment account isn't set up on this Nevet."
+        out["pay_account"] = acc or None
+    if "pay_link" in data:
+        link = str(data["pay_link"] or "").strip()
+        if link and (not link.startswith("https://") or len(link) > 300 or any(c.isspace() for c in link)):
+            return {}, "The payment link starts with https:// (at most 300 characters)."
+        out["pay_link"] = link or None
     return out, None
 
 
@@ -587,7 +599,8 @@ def board(event_id=None, now=None):
     alerts.sort(key=lambda a: -a["level"])
     pos_places = [p for p in places if p["pos"]]
     totals = {"places": len(pos_places), "open": sum(1 for p in pos_places if p.get("status") in ("open", "busy")),
-              "sales_cents": sum((p.get("sales") or {}).get("total_cents", 0) for p in pos_places),
+              "sales_cents": sum((p.get("sales") or {}).get("sales_cents", 0) for p in pos_places),
+              "taken_cents": sum((p.get("sales") or {}).get("total_cents", 0) for p in pos_places),
               "orders": sum((p.get("sales") or {}).get("orders", 0) for p in pos_places),
               "open_tabs": sum((p.get("sales") or {}).get("open_tabs", 0) for p in pos_places),
               "flows_open": sum(1 for f in fl if f["status"] in ("asked", "sent")), "alerts": len(alerts),
@@ -617,7 +630,7 @@ def feed(event_id=None):
                            "price": None if i["price_cents"] is None else i["price_cents"] / 100, "sold_today": i["sold_today"]}
                           for i in p.get("items", [])]
         if p.get("sales"):
-            props["sales"] = {k: p["sales"][k] for k in ("orders", "total_cents", "open_tabs")}
+            props["sales"] = {k: p["sales"][k] for k in ("orders", "sales_cents", "total_cents", "open_tabs")}
         if p.get("events"):
             props["events"] = [{"title": e["title"], "when": e["when"]} for e in p["events"]]
         feats.append({"type": "Feature", "id": f"place-{p['id']}", "geometry": {"type": "Point", "coordinates": p["center"]},

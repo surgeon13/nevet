@@ -158,3 +158,17 @@ main.pos-main { padding: 0; max-width: none; margin: 0; }
   .pos-receipt, .pos-receipt * { visibility: visible; }
   .pos-receipt { position: absolute; left: 0; top: 0; border: 0; color: #000; }
 }
+
+/* online payments, wallets */
+.pos-method small { display: block; font-size: 11.5px; font-weight: 500; color: var(--text-dim); }
+.pos-method[disabled] { opacity: .45; cursor: not-allowed; }
+.pos-qr { display: grid; place-items: center; margin: 10px auto; padding: 10px; max-width: 280px; background: #fff; border-radius: 14px; }
+.pos-qr svg { width: 100%; height: auto; display: block; }
+.pos-wait { display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; font-weight: 600; }
+.pos-spin { width: 16px; height: 16px; flex: none; border-radius: 50%; border: 3px solid var(--border); border-top-color: var(--accent); animation: pos-spin 0.9s linear infinite; }
+@keyframes pos-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pos-spin { animation: none; } }
+.pos-link { text-align: center; font-size: 13px; }
+.pos-select { display: block; width: 100%; margin-top: 5px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; font-size: 16px; font-weight: 400; }
+.pos-r-legal { font-size: 11px; }
+.pos-warn .btn { margin: 6px 6px 0 0; }

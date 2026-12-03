@@ -19,6 +19,7 @@ install.
 | **Show a child** how it works | [Nevet for kids](docs/KIDS.md) |
 | **Set up or look after** the station in the garden | [Station guide](docs/STATION.md) |
 | Run it on an **Android phone** instead | [Nevet on a phone](docs/ANDROID.md) |
+| Take **payments** (cards, Bit, crypto, wallets) | [Payments](docs/PAYMENTS.md) |
 | **Fix** something that isn't working | [Troubleshooting](docs/TROUBLESHOOTING.md) |
 | **Change the code** | [Architecture](docs/ARCHITECTURE.md) and [API reference](docs/API.md) |
 | See **what's new** | [Changelog](CHANGELOG.md) |
@@ -65,6 +66,10 @@ in one go.
   members' venue: a menu, tabs, cash/card/tokens, receipts, members with a
   discount, voids, the day's sales and closing the shift. Supplies move
   between places, and a live **control room** follows a whole festival.
+  Customers can pay by QR code (card, Bit, Apple Pay and Google Pay via
+  PayPlus, Bitcoin via BTCPay, or your own payment link), and members can
+  keep a **wallet** to top up and spend at any till
+  ([payments](docs/PAYMENTS.md)).
 - 🏷️ **Tags**: stickers and QR labels on plants. Tap one with a phone and
   the job is logged.
 - 👀 **Look around first**: visitors without an account get the brain,

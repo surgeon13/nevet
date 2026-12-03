@@ -196,6 +196,22 @@ Prices always come from the menu on the server; amounts are in cents.
 | GET | `/api/pos/<id>/report` | Sales since `?since=` (default: today, or the event): totals, `by_method`, `by_item`, `by_hour`, `by_terminal`, `by_seller`, voids, open tabs, `recent`; `?shift=1&terminal=` for the shift on now |
 | POST | `/api/pos/<id>/close` | Close the shift: `{"terminal_id", "float", "counted", "note"}` → expected cash and the difference |
 | GET | `/pos/<id>/sales.csv` | Every sale line (no customers' names) |
+| POST | `/api/pos/<id>/orders` with `"method": "online", "account"` (or `"method": "link"`) | Starts an online payment: the order stays open and `order.payment` has the `link`, a `qr_svg` and its `status` |
+| GET | `/api/pos/<id>/payments/<pid>` | A waiting payment's status (asks the provider every few seconds); `paid` comes with the `order` |
+| POST | `/api/pos/<id>/payments/<pid>/cancel` \| `confirm` \| `refund` | Stop waiting; confirm a payment-link payment by hand; refund one (`{"by_hand": true}` when done in the payment app) |
+| POST | `/api/pos/<id>/orders/<oid>/void` | Also `{"by_hand": true}`; answers `refunds` (a BTCPay refund comes as a `link` and `qr_svg`) |
+| POST | `/api/pos/<id>/wallet/topup` | `{"customer_id", "amount", "method", "account", "given", "terminal_id"}` |
+| POST | `/api/pos/<id>/wallet/cashout` | `{"customer_id", "amount"}` (no amount: all of it, in cash) |
+| GET | `/api/pos/<id>/wallet/<hero_id>` | A member's balance and latest moves (the crew) |
+
+### Payments: providers and the public pages (`payments.py`, [PAYMENTS.md](PAYMENTS.md))
+
+| Method | Path | Does |
+|---|---|---|
+| POST | `/api/pay/webhook/<account>` | A provider's confirmation (public, no CSRF). PayPlus: `hash` header = base64 HMAC-SHA256 of the body with the secret key, `User-Agent: PayPlus`; BTCPay: `BTCPay-Sig: sha256=<hex HMAC>`. Then Nevet asks the provider and compares the amount. `401` for a bad signature |
+| GET, POST | `/pay/test/<pid>?t=` | The test account's pretend checkout (`PAY_TEST=1`), signed link |
+| GET | `/pay/done/<pid>?t=` | Where a customer's phone lands after paying: paid, waiting or not |
+| GET | `/wallet` | Your own wallet: balance and every move |
 
 ### `GET /api/places.json`
 
@@ -240,8 +256,11 @@ migrated automatically by `webapp/farm_db.py`:
 | `place_moves` | Every stock change and status: `kind` (sold (minus = given back), set (counted), in, out, status), `qty`, `note`, `flow_id`, `by_id`, `at` |
 | `place_flows` | Supplies between places on one map: `event_id`, `from_id` (NULL = from anyone), `to_id`, `item`, `qty`, `unit`, `note`, `status` (asked / sent / done / cancelled) and who and when for each step |
 | `pos_terminals` | A place's tills: `name`, `last_seen`, `deleted_at` |
-| `pos_orders` | Till orders: `status` (open = a tab, paid, void), `number` (the receipt, per place), `terminal_id`, `label`, `customer_id`, `discount_pct`, `subtotal_cents`, `total_cents`, `method`, `given_cents`, who opened, paid and voided it and when |
+| `pos_orders` | Till orders: `kind` (sale, topup, cashout), `pay_account`, `payment_id`, `status` (open = a tab or waiting for a payment, paid, void), `number` (the receipt, per place), `terminal_id`, `label`, `customer_id`, `discount_pct`, `subtotal_cents`, `total_cents`, `method`, `given_cents`, who opened, paid and voided it and when |
 | `pos_lines` | An order's lines: `item_id`, `name` and `price_cents` (as sold), `qty` |
+| `payments` | Every payment of a till order or wallet top-up: `order_id`, `feature_id`, `account`, `provider` (counter, wallet, link, test, payplus, btcpay), `method`, `amount_cents`, `currency`, `status` (pending, paid, failed, cancelled, expired, refunded, late), `ref` (the provider's page/invoice), `txn`, `link`, who and when (created, paid, confirmed, refunded), `refund_ref` |
+| `payment_events` | Every provider message: `account`, `event_key` (unique: the same message never counts twice), `payment_id`, `ok`, `note` |
+| `wallet_moves` | Members' wallets: `grower_id`, `delta_cents` (+ top-up, refund; − spend, cash-out), `kind`, `order_id`, `feature_id`, `by_id` |
 | `pos_shifts` | Closed shifts: `terminal_id`, `started_at`, `closed_at`, `orders`, `total_cents`, `cash_expected_cents` (float + cash sales), `cash_counted_cents` |
 | `app_settings` | Small key/value settings, e.g. `map_home` (the view the map opens on), `pos_currency` (the tills' currency sign, default ₪) |
 | `web_traffic` | Data the web app moved, per `day` × `kind` (media / static / page / api) × `via` (lan / tailscale / internet): `requests`, `bytes_in`, `bytes_out`. Requests from the Pi itself aren't counted |
@@ -279,6 +298,11 @@ Set in `.env` at the repo root (copied from `config/.env.example` by
 | `WEBAPP_SECRET` | `app.py` | Flask session signing key. If left as the placeholder, a random key is generated once and stored in `.flask_secret` next to `farm.db` |
 | `NEVET_MAP_CENTER` | `garden_map.py` | Where the map opens before the admin saves the garden's spot: `lat,lng,zoom` (default: Israel, `31.6,34.95,8`) |
 | `WEBAPP_OPEN_SIGNUP` | `app.py` | `true` (default): anyone reaching the site can sign up. `false`: only logged-in players can add accounts |
+| `NEVET_PORT` | `app.py` | The web app's port (default 8000) |
+| `NEVET_PUBLIC_URL` | `payments.py` | This Nevet's public https address (e.g. Tailscale Funnel's), for payment providers' confirmations and customers' return pages |
+| `PAY_TEST` | `payments.py` | `1`: the test payment account (a pretend checkout, no money) |
+| `PAY_CURRENCY` | `payments.py` | The currency sent to payment providers (default `ILS`) |
+| `PAY_<NAME>_PROVIDER` … | `payments.py` | A payment account: `PROVIDER` (payplus, btcpay), `LABEL`, and its keys: PayPlus `API_KEY`, `SECRET_KEY`, `PAGE_UID`, `SANDBOX`, `INVOICE`; BTCPay `URL`, `STORE_ID`, `API_KEY`, `WEBHOOK_SECRET`, `REFUND_METHOD` ([PAYMENTS.md](PAYMENTS.md)) |
 
 `/api/logs` needs a logged-in session (returns 401 JSON otherwise);
 `/healthz` and `POST /api/stats` (with the API key) work without one.

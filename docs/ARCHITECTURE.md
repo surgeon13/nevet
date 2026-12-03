@@ -59,6 +59,7 @@ nevet/                      <- this repo, cloned wherever you like
 │   ├── digest.py              the weekly garden digest
 │   ├── cards.py, ed25519.py   signed hero cards between Nevet sites (plain-Python Ed25519)
 │   ├── places.py, pos.py      venues, points of sale and service, supplies, the control room; the till
+│   ├── payments.py            payment records, PayPlus / BTCPay / payment links / test checkout, wallets
 │   ├── templates/
 │   └── static/
 ├── tests/                    pytest: every page, the code, actions, the 3D farm (headless)
@@ -359,6 +360,17 @@ A Flask app served by waitress on port 8000:
   saving an order moves the stock by the difference from what it held
   before, so tabs, payments and voids keep the stock right. Only the crew
   (once a place has one) and the admin use a till and see customers.
+- **Payments** — `payments.py` keeps a record of every payment
+  (`payments`), whatever it goes through: the counter, a member's wallet
+  (`wallet_moves`), the place's own payment link, the test checkout, or a
+  provider (`PayPlus`, `BTCPay` classes: create a page/invoice, check its
+  status, verify a signed message, refund). Accounts and their keys come
+  only from `.env` (`PAY_<NAME>_*`). An online payment keeps its order
+  open until `settle()`, which checks the amount, finishes the order
+  (`pos.complete`) and can't happen twice; providers' messages
+  (`/api/pay/webhook/<account>`, logged in `payment_events`) are verified,
+  then confirmed by asking the provider, and the till polls as a
+  fallback. Card numbers never reach the Pi ([PAYMENTS.md](PAYMENTS.md)).
 - **3D** — three.js (vendored in `static/js/`) draws the dashboard hub
   (brain with mycelium threads out to the section nodes; the highlighted one blooms), the
   plant garden, plant models (`plants3d.js`) and procedural heroes (`hero3d.js`, with idle motion,

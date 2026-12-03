@@ -508,6 +508,67 @@ def get_conn():
             note TEXT
         );
     """)
+    # Payments (payments.py, added later): every payment for a till order or a wallet top-up, through any provider
+    # (the counter, a member's wallet, a payment link, PayPlus, BTCPay...), what providers told us, and members' wallets
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS payments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            order_id INTEGER,
+            feature_id INTEGER,
+            account TEXT NOT NULL,
+            provider TEXT NOT NULL,
+            method TEXT,
+            amount_cents INTEGER NOT NULL,
+            currency TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending',
+            ref TEXT,
+            txn TEXT,
+            link TEXT,
+            receipt TEXT,
+            note TEXT,
+            created_by INTEGER,
+            created_at TEXT NOT NULL,
+            checked_at TEXT,
+            paid_at TEXT,
+            confirmed_by INTEGER,
+            refunded_at TEXT,
+            refunded_by INTEGER,
+            refund_ref TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_payments_order ON payments(order_id);
+        CREATE INDEX IF NOT EXISTS idx_payments_ref ON payments(provider, ref);
+        CREATE TABLE IF NOT EXISTS payment_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            account TEXT NOT NULL,
+            event_key TEXT,
+            payment_id INTEGER,
+            kind TEXT,
+            ok INTEGER NOT NULL DEFAULT 0,
+            note TEXT,
+            at TEXT NOT NULL
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_payment_events_key ON payment_events(account, event_key);
+        CREATE TABLE IF NOT EXISTS wallet_moves (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            grower_id INTEGER NOT NULL,
+            delta_cents INTEGER NOT NULL,
+            kind TEXT NOT NULL,
+            order_id INTEGER,
+            feature_id INTEGER,
+            by_id INTEGER,
+            note TEXT,
+            at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_wallet_moves_grower ON wallet_moves(grower_id);
+    """)
+    po_cols = {r[1] for r in conn.execute("PRAGMA table_info(pos_orders)")}
+    for col, decl in (("kind", "TEXT NOT NULL DEFAULT 'sale'"), ("pay_account", "TEXT"), ("payment_id", "INTEGER")):
+        if col not in po_cols:
+            conn.execute(f"ALTER TABLE pos_orders ADD COLUMN {col} {decl}")
+    pl_cols = {r[1] for r in conn.execute("PRAGMA table_info(places)")}
+    for col in ("pay_account", "pay_link"):
+        if col not in pl_cols:
+            conn.execute(f"ALTER TABLE places ADD COLUMN {col} TEXT")
     # Hero cards from other Nevet sites (cards.py): kept with a hero here, shown as "Also a hero at ..."
     conn.execute("""CREATE TABLE IF NOT EXISTS hero_cards (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1035,7 +1096,8 @@ def purge_hero(grower_id):
                            ("place_moves", "by_id"), ("place_flows", "created_by"), ("place_flows", "sent_by"),
                            ("place_flows", "done_by"), ("pos_terminals", "created_by"), ("pos_orders", "customer_id"),
                            ("pos_orders", "opened_by"), ("pos_orders", "paid_by"), ("pos_orders", "void_by"),
-                           ("pos_shifts", "closed_by")):
+                           ("pos_shifts", "closed_by"), ("payments", "created_by"), ("payments", "confirmed_by"),
+                           ("payments", "refunded_by"), ("wallet_moves", "by_id")):
             conn.execute(f"UPDATE {table} SET {col} = NULL WHERE {col} = ?", (grower_id,))
         conn.execute("UPDATE tags SET created_by = NULL WHERE created_by = ?", (grower_id,))
         conn.execute("UPDATE tags SET deleted_at = ?, uid = NULL WHERE kind = 'hero' AND target_id = ? AND deleted_at IS NULL", (_now(), grower_id))

@@ -35,7 +35,7 @@
   function render() {
     var t = B.totals, h = '';
     if (B.event) h += kpi(B.event.attended + (B.event.capacity ? ' / ' + B.event.capacity : ''), 'people here' + (B.event.expected ? ' · ' + B.event.expected + ' expected' : ''));
-    h += kpi(t.open + ' / ' + t.places, 'points open') + kpi(money(t.sales_cents), 'taken' + (B.event ? '' : ' today')) + kpi(t.orders, 'sales') +
+    h += kpi(t.open + ' / ' + t.places, 'points open') + kpi(money(t.taken_cents), 'money taken' + (B.event ? '' : ' today')) + kpi(t.orders, 'sales · ' + money(t.sales_cents)) +
          kpi(t.open_tabs, 'open tabs') + kpi(t.flows_open, 'supplies moving') + kpi(t.alerts, 'need attention', t.alerts ? 'is-alert' : '');
     $('cr-kpis').innerHTML = h;
     $('cr-alerts').innerHTML = B.alerts.length ? '<ul>' + B.alerts.map(function (a) {
@@ -64,7 +64,7 @@
       '<option value="">' + (st ? '' : 'Status?') + '</option>' + B.statuses.map(function (x) { return '<option value="' + x.id + '"' + (x.id === p.status ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') +
       '</select></header>' +
       (p.status_note ? '<p class="cr-note">“' + esc(p.status_note) + '” <small>' + ago(p.status_at) + '</small></p>' : p.status_at ? '<p class="cr-note"><small>Status ' + ago(p.status_at) + '</small></p>' : '') +
-      (sells(p) ? '<p class="cr-sales"><b>' + money(s.total_cents, p.currency) + '</b> · ' + (s.orders || 0) + ' sale' + (s.orders === 1 ? '' : 's') + (s.open_tabs ? ' · ' + s.open_tabs + ' open tab' + (s.open_tabs === 1 ? '' : 's') : '') + '</p>' : '') +
+      (sells(p) ? '<p class="cr-sales"><b>' + money(s.sales_cents, p.currency) + '</b> · ' + (s.orders || 0) + ' sale' + (s.orders === 1 ? '' : 's') + (s.open_tabs ? ' · ' + s.open_tabs + ' open tab' + (s.open_tabs === 1 ? '' : 's') : '') + '</p>' : '') +
       (items.length ? '<ul class="cr-stock">' + items.map(function (i) {
         var cls = i.out ? 'is-out' : i.low_now ? 'is-low' : '';
         return '<li class="' + cls + '"><span>' + esc(i.item) + '</span><b>' + (i.qty == null ? '—' : qty(i.qty) + (i.unit ? ' ' + esc(i.unit) : '')) + '</b>' +

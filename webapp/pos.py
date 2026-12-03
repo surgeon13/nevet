@@ -20,10 +20,13 @@ Prices are kept in cents (agorot), so sums are exact. Tables are made in farm_db
 from datetime import datetime
 
 import farm_db
+import payments
 import places
 
 METHODS = [("cash", "Cash", "💵"), ("card", "Card", "💳"), ("tokens", "Tokens", "🎟️"), ("other", "Other", "🧾")]
-METHOD = {m[0]: {"id": m[0], "label": m[1], "emoji": m[2]} for m in METHODS}
+METHOD = {m[0]: {"id": m[0], "label": m[1], "emoji": m[2]} for m in METHODS}      # paid at the counter
+EXTRA_METHODS = {"wallet": {"id": "wallet", "label": "Wallet", "emoji": "👛"}, "online": {"id": "online", "label": "Online", "emoji": "📲"},
+                 "link": {"id": "link", "label": "Payment link", "emoji": "🔗"}}
 LABEL_MAX, NOTE_MAX, TERMINAL_MAX, LINES_MAX, LINE_QTY_MAX = 30, 200, 30, 100, 999
 
 # Starter menus: (section, item, price). Everything can be changed after.
@@ -126,7 +129,10 @@ def get_order(fid, order_id, conn=None):
     if row:
         out = dict(row)
         out["lines"] = _order_lines(conn, order_id)
-        out["method_label"] = METHOD.get(out["method"] or "", {}).get("label", "")
+        out["method_label"] = method_label(out["method"], out.get("pay_account")) if out["method"] else ""
+        pays = [p for p in payments.for_order(order_id, conn) if p["provider"] not in ("counter", "wallet")]
+        out["online"] = [{k: p[k] for k in ("id", "account", "provider", "status", "ref", "txn", "amount_cents", "paid_at", "refund_ref")}
+                         for p in pays]
     if own:
         conn.close()
     return out
@@ -142,6 +148,14 @@ def open_tabs(fid, conn=None):
     if own:
         conn.close()
     return [dict(r) for r in rows]
+
+
+def method_label(method, account=None):
+    """'Cash', 'Wallet', 'Payment link', or the online account's own label ('Card · Bit · Apple Pay (Main)')."""
+    if method == "online" and account:
+        acc = payments.accounts().get(account)
+        return acc["label"] if acc else account
+    return (METHOD.get(method) or EXTRA_METHODS.get(method) or {"label": method or "Other"})["label"]
 
 
 def clean_order(data):
@@ -164,8 +178,14 @@ def clean_order(data):
     action = data.get("action") or "pay"
     if action not in ("keep", "pay"):
         return {}, "Keep it as a tab, or pay."
-    method = data.get("method")
-    if action == "pay" and method not in METHOD:
+    method, account = data.get("method"), None
+    if method == "link":
+        method, account = "online", "link"
+    elif method == "online":
+        account = str(data.get("account") or "")[:20]
+        if not account:
+            return {}, "Pick the payment account."
+    if action == "pay" and method not in METHOD and method not in ("wallet", "online"):
         return {}, "Pick how it's paid."
     if action == "pay" and not clean:
         return {}, "Add something to the order first."
@@ -177,17 +197,20 @@ def clean_order(data):
         terminal = int(data["terminal_id"]) if data.get("terminal_id") else None
     except (TypeError, ValueError):
         return {}, "Amounts are numbers."
+    if method == "wallet" and action == "pay" and not customer:
+        return {}, "Put the member on the order to pay from their wallet."
     label = " ".join(str(data.get("label") or "").split())[:LABEL_MAX] or None
     if action == "keep" and not (label or customer):
         return {}, "Give the tab a name (a table, or a member)."
-    return {"lines": clean, "action": action, "method": method if action == "pay" else None, "given_cents": given,
-            "discount_pct": discount, "customer_id": customer, "id": order_id, "terminal_id": terminal, "label": label,
-            "note": " ".join(str(data.get("note") or "").split())[:NOTE_MAX] or None}, None
+    return {"lines": clean, "action": action, "method": method if action == "pay" else None, "account": account,
+            "given_cents": given, "discount_pct": discount, "customer_id": customer, "id": order_id, "terminal_id": terminal,
+            "label": label, "note": " ".join(str(data.get("note") or "").split())[:NOTE_MAX] or None}, None
 
 
-def save_order(fid, fields, user_id):
+def save_order(fid, fields, user_id, ctx=None):
     """Saves an order from the till: a new or updated tab (action 'keep'), or a payment ('pay'). The stock follows the
-    order: what's added comes off the shelf, what's taken off goes back. Returns the order, or raises ValueError."""
+    order: what's added comes off the shelf, what's taken off goes back. Returns the order (with "payment" when an
+    online payment was started), or raises ValueError."""
     conn = farm_db.get_conn()
     try:
         extra = places._extra(conn, fid)
@@ -195,7 +218,7 @@ def save_order(fid, fields, user_id):
         old_lines = {}
         if fields["id"]:
             o = conn.execute("SELECT * FROM pos_orders WHERE id = ? AND feature_id = ?", (fields["id"], fid)).fetchone()
-            if not o or o["status"] != "open":
+            if not o or o["status"] != "open" or (o["kind"] or "sale") != "sale":
                 raise ValueError("That tab was already paid or closed. Refresh the till.")
             for ln in _order_lines(conn, o["id"]):
                 if ln["item_id"]:
@@ -222,17 +245,23 @@ def save_order(fid, fields, user_id):
             raise ValueError(f"That's less than the total ({money(total, extra['currency'])}).")
         if fields["customer_id"] and not conn.execute("SELECT 1 FROM growers WHERE id = ? AND deleted_at IS NULL", (fields["customer_id"],)).fetchone():
             raise ValueError("That member isn't here any more.")
+        if fields["action"] == "pay" and fields["method"] == "wallet" and payments.balance(fields["customer_id"], conn) < total:
+            raise ValueError(f"The wallet has {money(payments.balance(fields['customer_id'], conn), extra['currency'])}: not enough for this.")
         term = terminal_of(fid, fields["terminal_id"], conn)
         now = _now()
+        label = fields["label"]
+        if fields["action"] == "pay" and fields["method"] == "online" and not label:
+            label = "Waiting for payment"
         if fields["id"]:
             order_id = fields["id"]
-            conn.execute("UPDATE pos_orders SET label = ?, customer_id = ?, discount_pct = ?, subtotal_cents = ?, total_cents = ?, note = ?"
-                         " WHERE id = ?", (fields["label"], fields["customer_id"], pct, subtotal, total, fields["note"], order_id))
+            conn.execute("UPDATE pos_orders SET label = ?, customer_id = ?, discount_pct = ?, subtotal_cents = ?, total_cents = ?, note = ?,"
+                         " terminal_id = COALESCE(?, terminal_id) WHERE id = ?",
+                         (label, fields["customer_id"], pct, subtotal, total, fields["note"], term["id"] if term else None, order_id))
             conn.execute("DELETE FROM pos_lines WHERE order_id = ?", (order_id,))
         else:
             cur = conn.execute("INSERT INTO pos_orders (feature_id, terminal_id, status, label, customer_id, discount_pct, subtotal_cents,"
                                " total_cents, note, opened_by, opened_at) VALUES (?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?)",
-                               (fid, term["id"] if term else None, fields["label"], fields["customer_id"], pct, subtotal, total,
+                               (fid, term["id"] if term else None, label, fields["customer_id"], pct, subtotal, total,
                                 fields["note"], user_id, now))
             order_id = cur.lastrowid
         conn.executemany("INSERT INTO pos_lines (order_id, item_id, name, price_cents, qty) VALUES (?, ?, ?, ?, ?)",
@@ -242,35 +271,174 @@ def save_order(fid, fields, user_id):
             diff = fields["lines"].get(iid, 0) - old_lines.get(iid, 0)
             if diff and menu.get(iid):
                 places.adjust(conn, menu[iid], -diff, "sold", user_id, note=f"order {order_id}")
-        if fields["action"] == "pay":
-            number = (conn.execute("SELECT MAX(number) FROM pos_orders WHERE feature_id = ?", (fid,)).fetchone()[0] or 0) + 1
-            conn.execute("UPDATE pos_orders SET status = 'paid', method = ?, given_cents = ?, paid_by = ?, paid_at = ?, number = ?,"
-                         " terminal_id = COALESCE(?, terminal_id) WHERE id = ?",
-                         (fields["method"], fields["given_cents"], user_id, now, number, term["id"] if term else None, order_id))
         if term:
             conn.execute("UPDATE pos_terminals SET last_seen = ? WHERE id = ?", (now, term["id"]))
         conn.commit()
-        return get_order(fid, order_id, conn)
+    finally:
+        conn.close()
+    payment = None
+    if fields["action"] == "pay":
+        payment = pay(fid, order_id, fields["method"], user_id, account=fields.get("account"), given_cents=fields["given_cents"], ctx=ctx)
+    order = get_order(fid, order_id)
+    order["payment"] = payment
+    return order
+
+
+def pay(fid, order_id, method, user_id, account=None, given_cents=None, ctx=None):
+    """Pays an open order: at the counter or from a wallet right away, or online (a payment link or a provider's
+    page): then the order stays open, waiting, until the payment comes in (payments.settle -> complete). Returns the
+    online payment, or None."""
+    conn = farm_db.get_conn()
+    try:
+        o = conn.execute("SELECT * FROM pos_orders WHERE id = ? AND feature_id = ?", (order_id, fid)).fetchone()
+        if not o or o["status"] != "open":
+            raise ValueError("That order was already paid or closed. Refresh the till.")
+        if method in METHOD:
+            if method == "cash" and given_cents is not None and given_cents < o["total_cents"]:
+                raise ValueError("That's less than the total.")
+            pid = payments.record(conn, o, method, o["total_cents"], user_id)
+            complete(conn, o, method, user_id, payment_id=pid, given_cents=given_cents)
+        elif method == "wallet":
+            if (o["kind"] or "sale") != "sale" or not o["customer_id"]:
+                raise ValueError("Put the member on the order to pay from their wallet.")
+            payments.wallet_move(conn, o["customer_id"], -o["total_cents"], "spend", user_id, order_id=o["id"], feature_id=fid)
+            pid = payments.record(conn, o, "wallet", o["total_cents"], user_id, account="wallet", provider_kind="wallet")
+            complete(conn, o, "wallet", user_id, payment_id=pid)
+        elif method == "online":
+            conn.commit()
+            conn.close()
+            conn = None
+            ctx = dict(ctx or {})
+            row = places.feature(fid)
+            ctx.setdefault("what", f"{(row['name'] if row else '') or 'Order'} #{order_id}")
+            ctx["pay_link"] = _pay_link(fid)
+            try:
+                return payments.start(dict(o), account, user_id, ctx)
+            except payments.ProviderError as e:
+                raise ValueError(str(e)) from e
+        else:
+            raise ValueError("Pick how it's paid.")
+        conn.commit()
+        return None
+    finally:
+        if conn:
+            conn.close()
+
+
+def _pay_link(fid):
+    conn = farm_db.get_conn()
+    row = conn.execute("SELECT pay_link FROM places WHERE feature_id = ?", (fid,)).fetchone()
+    conn.close()
+    return row["pay_link"] if row else None
+
+
+def complete(conn, order, method, user_id, account=None, payment_id=None, given_cents=None):
+    """Marks an order paid, with its receipt number (inside the caller's transaction). A wallet top-up goes into the
+    member's wallet now."""
+    fid = order["feature_id"]
+    number = (conn.execute("SELECT MAX(number) FROM pos_orders WHERE feature_id = ?", (fid,)).fetchone()[0] or 0) + 1
+    label = None if order["label"] == "Waiting for payment" else order["label"]
+    conn.execute("UPDATE pos_orders SET status = 'paid', method = ?, given_cents = ?, paid_by = ?, paid_at = ?, number = ?,"
+                 " pay_account = ?, payment_id = ?, label = ? WHERE id = ?",
+                 (method, given_cents, user_id, _now(), number, account, payment_id, label, order["id"]))
+    if (order["kind"] or "sale") == "topup" and order["customer_id"]:
+        payments.wallet_move(conn, order["customer_id"], order["total_cents"], "topup", user_id, order_id=order["id"], feature_id=fid)
+
+
+def _special(fid, kind, customer_id, cents, terminal_id, user_id, label, name, status="open", method=None):
+    conn = farm_db.get_conn()
+    try:
+        if not conn.execute("SELECT 1 FROM growers WHERE id = ? AND deleted_at IS NULL", (customer_id,)).fetchone():
+            raise ValueError("Pick a member.")
+        term = terminal_of(fid, terminal_id, conn)
+        cur = conn.execute("INSERT INTO pos_orders (feature_id, terminal_id, kind, status, label, customer_id, subtotal_cents, total_cents,"
+                           " opened_by, opened_at) VALUES (?, ?, ?, 'open', ?, ?, ?, ?, ?, ?)",
+                           (fid, term["id"] if term else None, kind, label, customer_id, cents, cents, user_id, _now()))
+        oid = cur.lastrowid
+        conn.execute("INSERT INTO pos_lines (order_id, item_id, name, price_cents, qty) VALUES (?, NULL, ?, ?, 1)", (oid, name, cents))
+        if status == "paid":
+            o = conn.execute("SELECT * FROM pos_orders WHERE id = ?", (oid,)).fetchone()
+            payments.wallet_move(conn, customer_id, cents, "cashout", user_id, order_id=oid, feature_id=fid)    # (cents < 0)
+            pid = payments.record(conn, o, method, cents, user_id)
+            complete(conn, o, method, user_id, payment_id=pid)
+        conn.commit()
+        return oid
     finally:
         conn.close()
 
 
-def void_order(fid, order_id, user_id, reason=None):
-    """Voids a paid order or drops an open tab; everything on it goes back into stock."""
+def topup(fid, customer_id, cents, terminal_id, method, user_id, account=None, given_cents=None, ctx=None):
+    """Money into a member's wallet, paid any way but from a wallet. Returns the order (with its online payment)."""
+    if not cents or cents <= 0 or cents > places.PRICE_MAX:
+        raise ValueError("Top up with an amount above 0.")
+    if method == "wallet":
+        raise ValueError("A wallet can't be topped up from a wallet.")
+    oid = _special(fid, "topup", customer_id, cents, terminal_id, user_id, "Wallet top-up", "Wallet top-up")
+    try:
+        payment = pay(fid, oid, method, user_id, account=account, given_cents=given_cents, ctx=ctx)
+    except ValueError:
+        void_order(fid, oid, user_id, "top-up not paid")
+        raise
+    order = get_order(fid, oid)
+    order["payment"] = payment
+    return order
+
+
+def cashout(fid, customer_id, cents, terminal_id, user_id):
+    """Gives a member their wallet's money back in cash (all of it when cents is None). Returns the order."""
+    have = payments.balance(customer_id)
+    cents = have if cents is None else cents
+    if cents <= 0:
+        raise ValueError("There's nothing in the wallet to give back.")
+    if cents > have:
+        raise ValueError(f"The wallet only has {money(have, places.currency_default())}.")
+    oid = _special(fid, "cashout", customer_id, -cents, terminal_id, user_id, "Wallet cash-out", "Wallet cash-out", status="paid", method="cash")
+    return get_order(fid, oid)
+
+
+def void_order(fid, order_id, user_id, reason=None, refund_by_hand=False):
+    """Voids a paid order or drops an open tab; everything on it goes back into stock. Money paid goes back the way it
+    came: online payments through their provider (or by hand, confirmed), a wallet is credited, a top-up taken back
+    out of the wallet. Returns {"refunds": [...]} (links or notes for the crew), or raises ValueError."""
+    conn = farm_db.get_conn()
+    o = conn.execute("SELECT * FROM pos_orders WHERE id = ? AND feature_id = ?", (order_id, fid)).fetchone()
+    pays = payments.for_order(order_id, conn) if o else []
+    conn.close()
+    if not o or o["status"] not in ("open", "paid"):
+        raise ValueError("That order is already void.")
+    kind = o["kind"] or "sale"
+    if kind == "cashout":
+        raise ValueError("A cash-out can't be voided: top the wallet up again instead.")
+    if o["status"] == "paid" and kind == "topup" and payments.balance(o["customer_id"]) < o["total_cents"]:
+        raise ValueError("Part of this top-up was already spent, so it can't be taken back.")
+    refunds = []
+    for p in pays:
+        if p["status"] == "pending":
+            payments.cancel(p["id"], user_id)
+        elif p["status"] in ("paid", "late") and p["provider"] not in ("counter", "wallet"):
+            try:
+                r = payments.refund(p["id"], user_id, done_by_hand=refund_by_hand)
+            except payments.ProviderError as e:
+                raise ValueError(str(e)) from e
+            refunds.append({"payment": p["id"], "link": r.get("link"), "note": r.get("note"), "label": method_label("online", p["account"])})
+        elif p["status"] == "paid":
+            payments.refund(p["id"], user_id)                        # (the record: the money goes back below, or as cash)
     conn = farm_db.get_conn()
     try:
-        o = conn.execute("SELECT * FROM pos_orders WHERE id = ? AND feature_id = ?", (order_id, fid)).fetchone()
-        if not o or o["status"] not in ("open", "paid"):
-            raise ValueError("That order is already void.")
         menu = {r["id"]: r for r in conn.execute("SELECT * FROM place_items WHERE feature_id = ?", (fid,))}
         for ln in _order_lines(conn, order_id):
             if ln["item_id"] in menu:
                 places.adjust(conn, menu[ln["item_id"]], ln["qty"], "sold", user_id, note=f"void order {order_id}")
+        if o["status"] == "paid" and o["method"] == "wallet" and o["customer_id"]:
+            payments.wallet_move(conn, o["customer_id"], o["total_cents"], "refund", user_id, order_id=order_id, feature_id=fid)
+        if o["status"] == "paid" and kind == "topup":
+            payments.wallet_move(conn, o["customer_id"], -o["total_cents"], "topup back", user_id, order_id=order_id, feature_id=fid)
         conn.execute("UPDATE pos_orders SET status = 'void', void_by = ?, void_at = ?, void_reason = ? WHERE id = ?",
                      (user_id, _now(), " ".join(str(reason or "").split())[:NOTE_MAX] or ("tab dropped" if o["status"] == "open" else None), order_id))
         conn.commit()
     finally:
         conn.close()
+    return {"refunds": refunds}
 
 
 # ---------------------------------------------------------------- members
@@ -280,8 +448,9 @@ def members(fid, q="", limit=30):
     q = " ".join(str(q or "").split())
     conn = farm_db.get_conn()
     rows = conn.execute(
-        "SELECT g.id, g.name, COUNT(o.id) AS visits, COALESCE(SUM(o.total_cents), 0) AS spent_cents, MAX(o.paid_at) AS last"
-        " FROM growers g LEFT JOIN pos_orders o ON o.customer_id = g.id AND o.feature_id = ? AND o.status = 'paid'"
+        "SELECT g.id, g.name, COUNT(o.id) AS visits, COALESCE(SUM(o.total_cents), 0) AS spent_cents, MAX(o.paid_at) AS last,"
+        " (SELECT COALESCE(SUM(w.delta_cents), 0) FROM wallet_moves w WHERE w.grower_id = g.id) AS wallet_cents"
+        " FROM growers g LEFT JOIN pos_orders o ON o.customer_id = g.id AND o.feature_id = ? AND o.status = 'paid' AND o.kind = 'sale'"
         " WHERE g.deleted_at IS NULL AND g.name LIKE ? GROUP BY g.id ORDER BY visits DESC, g.name COLLATE NOCASE LIMIT ?",
         (fid, f"%{q}%", limit)).fetchall()
     conn.close()
@@ -308,16 +477,19 @@ def _paid(conn, fid, since=None, until=None, terminal_id=None, status="paid"):
 
 
 def summary(fid, since=None, conn=None):
-    """The short version for the map and the control room: orders and takings since `since`, open tabs."""
+    """The short version for the map and the control room since `since`: sales (orders, sales_cents: what was sold,
+    however it was paid), the money taken (total_cents: everything but wallet payments, which were paid in at a
+    top-up; cash-outs count minus), and open tabs."""
     own = conn is None
     conn = conn or farm_db.get_conn()
     since = since or datetime.now().strftime("%Y-%m-%dT00:00:00")
-    row = conn.execute("SELECT COUNT(*), COALESCE(SUM(total_cents), 0) FROM pos_orders WHERE feature_id = ? AND status = 'paid' AND paid_at >= ?",
-                       (fid, since)).fetchone()
+    row = conn.execute("SELECT COALESCE(SUM(kind = 'sale'), 0), COALESCE(SUM(CASE WHEN kind = 'sale' THEN total_cents END), 0),"
+                       " COALESCE(SUM(CASE WHEN method != 'wallet' THEN total_cents END), 0) FROM pos_orders"
+                       " WHERE feature_id = ? AND status = 'paid' AND paid_at >= ?", (fid, since)).fetchone()
     tabs = conn.execute("SELECT COUNT(*), COALESCE(SUM(total_cents), 0) FROM pos_orders WHERE feature_id = ? AND status = 'open'", (fid,)).fetchone()
     if own:
         conn.close()
-    return {"orders": row[0], "total_cents": row[1], "open_tabs": tabs[0], "tabs_cents": tabs[1]}
+    return {"orders": row[0], "sales_cents": row[1], "total_cents": row[2], "open_tabs": tabs[0], "tabs_cents": tabs[1]}
 
 
 def report(fid, since=None, until=None, terminal_id=None):
@@ -328,8 +500,13 @@ def report(fid, since=None, until=None, terminal_id=None):
     voids = _paid(conn, fid, since, until, terminal_id, status="void")
     by_method, by_hour, by_terminal, by_seller, by_item = {}, {}, {}, {}, {}
     discount = 0
+    kinds = {"topup": 0, "cashout": 0}
     for o in orders:
-        m = by_method.setdefault(o["method"] or "other", {"orders": 0, "cents": 0})
+        kind = o["kind"] or "sale"
+        if kind != "sale":
+            kinds[kind] = kinds.get(kind, 0) + o["total_cents"]
+        key = f"online:{o['pay_account']}" if o["method"] == "online" else (o["method"] or "other")
+        m = by_method.setdefault(key, {"orders": 0, "cents": 0, "label": method_label(o["method"], o["pay_account"])})
         m["orders"] += 1
         m["cents"] += o["total_cents"]
         h = by_hour.setdefault(o["paid_at"][:13], {"orders": 0, "cents": 0})
@@ -342,19 +519,24 @@ def report(fid, since=None, until=None, terminal_id=None):
         s["orders"] += 1
         s["cents"] += o["total_cents"]
         discount += o["subtotal_cents"] - o["total_cents"]
-        for ln in _order_lines(conn, o["id"]):
+        for ln in (_order_lines(conn, o["id"]) if kind == "sale" else []):
             i = by_item.setdefault(ln["name"], {"qty": 0, "cents": 0})
             i["qty"] += ln["qty"]
             i["cents"] += ln["qty"] * ln["price_cents"]
     tabs = open_tabs(fid, conn)
     extra = places._extra(conn, fid)
+    late = [dict(r) for r in conn.execute("SELECT id, order_id, account, amount_cents, paid_at FROM payments WHERE feature_id = ? AND status = 'late'", (fid,))]
     conn.close()
-    total = sum(o["total_cents"] for o in orders)
+    sales = [o for o in orders if (o["kind"] or "sale") == "sale"]
+    sold = sum(o["total_cents"] for o in sales)
     return {
-        "since": since, "until": until, "orders": len(orders), "total_cents": total,
-        "average_cents": int(round(total / len(orders))) if orders else 0, "discount_cents": discount,
-        "items_sold": sum(i["qty"] for i in by_item.values()),
-        "by_method": [{"id": k, "label": METHOD.get(k, {}).get("label", k), **v} for k, v in sorted(by_method.items(), key=lambda kv: -kv[1]["cents"])],
+        "since": since, "until": until, "orders": len(sales), "sales_cents": sold,
+        "total_cents": sum(o["total_cents"] for o in orders if o["method"] != "wallet"),
+        "wallet_cents": sum(o["total_cents"] for o in sales if o["method"] == "wallet"),
+        "topups_cents": kinds.get("topup", 0), "cashouts_cents": -kinds.get("cashout", 0),
+        "average_cents": int(round(sold / len(sales))) if sales else 0, "discount_cents": discount,
+        "items_sold": sum(i["qty"] for i in by_item.values()), "late_payments": late,
+        "by_method": [{"id": k, **v} for k, v in sorted(by_method.items(), key=lambda kv: -kv[1]["cents"])],
         "by_item": [{"name": k, **v} for k, v in sorted(by_item.items(), key=lambda kv: (-kv[1]["qty"], kv[0]))],
         "by_hour": [{"hour": k[11:13] + ":00", "day": k[:10], **v} for k, v in sorted(by_hour.items())],
         "by_terminal": [{"name": k, **v} for k, v in sorted(by_terminal.items(), key=lambda kv: -kv[1]["cents"])],
@@ -362,6 +544,7 @@ def report(fid, since=None, until=None, terminal_id=None):
         "voids": len(voids), "void_cents": sum(v["total_cents"] for v in voids),
         "open_tabs": len(tabs), "tabs_cents": sum(t["total_cents"] for t in tabs),
         "recent": [{"id": o["id"], "number": o["number"], "at": o["paid_at"], "total_cents": o["total_cents"], "method": o["method"],
+                    "method_label": method_label(o["method"], o["pay_account"]), "kind": o["kind"] or "sale",
                     "label": o["label"], "seller": o["seller_name"], "terminal": o["terminal_name"]} for o in orders[:40]],
         "currency": extra["currency"],
     }

@@ -21,6 +21,7 @@ import bulk
 import extras
 import events
 import garden_map
+import payments
 import places
 import pos
 import qr
@@ -69,8 +70,8 @@ traffic_counter = traffic.TrafficCounter(farm_db.get_conn).install(app)
 # Pages anyone can open without logging in. Visitors without an account can also look around a set of pages
 # as viewers (viewers.ENDPOINTS: the brain, the farm, the story, leaderboards...), but can't change anything.
 PUBLIC_ENDPOINTS = {"login", "register", "join", "invite_link", "event_join", "healthz", "static", "api_add_stats", "api_map_geojson", "api_tag_scan",
-                    "cards_import", "api_site", "api_places_feed"}
-CSRF_EXEMPT = {"api_add_stats", "api_tag_scan"}        # their own API key (or the Pi itself)
+                    "cards_import", "api_site", "api_places_feed", "api_pay_webhook", "pay_test", "pay_done"}
+CSRF_EXEMPT = {"api_add_stats", "api_tag_scan", "api_pay_webhook"}   # their own API key (or the Pi itself), a provider's signature
 
 LOG_FILES = {
     "watchdog": LOGS_DIR / "watchdog.log",
@@ -1913,6 +1914,8 @@ def api_place(fid):
         fields, err = places.clean_settings(request.get_json(silent=True), row)
         if err:
             return _json_error(err)
+        if ({"pay_account", "pay_link", "currency", "member_discount"} & set(fields)) and not places.can_run(fid, g.user):
+            return _json_error("Only the crew here change how it's paid.", 403)
         places.save_settings(fid, fields, g.user["id"])
         row = places.feature(fid)
     return _place_json(row)
@@ -2081,11 +2084,44 @@ def _till_state(row):
                       "event_id": row["event_id"], "status": s.get("status"), "currency": s["currency"],
                       "member_discount": s["member_discount"], "receipt_note": s["receipt_note"], "hours": s["hours"]},
             "items": places.items(fid), "terminals": pos.terminals(fid), "tabs": pos.open_tabs(fid),
+            "pay": _pay_options(fid, s),
             "summary": pos.summary(fid, since=places.sales_since(row["event_id"])),
             "methods": [pos.METHOD[m[0]] for m in pos.METHODS],
             "presets": [{"id": k, "label": v[0]} for k, v in pos.PRESETS.items()],
             "statuses": [places.STATUS[x[0]] for x in places.STATUSES],
             "me": {"id": g.user["id"], "name": g.user["name"]}}
+
+
+def _pay_options(fid, s):
+    """How this till can take money besides the counter: its online account, its payment link, the test account."""
+    accs = payments.accounts()
+    online = []
+    for acc_id in [s.get("pay_account"), "link" if s.get("pay_link") else None, "test"]:
+        a = accs.get(acc_id or "")
+        if a and not a.get("problem") and all(o["account"] != a["id"] for o in online):
+            online.append({"account": a["id"], "label": a["label"], "methods": payments.PROVIDERS[a["provider"]].methods,
+                           "manual": a["provider"] == "link", "test": a["test"]})
+    return {"online": online, "wallet": True, "currency_code": payments.currency_code(),
+            "accounts": payments.public_accounts(), "account": s.get("pay_account") or "", "link": s.get("pay_link") or "",
+            "public_url": bool(payments.public_url())}
+
+
+def _payment_json(p, fid):
+    if not p:
+        return None
+    acc = payments.accounts().get(p["account"]) or {}
+    out = {k: p[k] for k in ("id", "order_id", "account", "provider", "status", "status_label", "amount_cents", "currency", "link",
+                             "paid_at", "refund_ref", "note")}
+    out.update(label=acc.get("label", p["account"]), manual=p["provider"] == "link", test=bool(acc.get("test")))
+    if p["status"] == "pending" and p["link"]:
+        out["qr_svg"] = qr.svg(qr.encode(p["link"]), quiet=2, scale=6, title="Scan to pay")
+    if p["status"] == "paid":
+        out["order"] = pos.get_order(fid, p["order_id"])
+    return out
+
+
+def _pay_ctx():
+    return {"base": payments.public_url(request.url_root)}
 
 
 @app.route("/pos/<int:fid>")
@@ -2127,9 +2163,10 @@ def api_pos_order(fid):
     if msg:
         return _json_error(msg)
     try:
-        order = pos.save_order(fid, fields, g.user["id"])
+        order = pos.save_order(fid, fields, g.user["id"], ctx=_pay_ctx())
     except ValueError as e:
         return _json_error(str(e))
+    order["payment"] = _payment_json(order.get("payment"), fid)
     if order["status"] == "paid":
         logger.info("%s sold %s at %s (receipt %s, %s)", g.user["name"], pos.money(order["total_cents"]),
                     row["name"] or f"place #{fid}", order["number"], order["method"])
@@ -2150,12 +2187,149 @@ def api_pos_void(fid, oid):
     row, err = _till_or_403(fid)
     if err:
         return err
+    data = request.get_json(silent=True) or {}
     try:
-        pos.void_order(fid, oid, g.user["id"], (request.get_json(silent=True) or {}).get("reason"))
+        done = pos.void_order(fid, oid, g.user["id"], data.get("reason"), refund_by_hand=bool(data.get("by_hand")))
     except ValueError as e:
         return _json_error(str(e))
     logger.info("%s voided order %s at %s", g.user["name"], oid, row["name"] or f"place #{fid}")
-    return jsonify({"ok": True, "state": _till_state(places.feature(fid))})
+    for r in done["refunds"]:
+        if r.get("link"):
+            r["qr_svg"] = qr.svg(qr.encode(r["link"]), quiet=2, scale=6, title="Scan to get the refund")
+    return jsonify({"ok": True, "refunds": done["refunds"], "state": _till_state(places.feature(fid))})
+
+
+def _payment_of(fid, pid):
+    p = payments.get(pid)
+    return p if p and p["feature_id"] == fid else None
+
+
+@app.route("/api/pos/<int:fid>/payments/<int:pid>", methods=["GET"])
+@app.route("/api/pos/<int:fid>/payments/<int:pid>/<action>", methods=["POST"])
+def api_pos_payment(fid, pid, action=None):
+    """A payment the till is waiting for: how it's doing (asking the provider every few seconds), and cancel,
+    confirm (a payment link: the crew saw the money) or refund (one that came in late)."""
+    row, err = _till_or_403(fid)
+    if err:
+        return err
+    p = _payment_of(fid, pid)
+    if not p:
+        return _json_error("That payment isn't here.", 404)
+    try:
+        if action is None:
+            p = payments.check(pid)
+        elif action == "cancel":
+            p = payments.cancel(pid, g.user["id"])
+        elif action == "confirm":
+            if p["provider"] != "link":
+                return _json_error("Only a payment link is confirmed by hand. This one confirms itself.", 400)
+            p = payments.confirm(pid, g.user["id"])
+            logger.info("%s confirmed a payment-link payment %s at %s", g.user["name"], pid, row["name"] or f"place #{fid}")
+        elif action == "refund":
+            r = payments.refund(pid, g.user["id"], done_by_hand=bool((request.get_json(silent=True) or {}).get("by_hand")))
+            out = _payment_json(r["payment"], fid)
+            out.update(refund_link=r.get("link"), refund_note=r.get("note"))
+            if r.get("link"):
+                out["refund_qr"] = qr.svg(qr.encode(r["link"]), quiet=2, scale=6, title="Scan to get the refund")
+            return jsonify(out)
+        else:
+            abort(404)
+    except payments.ProviderError as e:
+        return _json_error(str(e))
+    out = _payment_json(p, fid)
+    if p["status"] == "paid":
+        out["state"] = _till_state(places.feature(fid))
+    return jsonify(out)
+
+
+@app.route("/api/pos/<int:fid>/wallet/<what>", methods=["POST"])
+def api_pos_wallet(fid, what):
+    """Top up a member's wallet ({customer_id, amount, method, account, given, terminal_id}) or give it back in cash
+    ({customer_id, amount or nothing for all of it, terminal_id})."""
+    row, err = _till_or_403(fid)
+    if err:
+        return err
+    data = request.get_json(silent=True) or {}
+    try:
+        customer = int(data.get("customer_id") or 0)
+        amount = places.money_cents(data.get("amount"))
+        tid = int(data["terminal_id"]) if data.get("terminal_id") else None
+        given = places.money_cents(data.get("given")) if data.get("method") == "cash" else None
+    except (TypeError, ValueError):
+        return _json_error("Amounts are numbers, like 50 or 50.50.")
+    if not customer:
+        return _json_error("Pick a member.")
+    method, account = data.get("method"), data.get("account")
+    if method == "link":
+        method, account = "online", "link"
+    try:
+        if what == "topup":
+            order = pos.topup(fid, customer, amount, tid, method, g.user["id"], account=account, given_cents=given, ctx=_pay_ctx())
+            order["payment"] = _payment_json(order.get("payment"), fid)
+        elif what == "cashout":
+            order = pos.cashout(fid, customer, amount, tid, g.user["id"])
+        else:
+            abort(404)
+    except ValueError as e:
+        return _json_error(str(e))
+    logger.info("%s: wallet %s of %s for hero #%s at %s", g.user["name"], what, pos.money(order["total_cents"]), customer, row["name"] or f"place #{fid}")
+    return jsonify({"order": order, "balance_cents": payments.balance(customer), "state": _till_state(places.feature(fid))})
+
+
+@app.route("/api/pos/<int:fid>/wallet/<int:gid>")
+def api_pos_wallet_of(fid, gid):
+    row, err = _till_or_403(fid)
+    return err or jsonify(payments.wallet(gid, limit=20))
+
+
+@app.route("/api/pay/webhook/<account>", methods=["POST"])
+def api_pay_webhook(account):
+    """Where payment providers tell Nevet a payment went through. Checked by the provider's signature, then with
+    the provider itself (payments.webhook)."""
+    raw = request.get_data(cache=False)[:65536]
+    status, text = payments.webhook(account, dict(request.headers), raw)
+    if status != 200:
+        logger.warning("Refused a payment message for %s from %s", account, request.remote_addr)
+    return app.response_class(text, status=status, mimetype="text/plain")
+
+
+def _public_payment(pid):
+    p = payments.get(pid)
+    if not p or not hmac.compare_digest(request.args.get("t", ""), payments.sign(pid)):
+        abort(404)
+    row = places.feature(p["feature_id"])
+    return p, (row["name"] if row else None) or "Nevet"
+
+
+@app.route("/pay/test/<int:pid>", methods=["GET", "POST"])
+def pay_test(pid):
+    """The test account's pretend checkout (PAY_TEST=1): what a customer sees on a provider's page, with no money."""
+    p, where = _public_payment(pid)
+    if p["provider"] != "test":
+        abort(404)
+    if request.method == "POST" and p["status"] == "pending":
+        raw, headers = payments.test_message(p, "paid" if request.form.get("do") == "pay" else "failed")
+        payments.webhook(p["account"], headers, raw)
+        return redirect(url_for("pay_done", pid=pid, t=request.args.get("t")))
+    return render_template("pay_page.html", p=payments.get(pid), where=where, test=True)
+
+
+@app.route("/pay/done/<int:pid>")
+def pay_done(pid):
+    """Where a customer's phone lands after paying on a provider's page."""
+    p, where = _public_payment(pid)
+    if p["status"] == "pending":
+        p = payments.check(pid)
+    return render_template("pay_page.html", p=p, where=where, test=False)
+
+
+@app.route("/wallet")
+def wallet_page():
+    """Your wallet: what's in it, and where it was topped up and spent."""
+    if g.viewer:
+        return redirect(url_for("login", why="members"))
+    w = payments.wallet(g.user["id"], limit=100)
+    return render_template("wallet.html", wallet=w, currency=places.currency_default())
 
 
 @app.route("/api/pos/<int:fid>/members")

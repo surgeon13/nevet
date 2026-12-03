@@ -75,6 +75,7 @@
 
   <div class="auth-section auth-row">
     <a class="btn btn-ghost" href="{{ url_for('grower_page', grower_id=current_user.id) }}">Back to my hero</a>
+    <a class="btn btn-ghost" href="{{ url_for('wallet_page') }}">👛 My wallet</a>
     <a class="btn btn-ghost" href="{{ url_for('register') }}">Add a player</a>
     <form method="post" action="{{ url_for('logout') }}">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">

@@ -540,6 +540,13 @@ works on a phone, a tablet on the counter or a computer.
   the last close; type the float the drawer started with and the cash
   counted now, and it says if the drawer is spot on, over or short.
 - **Full screen** (☰) turns a tablet into a counter till.
+- **Online payments and wallets**: customers can pay by scanning a QR
+  code on the till (card, Bit, Apple Pay or Google Pay through PayPlus,
+  Bitcoin through BTCPay, or your own Bit/PayBox payment link), and
+  members can keep a **wallet** to top up and pay from at any till. Card
+  numbers never reach Nevet. Setting it up is in
+  [Payments](PAYMENTS.md); your own wallet is under **Account › My
+  wallet**.
 
 ### The control room
 
