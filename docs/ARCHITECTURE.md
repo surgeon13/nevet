@@ -371,6 +371,15 @@ A Flask app served by waitress on port 8000:
   (`/api/pay/webhook/<account>`, logged in `payment_events`) are verified,
   then confirmed by asking the provider, and the till polls as a
   fallback. Card numbers never reach the Pi ([PAYMENTS.md](PAYMENTS.md)).
+- **Surprises on the 3D farm** — `farm3d.js` has a small registry,
+  `surprise(id, {emoji, title, sub, weight, build})`. `build(S)` gets a
+  stage (a spot near the heroes, speech bubbles, the heroes who watch and
+  cheer, water splashes, timers, the banner) and returns a `step`. The
+  alien invasion and the zombie cow waves are the first two; a new one is
+  one more `surprise(...)` call. The sky (`skyRig`: the dome, sun, moon,
+  stars, rainbow, northern lights) follows the camera along the ground,
+  and the far plane and haze grow with the zoom, so the sky never breaks
+  at full zoom-out.
 - **3D** — three.js (vendored in `static/js/`) draws the dashboard hub
   (brain with mycelium threads out to the section nodes; the highlighted one blooms), the
   plant garden, plant models (`plants3d.js`) and procedural heroes (`hero3d.js`, with idle motion,

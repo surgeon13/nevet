@@ -1,5 +1,20 @@
 # Changelog
 
+## Surprises on the farm, and a sky that holds at full zoom-out
+
+- **The sky no longer breaks when you zoom all the way out.** The sky, the
+  sun, the moon, the stars and the rainbow now move with the camera. The
+  camera sees far enough at any zoom, and the haze moves back as you zoom
+  out, so the whole farm stays clear and the sky stays whole, with no
+  black wedge cut into it. Clouds no longer turn into flat discs far away.
+- **Surprises**: every few minutes something funny happens. 🛸 An **alien
+  invasion** of little green gardeners who only want a pumpkin, and 🧟
+  **zombie cow waves** that the heroes cure with fresh water. The heroes
+  nearby stare and cheer, and a banner says what's going on. ⋯ ›
+  **Surprise!** starts one now. New surprises plug into a small registry,
+  so more can be added easily.
+- Dragging the farm now always wins over the camera's own glides.
+
 ## Payments: QR codes, cards, Bit, crypto and wallets
 
 - **Pay by QR code on any till.** The customer scans and pays on the

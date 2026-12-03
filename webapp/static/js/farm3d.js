@@ -135,7 +135,7 @@
   controls.autoRotate = !calm;
   controls.autoRotateSpeed = 0.35;
   var userTouched = 0;
-  controls.addEventListener('start', function () { controls.autoRotate = false; userTouched = clockNow(); });
+  controls.addEventListener('start', function () { controls.autoRotate = false; userTouched = clockNow(); focusTarget = null; focusDist = null; });   // (you look where you like)
 
   var viewShift = 0;                                   // px the picture is lifted (the party synth is open below)
   function resize() {
@@ -240,8 +240,14 @@
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 vP; void main(){ float h = clamp(vP.y * 1.6 + 0.08, 0.0, 1.0); gl_FragColor = vec4(mix(bottom, top, pow(h, 0.8)), 1.0); }'
   });
+  // The sky and everything in it (the sun, the moon, the stars, the rainbow, the northern lights) ride on skyRig, which
+  // follows the camera along the ground: the sky is "at infinity", so zooming all the way out never pushes it past the
+  // camera's far plane (that used to cut a black hole into the sky, see stepSky).
+  var skyRig = new THREE.Group();
+  scene.add(skyRig);
   var sky = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 16), skyMat);
-  scene.add(sky);
+  sky.frustumCulled = false; sky.renderOrder = -10;
+  skyRig.add(sky);
   scene.fog = new THREE.Fog(SKY.dayHorizon.clone(), WD.fog[0] + 50, WD.fog[1] + 70);   // (the farm is wide: its far side stays clear)
 
   var hemi = new THREE.HemisphereLight(0xffffff, WD.hemi, 0.62);
@@ -255,10 +261,10 @@
 
   var sunDisc = new THREE.Mesh(new THREE.SphereGeometry(7, 20, 14), new THREE.MeshBasicMaterial({ color: 0xfff1b0, fog: false }));
   sunDisc.position.set(90, 95, -170);
-  scene.add(sunDisc);
+  skyRig.add(sunDisc);
   var moon = new THREE.Mesh(new THREE.SphereGeometry(5, 20, 14), new THREE.MeshBasicMaterial({ color: 0xe9efff, fog: false, transparent: true, opacity: 0 }));
   moon.position.set(-80, 85, -160);
-  scene.add(moon);
+  skyRig.add(moon);
 
   // stars (night)
   var starGeo = new THREE.BufferGeometry(), starPos = [];
@@ -268,10 +274,11 @@
   }
   starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
   var stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, fog: false }));
-  scene.add(stars);
+  stars.frustumCulled = false;
+  skyRig.add(stars);
 
   // clouds (day)
-  var clouds = [], cloudMat = new THREE.MeshToonMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 });
+  var clouds = [], cloudMat = new THREE.MeshToonMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, fog: false });   // (no fog: far away they'd turn into flat discs)
   for (var ci = 0; ci < 7; ci++) {
     var cg = group([rr(-120, 120), rr(42, 62), rr(-140, -40)]);
     var n = 4 + Math.floor(R() * 3);
@@ -2809,8 +2816,8 @@
         'void main(){ float t = (length(vP) - ' + r1.toFixed(1) + ') / ' + (r2 - r1).toFixed(1) + ';',
         '  float a = smoothstep(0.0, 0.16, t) * smoothstep(1.0, 0.84, t) * smoothstep(0.0, 25.0, vP.y) * uOp;',
         '  gl_FragColor = vec4(hsv((1.0 - t) * 0.78), a); }'].join('\n') }));
-    m.position.set(-40, -38, -235); m.rotation.y = 0.18; m.renderOrder = -1;
-    scene.add(m); BLOOMFX.rainbow = m;
+    m.position.set(-40, -38, -235); m.rotation.y = 0.18; m.renderOrder = -1; m.frustumCulled = false;
+    skyRig.add(m); BLOOMFX.rainbow = m;
   })();
   if (blooms('birds')) for (var fk = 0; fk < 2; fk++) (function (fk) {   // flocks flying in V over the farm (by day)
     var flock = group(), birds = [];
@@ -2859,7 +2866,7 @@
         '  col = mix(col, vec3(1.0, 0.35, 0.75), smoothstep(0.55, 1.0, vUv.y) * (0.5 + 0.5 * sin(x * 0.7 + uTime * 0.3)));',
         '  gl_FragColor = vec4(col * curtain * rays * uOp, 1.0); }'].join('\n') }));
     m.position.set(-20 + aI * 30, 62 + aI * 8, -190 - aI * 18); m.rotation.y = aI * 0.15 - 0.15;
-    m.visible = false; m.renderOrder = -1; scene.add(m); BLOOMFX.aurora.push(m);
+    m.visible = false; m.renderOrder = -1; m.frustumCulled = false; skyRig.add(m); BLOOMFX.aurora.push(m);
   })(aI);
   function stepBloom(now, dt, n) {
     var day = 1 - n, i;
@@ -5398,8 +5405,332 @@
     stepField(now, dt);
   }
 
+  // ---------------------------------------------------------------- surprises: random events on the farm
+  // Every few minutes something funny happens: a flying saucer of little green gardeners who only want a pumpkin, waves
+  // of hungry zombie cows that the heroes cure with a splash of fresh water... The heroes nearby stop, stare, point and
+  // cheer, and a banner says what's going on. ⋯ › Surprise! starts one now; ?surprise=aliens (or zombies) starts that
+  // one, ?surprises=0 turns them off. NevetFarm.surprise('aliens') does it from the console.
+  //
+  // To add one: surprise('id', { emoji, title, sub, weight, build: function (S) { ... return { step: function (t, dt) {
+  // return true while it's still on }, done: function () {} }; } }). S is the stage: S.at (the spot, near what the
+  // heroes are doing), S.add(obj) (taken away at the end), S.say(text, pos, sec), S.watchers(n), S.react(heroes, 'stare'
+  // | 'cheer', sec), S.splash(from, to, then), S.later(sec, fn), S.banner(sub), S.end(text).
+  var SURPRISES = {}, SUR = { on: !/[?&]surprises=0/.test(location.search), active: null, next: 70 + R() * 60, count: 0, last: null };
+  var forced = /[?&]surprise=([a-z]+)/.exec(location.search);
+  if (forced) SUR.next = 2.5;
+  function surprise(id, def) { def.id = id; SURPRISES[id] = def; }
+  var surpriseBanner = (function () {
+    if (!wrap) return null;
+    var el = document.createElement('div');
+    el.className = 'farm-surprise'; el.hidden = true; el.setAttribute('role', 'status');
+    wrap.appendChild(el);
+    return el;
+  })();
+  function showBanner(def, sub) {
+    if (!surpriseBanner) return;
+    surpriseBanner.innerHTML = '<span class="fs-emoji">' + def.emoji + '</span><span><b>' + def.title + '</b><small>' + (sub || '') + '</small></span>';
+    surpriseBanner.hidden = false;
+  }
+  var HEART_MAT = new THREE.MeshBasicMaterial({ color: 0xff5fa2 }), SLIME_MAT = new THREE.MeshBasicMaterial({ color: 0x9dff7a });
+  function surpriseSpot() {                            // somewhere open near what the heroes are doing, where the camera looks
+    var c = ACTS[current].centre, best = null;
+    for (var tries = 0; tries < 40 && !best; tries++) {
+      var a = R() * TAU, r = rr(9, 15), p = V(c.x + Math.cos(a) * r, 0, c.z + Math.sin(a) * r);
+      var open = walkable(p.x, p.z);                   // (open ground all round: room to land, nothing in the way)
+      for (var k = 0; k < 8 && open; k++) open = walkable(p.x + Math.cos(k * TAU / 8) * 3.2, p.z + Math.sin(k * TAU / 8) * 3.2);
+      if (open) best = p;
+    }
+    return best || V(c.x + 6, 0, c.z + 6);
+  }
+  function startSurprise(id, now) {
+    if (SUR.active) return false;
+    var ids = Object.keys(SURPRISES);
+    if (!id || !SURPRISES[id]) {                       // a random one, not the same as last time when there's a choice
+      var pool = ids.filter(function (k) { return k !== SUR.last || ids.length < 2; }), total = 0;
+      pool.forEach(function (k) { total += SURPRISES[k].weight || 1; });
+      var roll = R() * total;
+      id = pool[0];
+      for (var i = 0; i < pool.length; i++) { roll -= SURPRISES[pool[i]].weight || 1; if (roll <= 0) { id = pool[i]; break; } }
+    }
+    var def = SURPRISES[id], S = { at: surpriseSpot(), objs: [], bubbles: [], timers: [], reacting: [], t: 0, ended: false, def: def };
+    S.add = function (o) { scene.add(o); S.objs.push(o); return o; };
+    S.say = function (text, pos, sec) {
+      var c = textCanvas(text, { px: 30, pad: 16, bg: 'rgba(255,255,255,0.95)', color: '#1e2a20', stroke: '#1e2a20' });
+      var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true }));
+      sp.renderOrder = 40; sp.scale.set(0.62 * c.width / c.height, 0.62, 1); sp.position.copy(pos);
+      scene.add(sp);
+      S.bubbles.push({ sp: sp, until: S.t + (sec || 3), y: pos.y });
+      return sp;
+    };
+    S.watchers = function (n) {                        // the heroes closest to the spot who are free to look
+      return heroes.filter(function (h) { return h.root && !h.sp && h.fbTeam === undefined; })
+        .sort(function (a, b) { return a.root.position.distanceToSquared(S.at) - b.root.position.distanceToSquared(S.at); }).slice(0, n);
+    };
+    S.react = function (list, kind, sec) {
+      list.forEach(function (h) { h.react = { kind: kind, at: S.at, until: S.t + (sec || 6), ph: R() * TAU }; if (S.reacting.indexOf(h) < 0) S.reacting.push(h); });
+    };
+    S.later = function (sec, fn) { S.timers.push({ at: S.t + sec, fn: fn }); };
+    S.splash = function (from, to, then) {             // a throw of fresh water that lands on `to`
+      var T = 0.7;
+      for (var k = 0; k < 9; k++) {
+        var v = V((to.x - from.x) / T + rr(-0.4, 0.4), (to.y - from.y + 3 * T * T) / T + rr(-0.3, 0.3), (to.z - from.z) / T + rr(-0.4, 0.4));
+        emit(from.clone(), v, DROP_MAT, T + 0.15);
+      }
+      S.later(T, then);
+    };
+    S.banner = function (sub) { showBanner(def, sub); };
+    S.end = function (text) { S.ended = true; showBanner(def, text); };
+    S.play = def.build(S);
+    SUR.active = S; SUR.last = id; SUR.count++;
+    showBanner(def, def.sub);
+    if (!calm && !VIEW && (!userTouched || clockNow() - userTouched > 5)) lookAtSurprise(S);
+    return true;
+  }
+  function lookAtSurprise(S) {                         // turn the camera to it, standing back far enough to see the sky over it
+    focusTarget = S.at.clone().setY(S.def.lookUp || 1); focusUntil = clockNow() + (S.def.look || 14); focusDist = S.def.lookDist || 26;
+  }
+  function finishSurprise() {
+    var S = SUR.active;
+    if (!S) return;
+    if (S.play && S.play.done) S.play.done();
+    S.objs.forEach(function (o) { scene.remove(o); o.traverse(function (x) { if (x.geometry && x.geometry !== DROP_GEO && x.geometry !== SHADOW_GEO) x.geometry.dispose(); }); });
+    S.bubbles.forEach(function (b) { scene.remove(b.sp); b.sp.material.map.dispose(); b.sp.material.dispose(); });
+    S.reacting.forEach(function (h) { h.react = null; });
+    SUR.active = null; focusDist = null;
+    SUR.next = clockNow() + 170 + R() * 200;           // the next one in about three to six minutes
+    setTimeout(function () { if (!SUR.active && surpriseBanner) surpriseBanner.hidden = true; }, 3500);
+  }
+  function stepSurprise(now, dt) {
+    if (!SUR.active) {
+      if ((SUR.on || forced) && now >= SUR.next && !arrivals.length) { startSurprise(forced ? forced[1] : null, now); forced = null; }
+      return;
+    }
+    var S = SUR.active;
+    S.t += dt;
+    for (var i = S.timers.length - 1; i >= 0; i--) if (S.t >= S.timers[i].at) { var f = S.timers[i].fn; S.timers.splice(i, 1); if (f) f(); }
+    for (var b = S.bubbles.length - 1; b >= 0; b--) {   // speech bubbles rise a little and go
+      var bb = S.bubbles[b];
+      bb.sp.position.y += dt * 0.25;
+      if (S.t > bb.until) { scene.remove(bb.sp); bb.sp.material.map.dispose(); bb.sp.material.dispose(); S.bubbles.splice(b, 1); }
+    }
+    S.reacting.forEach(function (h) {                  // the heroes look (and cheer) while they stand still
+      var r = h.react;
+      if (!r || S.t > r.until || h.path.length || !h.root) return;
+      var root = h.root, u = root.userData, arms = u.arms || {};
+      root.rotation.y = Math.atan2(r.at.x - root.position.x, r.at.z - root.position.z);
+      if (r.kind === 'cheer') {
+        u.hero.position.y += Math.abs(Math.sin(S.t * 7 + r.ph)) * 0.22;
+        [1, -1].forEach(function (sd) { if (arms[sd]) { arms[sd].rotation.x = -2.7 + Math.sin(S.t * 9 + r.ph + sd) * 0.35; } });
+      } else if (arms[1]) { arms[1].rotation.x = -1.5; }          // pointing
+    });
+    var on = S.play.step(S.t, dt);
+    if (!on || S.t > 120) finishSurprise();
+  }
+
+  // --- a flying saucer of little green gardeners. They only want a pumpkin.
+  function makeAlien() {
+    var a = group(), skin = '#7fdc52';
+    a.add(cyl(0.16, 0.24, 0.5, skin, [0, 0.27, 0]));
+    a.add(sphere(0.34, skin, [0, 0.78, 0], [1.1, 0.95, 1]));
+    [1, -1].forEach(function (sd) {
+      a.add(sphere(0.12, '#141414', [sd * 0.14, 0.82, 0.27], [0.8, 1.25, 0.55]));
+      a.add(sphere(0.035, '#ffffff', [sd * 0.12, 0.88, 0.33]));
+      var arm = group([sd * 0.22, 0.42, 0]); arm.add(cyl(0.045, 0.045, 0.34, skin, [0, -0.15, 0])); a.add(arm); a.userData['arm' + sd] = arm;
+      a.add(cyl(0.015, 0.015, 0.3, '#5aa83a', [sd * 0.12, 1.2, 0]));
+      a.add(sphere(0.06, '#ffe94d', [sd * 0.14, 1.36, 0]));
+    });
+    a.add(box(0.12, 0.03, 0.02, '#2b5b1a', [0, 0.64, 0.33]));        // a little smile
+    return outline(a, 1.04);
+  }
+  function makePumpkin(k) {
+    var p = group();
+    for (var i = 0; i < 5; i++) p.add(sphere(0.55, '#f28c28', [Math.cos(i * TAU / 5) * 0.28, 0.5, Math.sin(i * TAU / 5) * 0.28], [0.85, 0.85, 1.05]).rotateY(i * TAU / 5));
+    p.add(cyl(0.07, 0.1, 0.32, '#4e7a2e', [0, 1.05, 0]));
+    p.add(sphere(0.2, '#5fa83a', [0.18, 1.0, 0], [1.4, 0.3, 0.9]));
+    p.scale.setScalar(k || 1.5);
+    return outline(p, 1.03);
+  }
+  surprise('aliens', { emoji: '🛸', title: 'Alien invasion!', sub: 'They come in peas', weight: 1, look: 24, lookUp: 4.5, lookDist: 30, build: function (S) {
+    var at = S.at, hover = at.clone().setY(9.5);
+    var ufo = S.add(group());
+    ufo.add(sphere(3, '#b9c6ce', [0, 0, 0], [1, 0.26, 1], 28));
+    ufo.add(cyl(3.05, 3.05, 0.16, '#7d8b94', [0, 0, 0], 28));
+    ufo.add(cyl(1.0, 1.35, 0.35, '#5d6a72', [0, -0.72, 0], 20));
+    ufo.add(sphere(1.4, mat('#a6f4ff', { transparent: true, opacity: 0.55 }), [0, 0.55, 0], [1, 0.75, 1], 20));
+    var pilot = makeAlien(); pilot.position.set(0, -0.05, 0); pilot.scale.setScalar(1.3); ufo.add(pilot);
+    var bulbs = [];
+    for (var i = 0; i < 12; i++) {
+      var bulb = mesh(new THREE.SphereGeometry(0.17, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), [Math.cos(i * TAU / 12) * 2.95, 0, Math.sin(i * TAU / 12) * 2.95]);
+      ufo.add(bulb); bulbs.push(bulb);
+    }
+    var beam = S.add(mesh(new THREE.CylinderGeometry(0.8, 2.6, 9.2, 28, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x9dff7a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+      [at.x, 4.7, at.z]));
+    var start = at.clone().add(V(-70, 48, -60));
+    ufo.position.copy(start);
+    var pumpkin = S.add(makePumpkin(1.5)); pumpkin.position.set(at.x + 1.6, 0, at.z + 0.8);
+    var aliens = [0, 1, 2].map(function (k) { var a = S.add(makeAlien()); a.visible = false; a.userData.k = k; return a; });
+    var watchers = S.watchers(7);
+    S.react(watchers, 'stare', 26);
+    var lines = ['What is THAT?!', 'A flying saucer!', 'Is it... landing?', 'Hide the tomatoes!'];
+    S.later(2.2, function () { if (watchers[0]) S.say(lines[Math.floor(R() * lines.length)], watchers[0].root.position.clone().setY(2.6), 3); });
+    S.later(8.2, function () { S.say('We come in peas! 🌱', at.clone().add(V(0, 2.1, 0)), 3.5); });
+    S.later(12.5, function () { S.say('Take us to your gardener!', at.clone().add(V(-1.2, 2.1, 0.6)), 3.2); });
+    S.later(15, function () { S.say('Earth snacks: 10/10 ⭐', pumpkin.position.clone().setY(2.6), 3); if (watchers[1]) S.say("Hey! That's our pumpkin!", watchers[1].root.position.clone().setY(2.6), 3); S.react(watchers, 'cheer', 9); });
+    S.later(24, function () { S.end('They took one pumpkin and left a thank-you note 👽💚'); });
+    return {
+      step: function (t, dt) {
+        var spin = t * 1.6;
+        bulbs.forEach(function (b, i) { b.material.color.setHSL((i / 12 + t * 0.4) % 1, 0.9, 0.62); });
+        ufo.rotation.y = spin * 0.4;
+        if (t < 5) {                                     // swooping in
+          var k = t / 5, e = 1 - Math.pow(1 - k, 3);
+          ufo.position.lerpVectors(start, hover, e); ufo.position.y += Math.sin(k * PI) * 6;
+          ufo.rotation.z = (1 - e) * 0.35;
+        } else if (t < 21) {                             // hovering, wobbling, beaming
+          ufo.position.copy(hover); ufo.position.y += Math.sin(t * 2.2) * 0.25; ufo.rotation.z = Math.sin(t * 1.7) * 0.05;
+          var beamOn = t < 6.5 ? (t - 5) / 1.5 : t > 19.5 ? Math.max(0, (21 - t) / 1.5) : 1;
+          beam.material.opacity = 0.32 * beamOn * (0.85 + 0.15 * Math.sin(t * 9));
+          aliens.forEach(function (a) {
+            var k2 = a.userData.k, down = 6.2 + k2 * 0.5, up = 17.5 + k2 * 0.4;
+            var ang = k2 * TAU / 3 + t * 0.6, rad = t > 9 && t < up ? 1.7 : 0.4;
+            a.visible = t > down - 0.1;
+            var y = t < down + 1.6 ? Math.max(0, 8.2 * (1 - (t - down) / 1.6)) : t > up ? Math.min(8.2, (t - up) * 3.2) : Math.abs(Math.sin(t * 5 + k2)) * 0.35;
+            a.position.set(at.x + Math.cos(ang) * rad, y, at.z + Math.sin(ang) * rad);
+            a.rotation.y = t > 9 && t < up ? t * 3 + k2 : Math.atan2(camera.position.x - a.position.x, camera.position.z - a.position.z);
+            a.userData.arm1.rotation.z = 2.4 + Math.sin(t * 8 + k2) * 0.5; a.userData['arm-1'].rotation.z = -0.3 - Math.sin(t * 8 + k2) * 0.3;
+          });
+          if (t > 14) {                                  // the pumpkin rises up the beam, turning
+            var kp = Math.min(1, (t - 14) / 4.2);
+            pumpkin.position.set(at.x + 1.6 * (1 - kp), kp * 8.3, at.z + 0.8 * (1 - kp));
+            pumpkin.rotation.y = t * 2; pumpkin.rotation.z = Math.sin(t * 3) * 0.3;
+            pumpkin.scale.setScalar(1.5 * (1 - kp * 0.7));
+            pumpkin.visible = kp < 0.99;
+          }
+          if (t > 9 && t < 17 && R() < dt * 6) emit(at.clone().add(V(rr(-1.5, 1.5), 0.3, rr(-1.5, 1.5))), V(rr(-0.4, 0.4), rr(1.5, 3), rr(-0.4, 0.4)), SLIME_MAT, 0.9);
+        } else {                                         // off it goes, up and away
+          var k3 = (t - 21) / 3;
+          ufo.position.set(hover.x + k3 * k3 * 60, hover.y + k3 * k3 * 55, hover.z - k3 * k3 * 40);
+          ufo.rotation.z = -0.4 * Math.min(1, k3 * 2);
+          aliens.forEach(function (a) { a.visible = false; });
+        }
+        return t < 25;
+      }
+    };
+  } });
+
+  // --- waves of hungry zombie cows, cured with a splash of fresh water. (They only wanted the lettuce.)
+  function makeCow() {
+    var c = group(), body = mat('#a9c98f', {}), spots = mat('#5f7d4f', {}), pinkM = mat('#f2a0b0', {});
+    c.add(mesh(new THREE.BoxGeometry(1.5, 0.78, 0.8), body, [0, 0.95, 0]));
+    [[0.35, 1.15, 0.41], [-0.3, 0.88, 0.41], [0.1, 1.05, -0.41], [-0.45, 1.12, -0.41]].forEach(function (q) {
+      var spot = mesh(new THREE.SphereGeometry(0.19, 10, 7), spots, q); spot.scale.set(1.3, 1, 0.25); c.add(spot);
+    });
+    var head = group([0.92, 1.12, 0]); c.add(head);
+    head.add(mesh(new THREE.BoxGeometry(0.5, 0.48, 0.5), body, [0.1, 0, 0]));
+    head.add(mesh(new THREE.BoxGeometry(0.22, 0.28, 0.42), pinkM, [0.38, -0.1, 0]));
+    [1, -1].forEach(function (sd) {
+      head.add(cone(0.06, 0.2, '#f3ead2', [0.05, 0.32, sd * 0.17], 6));
+      head.add(box(0.06, 0.12, 0.2, '#8a8a7a', [-0.05, 0.12, sd * 0.33]));
+      var eye = sphere(0.085, '#ffffff', [0.33, 0.12, sd * 0.13]); head.add(eye);
+      var pupil = sphere(0.04, '#1a1a1a', [0.4, 0.08 + sd * 0.03, sd * 0.13 + sd * 0.02]); head.add(pupil);
+    });
+    var tongue = box(0.06, 0.03, 0.12, '#ff6f91', [0.5, -0.24, 0.06]); head.add(tongue);
+    var aid = box(0.04, 0.09, 0.28, '#e8c79a', [0.3, 0.2, -0.05]); aid.rotation.x = 0.6; head.add(aid);     // a little plaster
+    var legs = [];
+    [[0.52, 0.3], [0.52, -0.3], [-0.52, 0.3], [-0.52, -0.3]].forEach(function (q) {
+      var leg = group([q[0], 0.62, q[1]]); leg.add(mesh(new THREE.CylinderGeometry(0.1, 0.09, 0.62, 8), body, [0, -0.31, 0]));
+      leg.add(cyl(0.1, 0.1, 0.08, '#3b3328', [0, -0.6, 0], 8)); c.add(leg); legs.push(leg);
+    });
+    c.add(mesh(new THREE.SphereGeometry(0.15, 8, 6), pinkM, [-0.25, 0.52, 0]));
+    var tail = group([-0.76, 1.2, 0]); tail.add(cyl(0.025, 0.025, 0.6, '#5f7d4f', [0, -0.3, 0], 6)); c.add(tail);
+    var holder = group(), sway = group();             // holder: where it is and which way it faces; sway: its shuffle and hops
+    holder.add(sway); sway.add(outline(c, 1.03)); c.rotation.y = -PI / 2;    // (built facing +x: turned to face +z, like everything else)
+    holder.userData = { body: body, spots: spots, head: head, legs: legs, tail: tail, tongue: tongue, aid: aid, sway: sway, shadow: blobShadow(0.8) };
+    return holder;
+  }
+  function cureCow(cow) {
+    var u = cow.userData;
+    u.body.color.set('#f6f2e8'); u.spots.color.set('#2b2b2b'); u.aid.visible = false; u.tongue.visible = false;
+    u.cured = true;
+  }
+  surprise('zombies', { emoji: '🧟', title: 'Zombie cow wave!', sub: 'Hungry for... vegetables', weight: 1, look: 60, lookUp: 1, lookDist: 34, build: function (S) {
+    var at = S.at, waves = [3, 5, 7], wave = -1, cows = [], cured = 0, total = 0, nextThrow = 1.5, finished = false, endAt = 0;
+    var watchers = S.watchers(8);
+    var moans = ['Braaains... I mean, grass!', 'Moooore lettuce...', 'Grrr... salad...', 'Hungry. Moo.'];
+    var thanks = ['Moo! Thank you!', 'I feel so much better!', 'Was I... a zombie?', 'Mooo 💚'];
+    function spawnWave() {
+      wave++;
+      S.banner('Wave ' + (wave + 1) + ' of ' + waves.length + ' · ' + cured + ' cured');
+      for (var i = 0; i < waves[wave]; i++) {
+        var cow = S.add(makeCow()), u = cow.userData, a, p, tries = 0;
+        do { a = R() * TAU; p = V(at.x + Math.cos(a) * rr(20, 26), 0, at.z + Math.sin(a) * rr(20, 26)); } while (!walkable(p.x, p.z) && ++tries < 30);
+        cow.position.copy(p); S.add(u.shadow);
+        u.speed = rr(0.7, 1.05); u.ph = R() * TAU; u.goal = at.clone().add(V(rr(-2.5, 2.5), 0, rr(-2.5, 2.5))); u.moanAt = rr(1, 6);
+        cows.push(cow); total++;
+      }
+      S.react(watchers, 'stare', 999);
+      if (wave === 0 && watchers[0]) S.later(2, function () { S.say('Zombie cows! Get the watering cans!', watchers[0].root.position.clone().setY(2.6), 3); });
+    }
+    spawnWave();
+    return {
+      step: function (t, dt) {
+        cows.forEach(function (cow) {
+          var u = cow.userData, pos = cow.position;
+          if (u.gone) return;
+          var to = u.cured ? u.away : u.goal, dx = to.x - pos.x, dz = to.z - pos.z, d = Math.hypot(dx, dz);
+          var walking = d > 0.4 && !(u.cured && u.cheerUntil > t);
+          if (walking) {
+            var sp = (u.cured ? 2.4 : u.speed) * dt;
+            pos.x += dx / d * Math.min(sp, d); pos.z += dz / d * Math.min(sp, d);
+            cow.rotation.y = Math.atan2(dx, dz);
+          }
+          var g = u.cured ? 9 : 4.2, sw = u.cured ? 0.5 : 0.28;       // a stiff zombie shuffle, then a happy trot
+          u.legs.forEach(function (leg, i) { leg.rotation.z = walking ? Math.sin(t * g + u.ph + (i % 2 ? PI : 0) + (i > 1 ? PI : 0)) * sw : 0; });
+          u.sway.rotation.z = u.cured ? 0 : Math.sin(t * 2.1 + u.ph) * 0.09;
+          u.sway.position.y = u.cured && u.cheerUntil > t ? Math.abs(Math.sin(t * 8)) * 0.3 : 0;
+          u.head.rotation.z = u.cured ? 0 : -0.25 + Math.sin(t * 1.7 + u.ph) * 0.12 - (d < 0.5 ? Math.abs(Math.sin(t * 6)) * 0.4 : 0);   // munching
+          u.tail.rotation.x = Math.sin(t * (u.cured ? 10 : 2) + u.ph) * 0.5;
+          u.shadow.position.set(pos.x, 0.03, pos.z);
+          if (!u.cured && t > u.moanAt) { u.moanAt = t + rr(7, 12); if (R() < 0.6) S.say(moans[Math.floor(R() * moans.length)], pos.clone().setY(2.3), 2.6); }
+          if (u.cured && !walking && u.cheerUntil <= t && !u.leaving) u.leaving = true;
+          if (u.cured && u.leaving && d < 0.5) { u.gone = true; cow.visible = false; u.shadow.visible = false; }
+        });
+        if (!finished && t > nextThrow) {              // a hero near a hungry cow throws fresh water at it
+          nextThrow = t + rr(0.8, 1.4);
+          var best = null, bd = 1e9, thrower = null;
+          cows.forEach(function (cow) {
+            if (cow.userData.cured || cow.userData.hit || cow.userData.gone) return;
+            watchers.forEach(function (h) { var dd = h.root.position.distanceTo(cow.position); if (dd < bd && dd < 18) { bd = dd; best = cow; thrower = h; } });
+          });
+          if (!best && watchers.length) cows.some(function (cow) { if (!cow.userData.cured && !cow.userData.hit && cow.position.distanceTo(at) < 8) { best = cow; thrower = watchers[Math.floor(R() * watchers.length)]; return true; } });
+          if (best && thrower) {
+            best.userData.hit = true;
+            thrower.react = { kind: 'cheer', at: best.position, until: t + 2, ph: 0 };
+            S.splash(thrower.root.position.clone().setY(1.5), best.position.clone().setY(1.2), function () {
+              var u = best.userData;
+              cureCow(best); cured++;
+              u.cheerUntil = S.t + 1.6;
+              var a2 = Math.atan2(best.position.z - at.z, best.position.x - at.x);
+              u.away = V(at.x + Math.cos(a2) * 32, 0, at.z + Math.sin(a2) * 32);
+              for (var k = 0; k < 10; k++) emit(best.position.clone().setY(1.6), V(rr(-1, 1), rr(2.5, 4), rr(-1, 1)), HEART_MAT, 1.1);
+              if (R() < 0.7) S.say(thanks[Math.floor(R() * thanks.length)], best.position.clone().setY(2.4), 2.4);
+              S.banner('Wave ' + (wave + 1) + ' of ' + waves.length + ' · ' + cured + ' cured');
+              if (cows.every(function (c2) { return c2.userData.cured; })) {
+                if (wave + 1 < waves.length) S.later(2.5, spawnWave);
+                else { finished = true; endAt = S.t + 6; S.react(watchers, 'cheer', 6); S.end('All ' + total + ' cows cured! 🐄💚'); }
+              }
+            });
+          }
+        }
+        if (!finished && t > 90) { cows.forEach(function (c2) { if (!c2.userData.cured) { cureCow(c2); c2.userData.away = c2.position.clone(); } }); finished = true; endAt = t + 3; S.end('The cows wandered off, happy. 🐄'); }
+        return !finished || t < endAt;
+      }
+    };
+  } });
+
   // ---------------------------------------------------------------- camera
-  var focusTarget = null, focusUntil = 0, follow = null;
+  var focusTarget = null, focusUntil = 0, follow = null, focusDist = null;
   function viewDistance() { return (camera.aspect < 0.8 ? 27 : camera.aspect < 1.2 ? 22 : 17) * ((ACTS && ACTS[current] && ACTS[current].view) || 1); }   // (the arena and the stage need a wider look)
   function stepCamera(now, dt) {
     if (VIEW && !follow) { stepView(now, dt); return; }
@@ -5407,7 +5738,7 @@
     if (want) controls.target.lerp(want, Math.min(1, dt * (follow ? 3 : 1.6)));
     if (!follow && focusTarget && now < focusUntil + 3 && now - userTouched > 3) {     // glide to a comfortable distance
       var off = camera.position.clone().sub(controls.target), d = off.length();
-      var goal = viewDistance();
+      var goal = focusDist || viewDistance();
       off.multiplyScalar(1 + (goal / d - 1) * Math.min(1, dt * 1.4));
       camera.position.copy(controls.target).add(off);
     }
@@ -5559,6 +5890,12 @@
   ui.chips.forEach(function (c) { c.addEventListener('click', function () { if (VIEW) setView(null, true); setActivity(c.dataset.act, clockNow(), true); }); });
   if (ui.auto) ui.auto.addEventListener('click', function () { auto = !auto; if (auto) actStarted = clockNow(); updateUI(); });
   if (ui.names) ui.names.addEventListener('click', function () { showNames = !showNames; ui.names.classList.toggle('active', showNames); ui.names.setAttribute('aria-pressed', showNames); });
+  var surpriseBtn = document.getElementById('farm-surprise');
+  if (surpriseBtn) surpriseBtn.addEventListener('click', function () {
+    if (VIEW) setView(null, true);
+    if (!startSurprise(null, clockNow())) return;
+    userTouched = -99; lookAtSurprise(SUR.active);
+  });
   if (ui.photo) ui.photo.addEventListener('click', function () {
     renderer.render(scene, camera);
     var a = document.createElement('a');
@@ -5673,6 +6010,7 @@
     stepParty(now, dt);
     stepPlay(now, dt);
     stepWorld(now, dt);
+    stepSurprise(now, dt);
     stepParticles(dt);
   }
   updateUI();
@@ -5690,6 +6028,22 @@
     try { saved = localStorage.getItem('nevet-farm-view'); } catch (e) { /* private mode */ }
     if (!TV && !D.start && !EVENT && saved !== 'none') setView('village', false);
   })();
+  // The sky follows the camera, the camera sees as far as it needs to, and the haze moves out as you zoom out, so the
+  // whole farm stays clear and the sky stays whole from any distance (the village view sets its own haze).
+  var FAR = camera.far;
+  function stepSky() {
+    skyRig.position.set(camera.position.x, 0, camera.position.z);    // (along the ground: the horizon, the sun and the rainbow keep their heights)
+    var d = camera.position.distanceTo(controls.target);
+    if (!VIEW) {
+      var extra = Math.max(0, d - 40);
+      scene.fog.near = BASE_FOG[0] + extra * 0.9; scene.fog.far = BASE_FOG[1] + extra * 1.9;
+    }
+    var far = Math.max(FAR, d + 420, scene.fog.far + 40), near = Math.min(1, Math.max(0.1, d * 0.004));
+    if (Math.abs(far - camera.far) > camera.far * 0.03 || Math.abs(near - camera.near) > 0.02) {
+      camera.far = far; camera.near = near; camera.updateProjectionMatrix();
+    }
+    renderer.setClearColor(scene.fog.color, 1);       // (never a black gap, whatever happens)
+  }
   var lastDraw = 0;
   function loop() {
     if (!running) return;
@@ -5704,6 +6058,7 @@
     if (ui.stat) ui.stat.textContent = VIEW ? 'Total level ' + totalLevel(VIEW) + ' · tap a bubble' : ACTS[current].stat();
     stepBubbles();
     stepCamera(simNow, dt);
+    stepSky();
     renderer.render(scene, camera);
     if (ui.loading && !ui.loading.hidden && simNow > 0.3) ui.loading.hidden = true;
   }
@@ -5717,6 +6072,14 @@
     acid: function () { return { playing: acid.playing, bpm: BPM, step: acid.step, cut: acid.cut, beats: beatsAt(clockNow()), engine: !!(acidPanel && acidPanel.engine) }; },
     synth: function () { return acidPanel && acidPanel.engine; },
     simulate: function (sec) { for (var t = 0; t < sec; t += 0.05) step(0.05); },
+    surprise: function (id) {                          // NevetFarm.surprise('aliens') starts one; NevetFarm.surprise() says what's on
+      if (id) return startSurprise(id, clockNow());
+      var A = SUR.active;
+      return { on: SUR.on, active: A ? A.def.id : null, t: A ? +A.t.toFixed(1) : 0, next: +(SUR.next - clockNow()).toFixed(1), count: SUR.count,
+               at: A ? [+A.at.x.toFixed(1), +A.at.z.toFixed(1)] : null,
+               kinds: Object.keys(SURPRISES), objects: A ? A.objs.length : 0 };
+    },
+    surpriseStage: function () { return SUR.active; },
     closest: function () {
       var best = Infinity;
       for (var i = 0; i < heroes.length; i++) for (var j = i + 1; j < heroes.length; j++)

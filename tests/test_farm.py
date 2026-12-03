@@ -205,3 +205,30 @@ def test_till_online_payment_and_wallet(server, monkeypatch):
         assert "Wallet" in till.inner_text("#pos-receipt")
         assert not errors, errors
         browser.close()
+
+
+def test_surprises_play_out(server):
+    """The farm's random events: the alien invasion and the zombie cow waves run from start to end without a
+    JavaScript error, say so in the banner, and clean up after themselves. ?surprises=0 keeps them away."""
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(args=GL)
+        page = browser.new_page(viewport={"width": 900, "height": 640})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        for kind, length in (("aliens", 30), ("zombies", 100)):
+            page.goto(f"{server}/farm?act=harvest&surprise={kind}")
+            page.wait_for_function("window.NevetFarm && NevetFarm.heroes && NevetFarm.heroes.length > 0", timeout=60000)
+            page.evaluate("NevetFarm.simulate(6)")
+            s = page.evaluate("NevetFarm.surprise()")
+            assert s["active"] == kind and s["objects"] > 0, s
+            assert page.locator(".farm-surprise").is_visible()
+            page.evaluate(f"NevetFarm.simulate({length})")
+            s = page.evaluate("NevetFarm.surprise()")
+            assert s["active"] is None and s["count"] == 1 and s["next"] > 100, s       # over, tidied up, the next one minutes away
+        page.goto(f"{server}/farm?act=harvest&surprises=0")
+        page.wait_for_function("window.NevetFarm && NevetFarm.heroes && NevetFarm.heroes.length > 0", timeout=60000)
+        page.evaluate("NevetFarm.simulate(400)")
+        assert page.evaluate("NevetFarm.surprise().count") == 0
+        assert page.evaluate("NevetFarm.surprise('aliens')") is True                   # (by hand it still works)
+        assert not errors, errors
+        browser.close()

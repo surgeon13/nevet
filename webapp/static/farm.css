@@ -223,3 +223,14 @@ html, body.farm-body { height: 100%; margin: 0; overflow: hidden; background: #6
 .farm-tv .farm-level-card { display: none !important; }
 .farm-level-water { margin-top: 5px; color: #2b6e9e; font-size: 13px; }
 .farm-level-water.next { font-weight: 700; color: #1f5f8f; }
+
+/* surprises: random events on the farm (farm3d.js, surprise()) */
+.farm-surprise { position: absolute; top: calc(104px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 7; display: flex; align-items: center; gap: 10px;
+  max-width: calc(100% - 24px); padding: 9px 16px 9px 12px; border-radius: 16px; background: #24123f; color: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.3);
+  font: 600 14px/1.25 -apple-system, Segoe UI, Roboto, sans-serif; animation: fs-pop .5s cubic-bezier(.2, 1.6, .4, 1); }
+.farm-surprise .fs-emoji { font-size: 28px; animation: fs-wobble 1.2s ease-in-out infinite; }
+.farm-surprise b { display: block; font-size: 15.5px; }
+.farm-surprise small { display: block; opacity: .85; font-weight: 500; }
+@keyframes fs-pop { from { transform: translateX(-50%) scale(.6); opacity: 0; } }
+@keyframes fs-wobble { 50% { transform: rotate(-12deg) scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .farm-surprise, .farm-surprise .fs-emoji { animation: none; } }

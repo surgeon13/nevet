@@ -426,6 +426,22 @@ around, and when someone logs an action it pops up on screen ("Dana
 harvested Cherry tomato") and the heroes act it out. Tap the screen to get
 the exit button.
 
+**Surprises** ✨: every few minutes something funny happens on the farm,
+with a banner to say what:
+
+- 🛸 **Alien invasion**: a flying saucer swoops in, three little green
+  gardeners float down its beam ("We come in peas!"), dance round a giant
+  pumpkin, beam it up and zoom off, leaving a thank-you note.
+- 🧟 **Zombie cow waves**: three waves of hungry zombie cows shuffle in
+  from the meadows, moaning for grass. The heroes cure them with a splash
+  of fresh water, and each cow turns back to normal, says thank you and
+  trots off happily.
+
+The heroes nearby stop to stare, point and cheer, and the camera turns to
+watch (until you drag it yourself). ⋯ › **Surprise!** starts one now. In
+the address, `?surprise=aliens` or `?surprise=zombies` starts that one,
+and `?surprises=0` turns them off. More are coming.
+
 ## Events: parties, festivals and gatherings
 
 **Events** is where the farm plans its get-togethers: parties, festivals,
