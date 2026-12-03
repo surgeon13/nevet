@@ -12,8 +12,8 @@ phone with Android 7 or newer.
 
 **Contents**
 
-1. [What you need](#what-you-need)
-2. [Install Nevet (one line)](#install-nevet-one-line)
+1. [Step by step on a Galaxy Note 10](#step-by-step-on-a-galaxy-note-10)
+2. [If the install gets stuck](#if-the-install-gets-stuck)
 3. [Everyday use: `nevet`](#everyday-use-nevet)
 4. [Keep it running with the screen off](#keep-it-running-with-the-screen-off)
 5. [Open it from other phones](#open-it-from-other-phones)
@@ -23,41 +23,133 @@ phone with Android 7 or newer.
 9. [Can GitHub run it by itself?](#can-github-run-it-by-itself)
 10. [When something goes wrong](#when-something-goes-wrong)
 
-## What you need
+## Step by step on a Galaxy Note 10
 
-- **Termux** from [F-Droid](https://f-droid.org/packages/com.termux/) or
-  from [Termux's GitHub releases](https://github.com/termux/termux-app/releases).
-  Not the Play Store: Termux's own team recommends these two, and the
-  add-ons below only work with a Termux from the same place.
-- Optional, from the **same place** you got Termux (apps from different
-  places can't talk to each other):
-  - **Termux:Boot** starts Nevet when the phone switches on.
-  - **Termux:API** lets Nevet take garden photos with the phone's camera.
-- WiFi, and about 300 MB free.
+About 30 minutes the first time, most of it waiting for downloads. Use
+WiFi rather than mobile data (it's a few hundred MB), keep the phone on
+its charger, and have about 500 MB free.
 
-## Install Nevet (one line)
+### 1. Get F-Droid
 
-Open Termux and type (or paste) this, then press Enter:
+Termux comes from **F-Droid**, a free app store for open-source apps. Not
+from the Play Store: Termux's own team recommends F-Droid or GitHub, and
+its add-ons only work with a Termux from the same place.
+
+1. In the phone's browser, open **f-droid.org** and tap **Download
+   F-Droid**.
+2. Open the downloaded file. Android says the browser isn't allowed to
+   install apps: tap **Settings**, turn on **Allow from this source**, go
+   back and tap **Install**.
+3. Open F-Droid and give it a minute to load its list of apps.
+
+### 2. Install Termux and its two helpers
+
+In F-Droid, search for each of these and tap **Install** (allow F-Droid
+to install apps the same way as above):
+
+| App | What it's for | |
+|---|---|---|
+| **Termux** | The terminal Nevet runs in | Needed |
+| **Termux:Boot** | Starts Nevet when the phone switches on | Recommended |
+| **Termux:API** | Garden photos with the phone's camera | Optional |
+
+(No F-Droid? The same apps are on
+[Termux's GitHub releases page](https://github.com/termux/termux-app/releases):
+for the Note 10 pick the file ending in `arm64-v8a.apk`. Get all of them
+from the same place.)
+
+### 3. Open Termux once
+
+The first time, Termux says **Installing bootstrap packages...** for a
+minute or two. Then it shows a welcome text ("Working with packages",
+"Subscribing to additional repositories"...) and a `~ $` prompt with a
+cursor. That's Termux ready.
+
+Two things make typing easier: the row of keys above the keyboard (ESC,
+CTRL, ALT, arrows) is Termux's own, and **long-press on the black screen
+> Paste** pastes what you copied.
+
+### 4. Paste the install line
+
+Copy this whole line, paste it into Termux and press Enter:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/surgeon13/nevet/stable/termux/install.sh | bash
 ```
 
-It takes a few minutes the first time. The installer:
+### 5. Wait while it works
 
-1. updates Termux and installs Python and git;
-2. gets Nevet from GitHub into `~/nevet` (the tested `stable` branch);
-3. installs Flask and waitress, the only two things the web app needs;
-4. makes the settings file `~/nevet/.env`, with a new private API key;
-5. adds the `nevet` command, and sets Nevet to start with the phone;
-6. starts Nevet and prints its address.
+Keep Termux on the screen while it installs (or pull down the
+notifications and tap **Acquire wakelock** on Termux's notification), so
+Android doesn't pause it. This is what you'll see, in order:
 
-Then open **http://localhost:8000** in the phone's browser (or type
-`nevet open`) and sign up. The first account becomes the admin, as on the
-Pi.
+| The line says | What's happening | How long |
+|---|---|---|
+| `→ Termux packages. The first time, Termux updates itself...` | Termux picks a download server ("Testing the available mirrors"), then updates itself: many lines of `Get:`, `Unpacking`, `Setting up` | 5-15 minutes the first time |
+| `→ Python and git...` | More `Get:` and `Setting up` lines | 2-5 minutes |
+| `✓ Termux packages ready` | | |
+| `→ Nevet from GitHub (stable)...` | Downloads Nevet | Under a minute |
+| `→ Flask and waitress (a minute or two)...` | The web app's two Python parts | 1-3 minutes |
+| `→ Settings (.env)...` | Makes Nevet's settings with its own private key | Seconds |
+| `Nevet is running.` and two addresses | Done | |
 
-Running the same line again later is safe: it updates everything and
-keeps your farm and settings.
+As long as new lines keep appearing, it's working, even if one line sits
+there for a minute (a big download). If nothing new appears for 10
+minutes, see [If the install gets stuck](#if-the-install-gets-stuck).
+
+### 6. Open Nevet and sign up
+
+Type `nevet open` (or open **http://localhost:8000** in the phone's
+browser) and sign up. The first account becomes the admin, as on the Pi.
+
+### 7. Set the phone to keep it running
+
+1. **Battery.** Settings > Apps > Termux > Battery > **Unrestricted**.
+2. **Sleeping apps.** Settings > Battery and device care > Battery >
+   Background usage limits: make sure Termux isn't in "Sleeping apps" or
+   "Deep sleeping apps".
+3. **Termux:Boot.** If you installed it, open it once (it shows nothing
+   much: that's fine). From then on Nevet starts by itself after a
+   restart.
+
+The Note 10's last update (One UI 4.1) is Android 12, which can still
+stop Termux now and then. If Termux ever says `[Process completed (signal
+9)]`, see [Keep it running](#keep-it-running-with-the-screen-off), step 3.
+
+### Updating, and running the line again
+
+Nevet updates itself every 30 minutes from GitHub's tested `stable`
+branch. Running the install line again any time is safe too: it updates
+Termux and Nevet, and keeps your farm and settings.
+
+## If the install gets stuck
+
+**It sits at "Termux packages" with nothing new for 10 minutes or more:**
+
+1. Tap **CTRL** (in the row above the keyboard), then **C**. That stops
+   the install.
+2. Type `dpkg --configure -a` and Enter. It finishes anything that was
+   half installed (it's fine if it prints nothing).
+3. Type `termux-change-repo` and Enter. A blue menu opens (move with the
+   ↑ ↓ keys in the row above the keyboard, choose with Enter):
+   **Mirror group**, Enter, then **Mirrors in Europe** (the closest group
+   to Israel), Enter. It tests the mirrors and goes back to the `~ $`
+   prompt.
+4. Paste the install line again. It carries on from where it stopped.
+
+**It says "Termux couldn't download its packages"**: the same, from step
+3. Check the WiFi too.
+
+**It stops at "Flask and waitress" with an error**: type `pkg upgrade`,
+answer **y** to any question, then paste the install line again.
+
+**`curl: command not found` or `bash: pkg: not found`**: Termux didn't
+finish setting itself up. Close Termux (pull down the notifications and
+tap **Exit** on Termux's notification), open it again, and wait for the
+`~ $` prompt.
+
+**It ends with "Still starting"**: wait a few seconds and type
+`nevet status`. `nevet logs` shows what the web app is doing.
 
 ## Everyday use: `nevet`
 

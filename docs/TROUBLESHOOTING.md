@@ -208,3 +208,17 @@ internet):
 Map tiles look grey or don't load: the map pictures come from
 OpenStreetMap / Esri over the internet. Check the phone or computer has
 internet; the garden's own map data still loads from the Pi.
+
+## Nevet on an Android phone (Termux)
+
+The install sits at "Termux packages" for a long time: the first time,
+Termux updates itself before installing Python and git (100+ MB, 5-15
+minutes), and the lines below it show it working. If nothing new appears
+for 10 minutes, it's usually a slow download server: Ctrl+C,
+`dpkg --configure -a`, `termux-change-repo` (Mirror group > Mirrors in
+Europe), then paste the install line again. The
+[phone guide](ANDROID.md#if-the-install-gets-stuck) has every step.
+
+Nevet stops when the screen is off, or Termux says
+`[Process completed (signal 9)]`: Android is stopping Termux in the
+background. See [Keep it running](ANDROID.md#keep-it-running-with-the-screen-off).

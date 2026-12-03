@@ -17,6 +17,12 @@
   the phone's storage.
 - The web app's port can be changed with `NEVET_PORT` (8000 by default).
   See the [phone guide](docs/ANDROID.md).
+- **The installer shows its progress.** Termux's own first update (5-15
+  minutes) used to run silently and looked stuck; now its lines show as
+  it goes, it never waits for a hidden question, and if a download server
+  fails it says how to pick another (`termux-change-repo`). The phone
+  guide has a step-by-step for the Galaxy Note 10, from F-Droid to the
+  battery settings, and what to do if the install gets stuck.
 
 ## Waterflow, and room to breathe
 

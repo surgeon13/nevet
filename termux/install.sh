@@ -11,6 +11,36 @@
 # data and settings. Settings: NEVET_DIR (~/nevet), NEVET_BRANCH (stable), NEVET_REPO (the GitHub address).
 set -euo pipefail
 
+mirror_help() {
+    cat <<'EOF'
+
+✋ Termux couldn't download its packages. Usually it's a slow or broken mirror (Termux's download server).
+   1. Type:  termux-change-repo   and in its menu (↑ ↓ to move, Enter to choose) pick "Mirror group",
+      then a group near you ("Mirrors in Europe" from Israel)
+   2. Paste the install line again. It carries on from where it stopped.
+   (No internet? Check the WiFi. If Termux says "dpkg was interrupted", type  dpkg --configure -a  first.)
+EOF
+    exit 1
+}
+
+termux_packages() {                            # Termux's own update, then Python and git (shown as they go)
+    # never stop for a question nobody can see: keep changed config files, answer yes, no input
+    local opts=(-y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
+    export DEBIAN_FRONTEND=noninteractive
+    if command -v python3 >/dev/null && command -v git >/dev/null; then
+        echo "→ Termux packages: checking for updates..."
+    else
+        echo "→ Termux packages. The first time, Termux updates itself before Python and git:"
+        echo "  100+ MB, 5-15 minutes. The lines below show it working. Keep Termux on the screen."
+    fi
+    dpkg --configure -a </dev/null >/dev/null 2>&1 || true      # (finishes an update that was stopped half way)
+    pkg upgrade "${opts[@]}" </dev/null || mirror_help
+    echo "→ Python and git..."
+    pkg install "${opts[@]}" python git curl termux-tools </dev/null || mirror_help
+    pkg install "${opts[@]}" python-pip </dev/null >/dev/null 2>&1 || true   # (pip is its own package in Termux now)
+    echo "✓ Termux packages ready"
+}
+
 main() {
     local REPO_URL="${NEVET_REPO:-https://github.com/surgeon13/nevet.git}"
     local BRANCH="${NEVET_BRANCH:-stable}"
@@ -21,10 +51,7 @@ main() {
     [ "$TERMUX" = 1 ] || echo "   (not in Termux: the same steps on this Linux machine; install python3 and git yourself)"
 
     if [ "$TERMUX" = 1 ]; then
-        echo "→ Termux packages (python, git)..."
-        yes | pkg upgrade -y >/dev/null 2>&1 || true
-        pkg install -y python git curl termux-tools </dev/null >/dev/null
-        pkg install -y python-pip </dev/null >/dev/null 2>&1 || true     # (pip is its own package in Termux now)
+        termux_packages
     fi
     command -v python3 >/dev/null && command -v git >/dev/null || { echo "Needs python3 and git."; exit 1; }
 
@@ -40,7 +67,7 @@ main() {
         git -C "$DIR" config core.fileMode false
     fi
 
-    echo "→ Flask and waitress..."
+    echo "→ Flask and waitress (a minute or two)..."
     python3 -m pip --version >/dev/null 2>&1 || python3 -m ensurepip -q >/dev/null 2>&1 || true
     pip_reqs() {
         python3 -m pip install -q --upgrade -r "$DIR/webapp/requirements.txt" </dev/null 2>/dev/null \
@@ -49,7 +76,7 @@ main() {
     if ! pip_reqs; then
         [ "$TERMUX" = 1 ] || exit 1
         echo "   (one of them needs building on the phone: getting the compiler, then trying again)"
-        pkg install -y clang </dev/null >/dev/null
+        pkg install -y clang </dev/null || mirror_help
         pip_reqs
     fi
 
