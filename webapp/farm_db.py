@@ -562,9 +562,11 @@ def get_conn():
         CREATE INDEX IF NOT EXISTS idx_wallet_moves_grower ON wallet_moves(grower_id);
     """)
     po_cols = {r[1] for r in conn.execute("PRAGMA table_info(pos_orders)")}
-    for col, decl in (("kind", "TEXT NOT NULL DEFAULT 'sale'"), ("pay_account", "TEXT"), ("payment_id", "INTEGER")):
+    for col, decl in (("kind", "TEXT NOT NULL DEFAULT 'sale'"), ("pay_account", "TEXT"), ("payment_id", "INTEGER"), ("client_ref", "TEXT")):
         if col not in po_cols:
             conn.execute(f"ALTER TABLE pos_orders ADD COLUMN {col} {decl}")
+    # (a sale sent twice, by a double tap or a till catching up after being offline, is kept once)
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_pos_orders_client_ref ON pos_orders(feature_id, client_ref)")
     pl_cols = {r[1] for r in conn.execute("PRAGMA table_info(places)")}
     for col in ("pay_account", "pay_link"):
         if col not in pl_cols:

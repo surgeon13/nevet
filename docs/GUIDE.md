@@ -524,30 +524,62 @@ its name and type, the **Place** part says what it does.
 
 ### The till (POS mode)
 
-Every point of sale has a till: **Open the till** in its map panel (or
-**Till** on the event page or in the control room). It's a simple,
-everyday point of sale for a bar, café, club, restaurant, clothes shop,
-farm stand, festival booth or any venue whose members come back. It
-works on a phone, a tablet on the counter or a computer.
+**🧾 Tills** on the home page (or `/pos`) lists every till you can sell at,
+with how each is doing and today's sales. Each point of sale on the map
+has one: **Open the till** in its map panel (or **Till** on the event
+page or in the control room) opens it too. It's a simple, everyday point
+of sale for a bar, café, club, restaurant, clothes shop, farm stand,
+festival booth or any venue whose members come back. It works on a
+phone, a tablet on the counter or a computer.
 
-- **The menu**: the first time, start from a ready menu (farm stand, bar
-  or café, club, restaurant, clothes shop, members' venue, festival
-  booth) or add items one by one, then change any price under ☰ ›
+- **A new till in one step**: on the Tills page, **+ Set up a new till**:
+  give it a name, pick a starter menu (farm stand, bar or café, club,
+  restaurant, clothes shop, members' venue, festival booth, or your own
+  items) and where it is (the farm, or an event). It's open and ready to
+  sell at once, with you as its crew, and its pin goes on the map (drag
+  it to the right spot any time). The first time, the till shows how it
+  works in three short steps (☰ › **How it works** shows them again).
+- **The menu**: change any price, add items, or count stock under ☰ ›
   **Menu and stock**. Sections (Drinks, Food, Tops...) become tabs along
-  the top. For sizes or colours, add one item each (T-shirt S, T-shirt M).
-- **Sell**: tap things to build the order, change amounts with − and +,
-  then **Pay**: cash (it works out the change), card, tokens or other.
-  The receipt has its number, and can be printed. Nevet doesn't take card
-  payments itself: it keeps the record of how each sale was paid.
+  the top, each with its colour. Items get a picture by their name (🍺 Beer,
+  ☕ Coffee, 🥕 Vegetables); start a name with your own emoji to choose it.
+  For sizes or colours, add one item each (T-shirt S, T-shirt M). With
+  nine items or more, **Find** (or <kbd>/</kbd>) searches them.
+- **Sell in three taps**: tap what they're buying (tap again for another),
+  then **💵 Cash** or **💳 Card**. Cash shows **Exact** and the notes they
+  might hand over: tap one and the change shows big. Card (on your own
+  card machine) is one tap. A green screen says it's paid and the till is
+  ready for the next customer by itself (**Receipt** shows the receipt,
+  to print).
+  - **×** (or a number key, 2-9) sells several of the next thing at once:
+    ×3 then Beer is three beers.
+  - **↶ Undo** takes the last tap back. In the order, − and + change
+    amounts.
+  - **＋ Amount** sells anything not on the menu: type the price on the
+    number pad (vegetables by weight, a donation) and, if you like, what
+    it is.
+  - **⋯ More** has the other ways to pay: tokens, other, a member's wallet
+    and pay by QR code.
+  - On a phone, the order is a bar at the bottom with **Cash** and
+    **Card** on it; tap the bar to see and change the order.
+  - On a computer: <kbd>Enter</kbd> cash, <kbd>K</kbd> card,
+    <kbd>2</kbd>-<kbd>9</kbd> how many, <kbd>Backspace</kbd> undo,
+    <kbd>/</kbd> find, <kbd>T</kbd> tabs.
+  - Nevet doesn't take card payments itself: it keeps the record of how
+    each sale was paid.
+- **No connection?** Keep selling. Cash and card sales are kept on the
+  device (⏳ on the top bar counts them) and sent by themselves when the
+  connection is back, with the time they were made. Tap ⏳ to see them.
+  Pay by QR code and wallets need the connection.
 - **Tabs**: **Keep as tab** keeps the order open under a name (Table 4,
   or a member) to add to and pay later, from any till here.
 - **Members**: put a hero on the order and the place's member discount
   applies (set it under the place's "Hours, what it offers, member
   discount" on the map). Each member's visits and spend here add up, for
   the crew only. A one-off discount is under **% Discount**.
-- **Tills**: each device that sells is a till ("Bar till 1", "Door"), and
-  remembers which one it is, so every sale says where it was rung up and
-  who sold it. Add more under ☰ › **Tills**.
+- **Several devices**: each device that sells at a place is a till ("Bar
+  till 1", "Door"), and remembers which one it is, so every sale says
+  where it was rung up and who sold it. Add more under ☰ › **Tills**.
 - **Sales**: ☰ › **Sales** adds up the day: takings, by payment, by hour,
   what sold, by till and by who sold, with every receipt. Open a receipt
   to **void** a sale (its stock comes back). Download every sale as a

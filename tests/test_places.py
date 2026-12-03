@@ -184,3 +184,48 @@ def test_sharing_and_privacy(guest, member, spots):
     assert guest.get(f"/api/places/{spots['bar']}").status_code in (401, 403)
     exp = member.get(f"/events/{SEED['event']}/export.json").get_json()
     assert any(p["name"] == "Main bar" and p["sales"]["orders"] >= 1 for p in exp["places"]["places"])
+
+
+def test_tills_page_and_a_new_till_in_one_step(member, guest, spots):
+    """/pos lists every till you can use and makes a new one in one step: a point on the map, open, you on its
+    crew, a menu from a preset and a first till, then straight into selling."""
+    page = member.get("/pos").get_data(as_text=True)
+    assert "Main bar" in page and "Set up a new till" in page
+    assert guest.get("/pos").status_code in (302, 401, 403)                     # visitors have no tills
+    r = member.post("/pos", data={"name": "Lemonade stand", "preset": "bar", "where": "garden", "_csrf": "test-token"})
+    assert r.status_code == 302 and "/pos/" in r.headers["Location"] and "new=1" in r.headers["Location"], r.headers
+    fid = int(r.headers["Location"].split("/pos/")[1].split("?")[0])
+    state = member.get(f"/api/pos/{fid}").get_json()
+    assert state["place"]["name"] == "Lemonade stand" and state["place"]["status"] == "open"
+    assert len(state["items"]) >= 4 and state["terminals"][0]["name"] == "Till 1"
+    assert any(c["name"] == "Dana" for c in member.get(f"/api/places/{fid}").get_json()["crew"])
+    assert "Lemonade stand" in member.get("/pos").get_data(as_text=True)
+    r = member.post("/pos", data={"name": "At the festival", "preset": "", "where": str(SEED["event"]), "_csrf": "test-token"})
+    efid = int(r.headers["Location"].split("/pos/")[1].split("?")[0])
+    f = member.get(f"/api/places/{efid}").get_json()
+    assert f["event_id"] == SEED["event"] and member.get(f"/api/pos/{efid}").get_json()["items"] == []
+
+
+def test_amounts_repeats_and_sales_made_offline(member, spots):
+    """A typed-in amount sells without a menu item; a sale sent twice (a retry after a lost connection) is one
+    sale; a sale made offline keeps the time it was made."""
+    bar = spots["bar"]
+    state = member.get(f"/api/pos/{bar}").get_json()
+    tid, item = state["terminals"][0]["id"], state["items"][0]
+    body = {"terminal_id": tid, "action": "pay", "method": "cash", "client_ref": "dev1-0001",
+            "lines": [{"item_id": item["id"], "qty": 1}], "custom": [{"name": "Vegetables 1.2 kg", "price": "12.50"}]}
+    r, x = post(member, f"/api/pos/{bar}/orders", body)
+    assert r.status_code == 200 and x["order"]["status"] == "paid", x
+    o = x["order"]
+    assert o["total_cents"] == item["price_cents"] + 1250 and any(l["name"] == "Vegetables 1.2 kg" for l in o["lines"]), o
+    r, y = post(member, f"/api/pos/{bar}/orders", body)                       # the same sale again: not sold twice
+    assert r.status_code == 200 and y["order"]["id"] == o["id"]
+    r, _ = post(member, f"/api/pos/{bar}/orders", dict(body, client_ref="dev1-0002", custom=[{"name": "x", "price": "-5"}]))
+    assert r.status_code == 400                                               # no negative amounts
+    from datetime import datetime, timedelta
+    when = (datetime.now() - timedelta(hours=3)).replace(microsecond=0)
+    r, z = post(member, f"/api/pos/{bar}/orders", dict(body, client_ref="dev1-0003", custom=[], at=when.isoformat()))
+    assert r.status_code == 200 and z["order"]["paid_at"].replace("T", " ")[:16] == when.isoformat().replace("T", " ")[:16], z
+    long_ago = (datetime.now() - timedelta(days=5)).isoformat()
+    r, w = post(member, f"/api/pos/{bar}/orders", dict(body, client_ref="dev1-0004", custom=[], at=long_ago))
+    assert r.status_code == 200 and w["order"]["paid_at"][:10] == datetime.now().date().isoformat()   # too old: now

@@ -101,7 +101,8 @@ def test_mother_tree_page(server):
 
 
 def test_till_map_panel_and_control_room(server):
-    """POS mode sells in a real browser (order, cash, change, receipt), the map shows the place's panel, and the
+    """POS mode sells in a real browser (the first-time tips, ×2, undo, a typed-in amount, cash with the change in big,
+    the receipt, a card sale from the keyboard, a sale made offline and sent when back), the map shows the place's panel, and the
     control room draws without a JavaScript error."""
     import garden_map
     import places
@@ -123,21 +124,46 @@ def test_till_map_panel_and_control_room(server):
         page.fill("input[name=password]", PASSWORD)
         page.locator("button[type=submit]").first.click()
         page.wait_for_url(lambda u: "/login" not in u)
-        page.goto(f"{server}/pos/{fid}")
+        page.goto(f"{server}/pos/{fid}?new=1")
+        page.wait_for_selector("#tips-ok")                                     # first time here: how it works
+        page.click("#tips-ok")
         page.wait_for_selector(".pos-item")
-        page.locator(".pos-item", has_text="Main course").click()
+        page.click("#pos-mult")
+        page.click("#pos-mults [data-mult='2']")                               # ×2 for the next tap
         page.locator(".pos-item", has_text="Main course").click()
         page.locator(".pos-item", has_text="Coffee").click()
+        page.locator(".pos-item", has_text="Coffee").click()
+        page.click("#pos-undo")                                                # the second coffee was a mistake
+        page.click("#pos-amount")                                              # something not on the menu
+        for k in "12.5":
+            page.click(f"#ca-pad [data-k='{k}']")
+        page.fill("#ca-name", "Bread")
+        page.click("#ca-ok")
         state = page.evaluate("NevetPOS.state()")
-        assert state["totals"]["total"] == 2 * 6800 + 1200 and state["terminal"], state
-        page.click("#pos-pay")
-        page.locator(".pos-method", has_text="Cash").click()
-        page.fill("#pay-given", "200")
-        assert "Change" in page.inner_text("#pay-change")
-        page.click("#pay-ok")
+        assert state["totals"]["total"] == 2 * 6800 + 1200 + 1250 and state["terminal"], state
+        page.click(".pos-big-pay[data-quick=cash]")                            # cash: they hand over 200
+        page.locator(".pos-notes button", has_text="200").click()
+        page.wait_for_selector("#pos-paid:not([hidden])")
+        assert "39.50" in page.inner_text(".pos-paid-change"), page.inner_text("#pos-paid")
+        page.click("#paid-receipt")
         page.wait_for_selector("#pos-receipt")
-        assert "Receipt 1" in page.inner_text("#pos-receipt")
-        assert places.items(fid)[0]["sold"] >= 0 and pos.summary(fid)["orders"] == 1
+        assert "Receipt 1" in page.inner_text("#pos-receipt") and "Bread" in page.inner_text("#pos-receipt")
+        page.click("#pos-dialog-close")
+        page.locator(".pos-item", has_text="Coffee").click()                    # a card sale from the keyboard
+        page.keyboard.press("k")
+        page.wait_for_selector("#pos-paid:not([hidden])")
+        assert "Card" in page.inner_text("#pos-paid")
+        page.keyboard.press("Enter")                                           # on to the next customer
+        page.wait_for_selector("#pos-paid", state="hidden")
+        page.context.set_offline(True)                                         # the connection drops: it keeps selling
+        page.locator(".pos-item", has_text="Coffee").click()
+        page.keyboard.press("k")
+        page.wait_for_selector(".pos-paid.is-offline")
+        assert page.is_visible("#pos-queue") and page.inner_text("#pos-queue-n") == "1"
+        page.keyboard.press("Enter")
+        page.context.set_offline(False)                                        # back: the sale is sent by itself
+        page.wait_for_selector("#pos-queue", state="hidden", timeout=15000)
+        assert places.items(fid)[0]["sold"] >= 0 and pos.summary(fid)["orders"] == 3
         page.goto(f"{server}/events/{SEED['event']}/map?place={fid}")
         page.wait_for_selector("#ed-place .pl-status")
         page.goto(f"{server}/events/{SEED['event']}/control")
@@ -170,6 +196,7 @@ def test_till_online_payment_and_wallet(server, monkeypatch):
         till.fill("input[name=password]", PASSWORD)
         till.locator("button[type=submit]").first.click()
         till.wait_for_url(lambda u: "/login" not in u)
+        till.add_init_script("try { localStorage.setItem('nevet-till-tips', '1') } catch (e) {}")   # seen the tips
         till.goto(f"{server}/pos/{fid}")
         till.locator(".pos-item", has_text="Hoodie").click()
         till.click("#pos-pay")
@@ -201,8 +228,8 @@ def test_till_online_payment_and_wallet(server, monkeypatch):
         till.click("#pos-pay")
         till.locator(".pos-method", has_text="Wallet").click()
         till.click("#pay-ok")
-        till.wait_for_selector("#pos-receipt")
-        assert "Wallet" in till.inner_text("#pos-receipt")
+        till.wait_for_selector("#pos-paid:not([hidden])")
+        assert "Wallet" in till.inner_text("#pos-paid")
         assert not errors, errors
         browser.close()
 

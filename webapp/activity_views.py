@@ -30,6 +30,7 @@ ICON_PATHS = {
     "pulse": '<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>',
     "gear": '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
     "tag": '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>',
+    "till": '<rect x="3.5" y="10" width="17" height="10.5" rx="1.5"/><path d="M6 10V4.5h8V10M7 14h2M11 14h2M15 14h2M7 17h2M11 17h2M15 17h2"/>',
     "balloon": '<path d="M12 3c3.3 0 6 2.6 6 6 0 3.8-3.2 7-6 7s-6-3.2-6-7c0-3.4 2.7-6 6-6z"/><path d="M11 16h2l-1 2zM12 18c0 1.6-1.6 2-1 3.5"/>',
     "lock": '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
 }

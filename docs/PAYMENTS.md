@@ -185,10 +185,11 @@ come back to a "Paid, thank you" page there after paying.
 
 ## On the till
 
-- **Pay** shows every way this till takes money: Cash, Card, Tokens and
-  Other (recorded), the member's **Wallet** (when a member is on the
-  order, with their balance), and the online ways (the place's account,
-  its payment link, and Test payment when it's on).
+- **💵 Cash** and **💳 Card** take the money in one tap. **⋯ More** shows
+  every way this till takes money: Cash, Card, Tokens and Other
+  (recorded), the member's **Wallet** (when a member is on the order,
+  with their balance), and the online ways (the place's account, its
+  payment link, and Test payment when it's on).
 - An online payment shows a **QR code** and a link. The till checks every
   few seconds and shows the receipt by itself. **Cancel** stops waiting.
   The order stays as a tab, to pay another way or try again.
@@ -218,8 +219,8 @@ is never lost: ☰ › **Sales** lists it with a **Refund** button.
 
 - **Top up** at any till: ☰ › Wallets › the member › an amount › how they
   pay. Online top-ups reach the wallet when the money is in.
-- **Pay** at any till: put the member on the order (👤 Member), then Pay ›
-  **Wallet**. It can't go below zero.
+- **Pay** at any till: put the member on the order (👤 Member), then
+  ⋯ More › **Wallet**. It can't go below zero.
 - **Cash out** at the end: ☰ › Wallets › the member › **Give back**. The
   cash leaves the drawer, and closing the shift counts it.
 - Members see their own wallet (balance and every move) under

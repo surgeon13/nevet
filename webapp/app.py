@@ -2124,15 +2124,43 @@ def _pay_ctx():
     return {"base": payments.public_url(request.url_root)}
 
 
+@app.route("/pos", methods=["GET", "POST"])
+def tills_page():
+    """Every till you can sell at, and a new one in one go (pos.new_till: a pin, a starter menu, open, you as its crew)."""
+    if g.viewer:
+        return redirect(url_for("login", why="members", next=url_for("tills_page")))
+    error = None
+    if request.method == "POST":
+        try:
+            where = (request.form.get("where") or "").strip()
+            event_id = int(where) if where.isdigit() else None       # empty (or anything else): the garden map
+            if event_id and not events.get(event_id):
+                raise ValueError("That event isn't there any more.")
+            fid = pos.new_till(request.form.get("name"), request.form.get("preset") or "", event_id, g.user["id"])
+        except ValueError as e:
+            error = str(e)
+        else:
+            logger.info("%s set up a new till: %s", g.user["name"], request.form.get("name"))
+            return redirect(url_for("pos_page", fid=fid, new=1))
+    evs = [e for e in events.list_events() if e["phase"] in ("now", "upcoming") and e["status"] != "cancelled"]
+    every = pos.tills(g.user)
+    ready = [t for t in every if t["items"] or t["sales"]["orders"] or t["mine"]]      # points with nothing to sell go below
+    return render_template("tills.html", tills=ready, quiet=[t for t in every if t not in ready], presets=[(k, v[0]) for k, v in pos.PRESETS.items()],
+                           events=evs, error=error, form=request.form if request.method == "POST" else {}), 400 if error else 200
+
+
 @app.route("/pos/<int:fid>")
 def pos_page(fid):
     """POS mode: the till for one point of sale, full screen on a phone, tablet or computer."""
     row = _place_or_404(fid)
     allowed = places.can_run(fid, g.user)
     data = _till_state(row) if allowed else None
-    back = url_for("event_map", event_id=row["event_id"], place=fid) if row["event_id"] else url_for("map_page", place=fid)
-    return render_template("pos.html", data=data, place=row, crew=places.crew(fid), back=back,
-                           api=f"/api/pos/{fid}")
+    map_url = url_for("event_map", event_id=row["event_id"], place=fid) if row["event_id"] else url_for("map_page", place=fid)
+    if data:
+        data["isNew"] = bool(request.args.get("new"))
+        data["mapUrl"] = map_url
+    return render_template("pos.html", data=data, place=row, crew=places.crew(fid), back=url_for("tills_page"),
+                           api=f"/api/pos/{fid}", map_url=map_url)
 
 
 @app.route("/api/pos/<int:fid>")

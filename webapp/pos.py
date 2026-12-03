@@ -17,7 +17,7 @@ venue whose members come back:
 
 Prices are kept in cents (agorot), so sums are exact. Tables are made in farm_db.get_conn().
 """
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import farm_db
 import payments
@@ -27,7 +27,7 @@ METHODS = [("cash", "Cash", "💵"), ("card", "Card", "💳"), ("tokens", "Token
 METHOD = {m[0]: {"id": m[0], "label": m[1], "emoji": m[2]} for m in METHODS}      # paid at the counter
 EXTRA_METHODS = {"wallet": {"id": "wallet", "label": "Wallet", "emoji": "👛"}, "online": {"id": "online", "label": "Online", "emoji": "📲"},
                  "link": {"id": "link", "label": "Payment link", "emoji": "🔗"}}
-LABEL_MAX, NOTE_MAX, TERMINAL_MAX, LINES_MAX, LINE_QTY_MAX = 30, 200, 30, 100, 999
+LABEL_MAX, NOTE_MAX, TERMINAL_MAX, LINES_MAX, LINE_QTY_MAX, CUSTOM_MAX = 30, 200, 30, 100, 999, 20
 
 # Starter menus: (section, item, price). Everything can be changed after.
 PRESETS = {
@@ -175,6 +175,15 @@ def clean_order(data):
             return {}, f"At most {LINE_QTY_MAX} of one thing."
         if q:
             clean[iid] = clean.get(iid, 0) + q
+    custom = []                                       # amounts typed in at the till ("Vegetables 23.50"): no menu item, no stock
+    for c in (data.get("custom") or [])[:CUSTOM_MAX]:
+        try:
+            cents = places.money_cents(c.get("price"))
+        except (TypeError, ValueError, AttributeError):
+            return {}, "A typed-in amount doesn't look right."
+        if not cents:
+            continue
+        custom.append((" ".join(str(c.get("name") or "").split())[:places.ITEM_MAX] or "Other", cents))
     action = data.get("action") or "pay"
     if action not in ("keep", "pay"):
         return {}, "Keep it as a tab, or pay."
@@ -187,8 +196,17 @@ def clean_order(data):
             return {}, "Pick the payment account."
     if action == "pay" and method not in METHOD and method not in ("wallet", "online"):
         return {}, "Pick how it's paid."
-    if action == "pay" and not clean:
+    if action == "pay" and not clean and not custom:
         return {}, "Add something to the order first."
+    ref = str(data.get("client_ref") or "")[:40] or None
+    at = None
+    if data.get("at"):                                # (a sale made while the till was offline: when it really happened)
+        try:
+            when = datetime.fromisoformat(str(data["at"])[:19])
+            if timedelta(0) <= datetime.now() - when <= timedelta(days=2):
+                at = when.isoformat(timespec="seconds")
+        except ValueError:
+            pass
     try:
         given = places.money_cents(data.get("given")) if method == "cash" else None
         discount = places._num(data.get("discount_pct"), 0, 100) if data.get("discount_pct") not in (None, "") else None
@@ -202,7 +220,8 @@ def clean_order(data):
     label = " ".join(str(data.get("label") or "").split())[:LABEL_MAX] or None
     if action == "keep" and not (label or customer):
         return {}, "Give the tab a name (a table, or a member)."
-    return {"lines": clean, "action": action, "method": method if action == "pay" else None, "account": account,
+    return {"lines": clean, "custom": custom, "client_ref": ref, "at": at,
+            "action": action, "method": method if action == "pay" else None, "account": account,
             "given_cents": given, "discount_pct": discount, "customer_id": customer, "id": order_id, "terminal_id": terminal,
             "label": label, "note": " ".join(str(data.get("note") or "").split())[:NOTE_MAX] or None}, None
 
@@ -212,6 +231,13 @@ def save_order(fid, fields, user_id, ctx=None):
     order: what's added comes off the shelf, what's taken off goes back. Returns the order (with "payment" when an
     online payment was started), or raises ValueError."""
     conn = farm_db.get_conn()
+    if fields.get("client_ref"):                      # sent before (a double tap, a till catching up): the same sale, once
+        seen = conn.execute("SELECT id FROM pos_orders WHERE feature_id = ? AND client_ref = ?", (fid, fields["client_ref"])).fetchone()
+        if seen:
+            conn.close()
+            order = get_order(fid, seen["id"])
+            order["payment"], order["repeat"] = None, True
+            return order
     try:
         extra = places._extra(conn, fid)
         menu = {r["id"]: r for r in conn.execute("SELECT * FROM place_items WHERE feature_id = ?", (fid,))}
@@ -235,6 +261,7 @@ def save_order(fid, fields, user_id, ctx=None):
             if price is None:
                 raise ValueError(f"{it['item']} has no price yet.")
             lines.append((iid, it["item"], price, q))
+        lines += [(None, name, cents, 1) for name, cents in fields.get("custom") or []]
         subtotal = sum(p * q for _, _, p, q in lines)
         if fields["discount_pct"] is not None:
             pct = fields["discount_pct"]
@@ -248,7 +275,7 @@ def save_order(fid, fields, user_id, ctx=None):
         if fields["action"] == "pay" and fields["method"] == "wallet" and payments.balance(fields["customer_id"], conn) < total:
             raise ValueError(f"The wallet has {money(payments.balance(fields['customer_id'], conn), extra['currency'])}: not enough for this.")
         term = terminal_of(fid, fields["terminal_id"], conn)
-        now = _now()
+        now = fields.get("at") or _now()
         label = fields["label"]
         if fields["action"] == "pay" and fields["method"] == "online" and not label:
             label = "Waiting for payment"
@@ -260,9 +287,9 @@ def save_order(fid, fields, user_id, ctx=None):
             conn.execute("DELETE FROM pos_lines WHERE order_id = ?", (order_id,))
         else:
             cur = conn.execute("INSERT INTO pos_orders (feature_id, terminal_id, status, label, customer_id, discount_pct, subtotal_cents,"
-                               " total_cents, note, opened_by, opened_at) VALUES (?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?)",
+                               " total_cents, note, opened_by, opened_at, client_ref) VALUES (?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                                (fid, term["id"] if term else None, label, fields["customer_id"], pct, subtotal, total,
-                                fields["note"], user_id, now))
+                                fields["note"], user_id, now, fields.get("client_ref")))
             order_id = cur.lastrowid
         conn.executemany("INSERT INTO pos_lines (order_id, item_id, name, price_cents, qty) VALUES (?, ?, ?, ?, ?)",
                          [(order_id, iid, name, p, q) for iid, name, p, q in lines])
@@ -278,13 +305,14 @@ def save_order(fid, fields, user_id, ctx=None):
         conn.close()
     payment = None
     if fields["action"] == "pay":
-        payment = pay(fid, order_id, fields["method"], user_id, account=fields.get("account"), given_cents=fields["given_cents"], ctx=ctx)
+        payment = pay(fid, order_id, fields["method"], user_id, account=fields.get("account"), given_cents=fields["given_cents"], ctx=ctx,
+                      at=fields.get("at"))
     order = get_order(fid, order_id)
     order["payment"] = payment
     return order
 
 
-def pay(fid, order_id, method, user_id, account=None, given_cents=None, ctx=None):
+def pay(fid, order_id, method, user_id, account=None, given_cents=None, ctx=None, at=None):
     """Pays an open order: at the counter or from a wallet right away, or online (a payment link or a provider's
     page): then the order stays open, waiting, until the payment comes in (payments.settle -> complete). Returns the
     online payment, or None."""
@@ -297,13 +325,13 @@ def pay(fid, order_id, method, user_id, account=None, given_cents=None, ctx=None
             if method == "cash" and given_cents is not None and given_cents < o["total_cents"]:
                 raise ValueError("That's less than the total.")
             pid = payments.record(conn, o, method, o["total_cents"], user_id)
-            complete(conn, o, method, user_id, payment_id=pid, given_cents=given_cents)
+            complete(conn, o, method, user_id, payment_id=pid, given_cents=given_cents, at=at)
         elif method == "wallet":
             if (o["kind"] or "sale") != "sale" or not o["customer_id"]:
                 raise ValueError("Put the member on the order to pay from their wallet.")
             payments.wallet_move(conn, o["customer_id"], -o["total_cents"], "spend", user_id, order_id=o["id"], feature_id=fid)
             pid = payments.record(conn, o, "wallet", o["total_cents"], user_id, account="wallet", provider_kind="wallet")
-            complete(conn, o, "wallet", user_id, payment_id=pid)
+            complete(conn, o, "wallet", user_id, payment_id=pid, at=at)
         elif method == "online":
             conn.commit()
             conn.close()
@@ -332,7 +360,7 @@ def _pay_link(fid):
     return row["pay_link"] if row else None
 
 
-def complete(conn, order, method, user_id, account=None, payment_id=None, given_cents=None):
+def complete(conn, order, method, user_id, account=None, payment_id=None, given_cents=None, at=None):
     """Marks an order paid, with its receipt number (inside the caller's transaction). A wallet top-up goes into the
     member's wallet now."""
     fid = order["feature_id"]
@@ -340,7 +368,7 @@ def complete(conn, order, method, user_id, account=None, payment_id=None, given_
     label = None if order["label"] == "Waiting for payment" else order["label"]
     conn.execute("UPDATE pos_orders SET status = 'paid', method = ?, given_cents = ?, paid_by = ?, paid_at = ?, number = ?,"
                  " pay_account = ?, payment_id = ?, label = ? WHERE id = ?",
-                 (method, given_cents, user_id, _now(), number, account, payment_id, label, order["id"]))
+                 (method, given_cents, user_id, at or _now(), number, account, payment_id, label, order["id"]))
     if (order["kind"] or "sale") == "topup" and order["customer_id"]:
         payments.wallet_move(conn, order["customer_id"], order["total_cents"], "topup", user_id, order_id=order["id"], feature_id=fid)
 
@@ -610,3 +638,96 @@ def orders_csv(fid, since=None, until=None):
                     r["seller"] or "", r["discount_pct"] or 0, r["item"], r["qty"], f"{r['price_cents'] / 100:.2f}",
                     f"{r['qty'] * r['price_cents'] / 100:.2f}"])
     return out.getvalue()
+
+
+# ---------------------------------------------------------------- the tills page: every till, and a new one in one go
+
+# what a new till is on the map, by its starter menu: (on the garden map, on an event's map)
+TILL_KIND = {"farm": ("stand", "shop"), "bar": ("bar", "bar"), "club": ("bar", "entrance"), "restaurant": ("food", "food"),
+             "shop": ("shop", "shop"), "members": ("stand", "entrance"), "festival": ("shop", "tokens"), "": ("stand", "shop")}
+
+
+def _where(event_id):
+    """[lng, lat] for a new till: the event's venue or its map, or the garden's spot, or the middle of what's drawn."""
+    import garden_map
+    import json
+    import random
+    if event_id:
+        import events
+        ev = events.get(event_id)
+        if ev and ev.get("venue_id"):
+            row = places.feature(ev["venue_id"])
+            if row:
+                c = places.center(row)
+                return [c[0] + random.uniform(-6e-5, 6e-5), c[1] + random.uniform(-6e-5, 6e-5)]
+    rows = garden_map.list_features(event_id) or ([] if not event_id else garden_map.list_features())
+    home = garden_map.get_home()
+    if home and not (event_id and rows):
+        lng, lat = home["lng"], home["lat"]
+    elif rows:
+        pts = []
+        for r in rows:
+            g = json.loads(r["geometry"])
+            pts += [g["coordinates"]] if g["type"] == "Point" else (g["coordinates"][0] if g["type"] == "Polygon" else g["coordinates"])
+        lng, lat = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+    else:
+        v = garden_map.default_view()
+        lng, lat = v["lng"], v["lat"]
+    return [round(lng + random.uniform(-1e-4, 1e-4), 8), round(lat + random.uniform(-1e-4, 1e-4), 8)]
+
+
+def new_till(name, preset, event_id, user_id):
+    """A point of sale with its till, ready to sell, in one go: a pin on the map (the garden's, or the event's; move it
+    later), its starter menu, open, with whoever made it as its first crew. Returns its id."""
+    import garden_map
+    name = " ".join(str(name or "").split())[:garden_map.NAME_MAX]
+    if not name:
+        raise ValueError("Give the till a name, like “Farm stand” or “Main bar”.")
+    if preset and preset not in PRESETS:
+        raise ValueError("Pick a starter menu (or none).")
+    cat = TILL_KIND.get(preset or "", TILL_KIND[""])[1 if event_id else 0]
+    fid = garden_map.create_feature({"kind": "point", "category": cat, "name": name, "event_id": event_id,
+                                     "geometry": {"type": "Point", "coordinates": _where(event_id)}}, user_id)
+    places.save_settings(fid, {"pos": 1}, user_id)
+    places.set_status(fid, "open", None, user_id)
+    places.set_crew(fid, user_id, True)
+    if preset:
+        add_preset(fid, preset, user_id)
+    add_terminal(fid, "Till 1", user_id)
+    return fid
+
+
+def tills(user):
+    """Every point of sale you might sell at: the garden map's, and those of events on now, coming up in the next two
+    weeks or just over. With where it is, how it's doing, today's sales and whether you can use it."""
+    import events
+    import garden_map
+    now = datetime.now()
+    maps = [(None, None)]
+    for ev in events.list_events():
+        if ev["status"] != "cancelled" and ev["start"] - timedelta(days=14) <= now <= ev["end"] + timedelta(days=1):
+            maps.append((ev["id"], ev))
+    out = []
+    conn = farm_db.get_conn()
+    for event_id, ev in maps:
+        since = places.sales_since(event_id, now)
+        for r in garden_map.list_features(event_id):
+            p = garden_map.place_props(r)
+            if not p or not p["pos"]:
+                continue
+            cat = garden_map.category(r["kind"], r["category"], bool(event_id)) or {}
+            crew = places.crew(r["id"], conn)
+            out.append({"id": r["id"], "name": r["name"] or cat.get("label", "Till"), "category_label": cat.get("label", ""),
+                        "icon": cat.get("icon"), "color": r["color"] or cat.get("color"), "status": p["status"],
+                        "status_label": (places.STATUS.get(p["status"]) or {}).get("label", ""),
+                        "event": {"id": ev["id"], "title": ev["title"], "emoji": ev["kind_info"]["emoji"], "phase": ev["phase"], "when": ev["when"]} if ev else None,
+                        "sales": summary(r["id"], since=since, conn=conn), "items": conn.execute(
+                            "SELECT COUNT(*) FROM place_items WHERE feature_id = ? AND deleted_at IS NULL AND price_cents IS NOT NULL", (r["id"],)).fetchone()[0],
+                        "crew": [c["name"] for c in crew],
+                        "mine": any(c["id"] == user["id"] for c in crew),
+                        "can_run": user.get("is_admin") or not crew or any(c["id"] == user["id"] for c in crew),
+                        "currency": places._extra(conn, r["id"])["currency"]})
+    conn.close()
+    order = {"now": 0, None: 1, "upcoming": 2, "past": 3}
+    out.sort(key=lambda t: (not t["mine"], order.get((t["event"] or {}).get("phase"), 1), not t["can_run"], not t["items"], t["name"].lower()))
+    return out

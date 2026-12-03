@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Nevet — Tills{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='pos.css') }}">{% endblock %}
+{% block fab %}{% endblock %}
+{% macro money(c, cur) %}{{ cur }}{{ '{:,.2f}'.format((c or 0) / 100).replace('.00', '') }}{% endmacro %}
+{% macro card(t) %}
+    <li class="till-card{% if not t.can_run %} is-locked{% endif %}" style="--c: {{ t.color or '#4c9a5b' }}">
+      <a href="{{ url_for('pos_page', fid=t.id) }}">
+        <span class="till-dot" style="--s: {{ {'open': '#3f9a4f', 'busy': '#e69138', 'closed': '#8a8f8a', 'help': '#d9534f', 'out': '#8e44ad'}.get(t.status, '#b9bfb9') }}"></span>
+        <span class="till-text">
+          <b>{{ t.name }}{% if not t.can_run %} 🔒{% endif %}</b>
+          <small>{% if t.event %}{{ t.event.emoji }} {{ t.event.title }}{% if t.event.phase == 'now' %} · on now{% endif %}{% else %}{{ t.category_label }}{% endif %}{% if t.status_label %} · {{ t.status_label }}{% endif %}</small>
+          <small>{% if t.sales.orders %}{{ money(t.sales.sales_cents, t.currency) }} today · {{ t.sales.orders }} sale{{ 's' if t.sales.orders != 1 }}{% else %}No sales yet today{% endif %}{% if t.sales.open_tabs %} · {{ t.sales.open_tabs }} open tab{{ 's' if t.sales.open_tabs != 1 }}{% endif %}{% if not t.items %} · no menu yet{% endif %}</small>
+        </span>
+        <span class="till-go">{{ 'Sell ›' if t.can_run else 'Crew only' }}</span>
+      </a>
+    </li>
+{% endmacro %}
+{% block content %}
+<div class="tills">
+  <header class="tills-head">
+    <h2>🧾 Tills</h2>
+    <p class="muted">Sell at the farm stand, the bar, a shop or a festival booth, from any phone, tablet or computer.</p>
+  </header>
+  {% if error %}<p class="hero-error" role="alert">{{ error }}</p>{% endif %}
+
+  {% if tills %}
+  <ul class="tills-list">
+    {% for t in tills %}{{ card(t) }}{% endfor %}
+  </ul>
+  {% endif %}
+  {% if quiet %}
+  <details class="tills-quiet">
+    <summary>{{ quiet | length }} more point{{ 's' if quiet | length != 1 }} with no menu yet</summary>
+    <ul class="tills-list">
+      {% for t in quiet %}{{ card(t) }}{% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+
+  <details class="till-new" {% if not tills or error %}open{% endif %}>
+    <summary>{{ '+ Set up a new till' if tills else '+ Set up your first till' }}</summary>
+    <form method="post" action="{{ url_for('tills_page') }}" class="till-new-form">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <label>What's it called?
+        <input name="name" maxlength="60" required placeholder="e.g. Farm stand, Main bar, Merch tent" value="{{ form.name or '' }}">
+      </label>
+      <fieldset>
+        <legend>Start with a menu <small>(change every price after)</small></legend>
+        <div class="till-presets">
+          {% for k, label in presets %}
+          <label><input type="radio" name="preset" value="{{ k }}" {% if (form.preset or 'farm') == k %}checked{% endif %}><span>{{ {'farm': '🥕', 'bar': '🍺', 'club': '🎧', 'restaurant': '🍽️', 'shop': '👕', 'members': '🪪', 'festival': '🎪'}.get(k, '🧾') }} {{ label }}</span></label>
+          {% endfor %}
+          <label><input type="radio" name="preset" value="" {% if form.preset == '' %}checked{% endif %}><span>✏️ My own items</span></label>
+        </div>
+      </fieldset>
+      <label>Where
+        <select name="where">
+          <option value="">On the farm (the garden map)</option>
+          {% for e in events %}<option value="{{ e.id }}" {% if form.where == e.id|string %}selected{% endif %}>{{ e.kind_info.emoji }} {{ e.title }} · {{ e.when }}</option>{% endfor %}
+        </select>
+      </label>
+      <p class="muted">You'll be its crew: only you (and people you add) can sell at it. Its pin goes on the map, near the
+        garden or the event's venue: drag it to the right spot any time.</p>
+      <button type="submit" class="btn btn-primary pos-wide">Open the till</button>
+    </form>
+  </details>
+  <p class="muted tills-more">Payments by QR code (card, Bit, crypto) and members' wallets: see <a href="https://github.com/surgeon13/nevet/blob/main/docs/PAYMENTS.md">Payments</a>.</p>
+</div>
+{% endblock %}

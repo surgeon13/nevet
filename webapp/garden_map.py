@@ -64,6 +64,9 @@ CATEGORIES = {
         {"id": "node", "label": "Nevet node", "color": "#4c9a5b", "icon": "antenna"},
         {"id": "venue", "label": "Event venue", "color": "#c2185b", "icon": "venue"},
         {"id": "stand", "label": "Farm stand / shop", "color": "#e69138", "icon": "shop"},
+        {"id": "bar", "label": "Bar / café", "color": "#d9a400", "icon": "cup"},
+        {"id": "food", "label": "Kitchen / restaurant", "color": "#e67e22", "icon": "food"},
+        {"id": "shop", "label": "Shop", "color": "#c27ba0", "icon": "shop"},
         {"id": "store", "label": "Storage / supply", "color": "#8a6d1f", "icon": "box"},
         {"id": "note", "label": "Note", "color": "#d9534f", "icon": "pin"},
     ],
@@ -123,7 +126,7 @@ EVENT_CATEGORIES = {
 # points of sale and service share how they're doing, what they have and what they sold, and get supplies.
 HOSTS_BY_DEFAULT = {("area", "venue"), ("point", "venue")}                       # (the garden map's)
 POS_BY_DEFAULT = {
-    False: {("point", "stand"), ("point", "store")},                             # the garden map
+    False: {("point", c) for c in ("stand", "store", "bar", "food", "shop")},    # the garden map
     True: {("point", c) for c in ("entrance", "info", "food", "bar", "water", "first_aid", "power",
                                   "shop", "tokens", "store", "hq")},              # an event's map
 }

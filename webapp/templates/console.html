@@ -262,6 +262,11 @@
       <span class="node-ic">{{ ui.icon('tag', 22) }}</span>Tags<span class="node-sub">NFC, fobs &amp; QR labels</span>
     </a>
     {% endif %}
+    {% if not viewer %}
+    <a class="node-card" data-label="Tills" data-icon="{{ ICON_PATHS['till'] }}" href="{{ url_for('tills_page') }}">
+      <span class="node-ic">{{ ui.icon('till', 22) }}</span>Tills<span class="node-sub">Sell: bar, shop, farm stand</span>
+    </a>
+    {% endif %}
     <a class="node-card" data-label="Events" data-icon="{{ ICON_PATHS['balloon'] }}" href="{{ url_for('events_page') }}">
       <span class="node-ic">{{ ui.icon('balloon', 22) }}</span>Events<span class="node-sub">{% if events_now %}Now: {{ events_now[0].title }}{% elif events_next %}Next: {{ events_next[0].title }} · {{ events_next[0].start.strftime('%-d %b') }}{% else %}Parties &amp; gatherings{% endif %}</span>
     </a>

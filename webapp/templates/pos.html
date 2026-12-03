@@ -14,44 +14,65 @@
   <h2>🔒 {{ place.name or 'This till' }}</h2>
   <p>Only the crew here use the till{% if crew %}: <b>{{ crew | map(attribute='name') | join(', ') }}</b>{% endif %}.</p>
   <p class="muted">Ask one of them to add you to the crew (on the map, in this place's panel).</p>
-  <a class="btn btn-primary" href="{{ back }}">Back to the map</a>
+  <a class="btn btn-primary" href="{{ back }}">All tills</a> <a class="btn btn-ghost" href="{{ map_url }}">On the map</a>
 </div>
 {% else %}
 <div class="pos" id="pos" data-api="{{ api }}" data-back="{{ back }}" data-csv="{{ url_for('pos_csv', fid=place.id) }}"
      data-place-api="/api/places/{{ place.id }}">
   <header class="pos-top">
-    <a class="pos-icon-btn" href="{{ back }}" title="Leave the till" aria-label="Leave the till">
+    <a class="pos-icon-btn" href="{{ back }}" title="All tills" aria-label="All tills">
       <svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
     <button type="button" class="pos-where" id="pos-where" title="Which till is this?">
       <b id="pos-place"></b><small id="pos-terminal"></small></button>
+    <button type="button" class="pos-queue" id="pos-queue" hidden title="Sales waiting to be sent">⏳ <span id="pos-queue-n">0</span></button>
     <button type="button" class="pos-status" id="pos-status"></button>
-    <button type="button" class="pos-icon-btn" id="pos-tabs-btn" title="Open tabs" aria-label="Open tabs">
+    <button type="button" class="pos-icon-btn" id="pos-tabs-btn" title="Open tabs (T)" aria-label="Open tabs">
       <svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><span class="pos-badge" id="pos-tabs-n" hidden></span></button>
-    <button type="button" class="pos-icon-btn" id="pos-menu-btn" title="Sales, menu and tills" aria-label="Sales, menu and tills">
+    <button type="button" class="pos-icon-btn" id="pos-menu-btn" title="Sales, menu, payments and tills" aria-label="Sales, menu, payments and tills">
       <svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </header>
 
-  <nav class="pos-sections" id="pos-sections" aria-label="Sections"></nav>
+  <div class="pos-bar">
+    <nav class="pos-sections" id="pos-sections" aria-label="Sections"></nav>
+    <div class="pos-tools">
+      <label class="pos-search" id="pos-search-wrap" hidden><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        <input type="search" id="pos-search" placeholder="Find" aria-label="Find an item (/)" autocomplete="off" enterkeyhint="done"></label>
+      <button type="button" class="pos-mult" id="pos-mult" title="How many of the next item (or type 2-9)" aria-label="How many of the next item">×1</button>
+    </div>
+  </div>
+  <div class="pos-mults" id="pos-mults" hidden>
+    {% for n in [2, 3, 4, 5, 6, 10, 12, 20] %}<button type="button" data-mult="{{ n }}">×{{ n }}</button>{% endfor %}
+  </div>
   <section class="pos-grid" id="pos-grid" aria-label="Menu"></section>
 
   <aside class="pos-order" id="pos-order" aria-label="The order">
-    <button type="button" class="pos-order-peek" id="pos-peek"><span id="pos-peek-text">Nothing yet</span><b id="pos-peek-total"></b></button>
+    <div class="pos-peek">
+      <button type="button" class="pos-peek-open" id="pos-peek"><span id="pos-peek-text">Tap items to sell</span><b id="pos-peek-total"></b></button>
+      <button type="button" class="pos-quick-pay is-cash" data-quick="cash">💵 Cash</button>
+      <button type="button" class="pos-quick-pay is-card" data-quick="card">💳 Card</button>
+    </div>
     <div class="pos-order-body">
       <div class="pos-order-head">
         <h2 id="pos-order-title">New order</h2>
+        <button type="button" class="pos-chip" id="pos-undo" title="Undo the last tap (Backspace)">↶ Undo</button>
         <button type="button" class="pos-chip" id="pos-member">👤 Member</button>
-        <button type="button" class="pos-chip" id="pos-discount">% Discount</button>
+        <button type="button" class="pos-chip" id="pos-discount">%</button>
       </div>
       <ul class="pos-lines" id="pos-lines"></ul>
       <div class="pos-totals" id="pos-totals"></div>
+      <div class="pos-pay-row">
+        <button type="button" class="pos-big-pay is-cash" data-quick="cash" title="Cash (Enter)"><span>💵</span>Cash</button>
+        <button type="button" class="pos-big-pay is-card" data-quick="card" title="Card on your card machine (K)"><span>💳</span>Card</button>
+        <button type="button" class="pos-big-pay is-more" id="pos-pay" title="Tokens, wallet, QR code, other"><span>⋯</span>More</button>
+      </div>
       <div class="pos-order-actions">
         <button type="button" class="btn btn-ghost" id="pos-clear">Clear</button>
         <button type="button" class="btn btn-ghost" id="pos-keep">Keep as tab</button>
-        <button type="button" class="btn btn-primary pos-pay" id="pos-pay">Pay</button>
       </div>
     </div>
   </aside>
 
+  <div class="pos-paid" id="pos-paid" hidden role="status" aria-live="assertive"></div>
   <div class="pos-dialog-back" id="pos-dialog-back" hidden></div>
   <div class="pos-dialog" id="pos-dialog" role="dialog" aria-modal="true" hidden>
     <button type="button" class="pos-dialog-close" id="pos-dialog-close" aria-label="Close">

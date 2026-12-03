@@ -40,7 +40,8 @@ other pages redirect to `/login?why=members`.
 | GET | `/map/control` | The control room for the garden map's places (venues, farm stand, storage) |
 | GET | `/events/<id>/map` | An event's map (`?place=ID` opens a place's panel) |
 | GET | `/events/<id>/control` | The event's control room: every point of sale and service live, alerts, the supplies board |
-| GET | `/pos/<id>` | POS mode: the till of one point of sale (the crew, the admin, or anyone while it has no crew) |
+| GET/POST | `/pos` | Tills: every till you can sell at (members); POST `name`, `preset` (or empty), `where` (an event's id, or empty for the garden) makes a new till in one step and opens it with `?new=1` |
+| GET | `/pos/<id>` | POS mode: the till of one point of sale (the crew, the admin, or anyone while it has no crew); `?new=1` shows the first-time tips |
 | GET | `/map/export.geojson` | Download the whole garden map as a GeoJSON file |
 | GET | `/assets` | Plants: 3D garden + table with a picture of each plant |
 | GET | `/assets/<id>` | One plant: 3D model (tap a stage to see it), full history |
@@ -189,7 +190,7 @@ Prices always come from the menu on the server; amounts are in cents.
 |---|---|---|
 | GET | `/api/pos/<id>` | The till: place, menu items, `terminals`, open `tabs`, today's `summary`, payment `methods`, `presets` |
 | POST | `/api/pos/<id>/terminals` | Add a till `{"name"}`; `/terminals/<tid>/delete` removes one |
-| POST | `/api/pos/<id>/orders` | `{"lines": [{"item_id", "qty"}], "action": "keep" \| "pay", "method": "cash" \| "card" \| "tokens" \| "other", "given" (cash), "id" (a tab), "terminal_id", "label", "customer_id", "discount_pct", "note"}` → `{"order", "state"}` |
+| POST | `/api/pos/<id>/orders` | `{"lines": [{"item_id", "qty"}], "action": "keep" \| "pay", "method": "cash" \| "card" \| "tokens" \| "other", "given" (cash), "id" (a tab), "terminal_id", "label", "customer_id", "discount_pct", "note", "custom": [{"name", "price"}] (typed-in amounts, up to 20), "client_ref" (the device's id for this sale: sending it again returns the same order, never a second sale), "at" (when a sale made offline happened, local time, up to 2 days back)}` → `{"order", "state"}` |
 | GET | `/api/pos/<id>/orders/<oid>` | One order with its lines (a receipt, or a tab to carry on) |
 | POST | `/api/pos/<id>/orders/<oid>/void` | Void a sale or drop a tab `{"reason"}`; the stock comes back |
 | GET | `/api/pos/<id>/members?q=` | Heroes to put on an order, with their visits and spend here |

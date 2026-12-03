@@ -1,5 +1,28 @@
 # Changelog
 
+## A faster till that sets itself up
+
+- **🧾 Tills** on the home page lists every till you can sell at, with how
+  each is doing and today's sales. **+ Set up a new till** makes one in one
+  step: a name, a starter menu and where it is. It opens ready to sell,
+  with you as its crew and its pin on the map.
+- **Sell in three taps**: tap the items, then **💵 Cash** or **💳 Card**.
+  Cash offers **Exact** and the notes they might hand over, and the change
+  shows in big numbers on a "paid" screen. The till is then ready for the
+  next customer by itself. On a phone, Cash and Card sit on the order bar
+  at the bottom.
+- **×2 to ×20** (or a number key) for several of the same, **↶ Undo** for
+  the last tap, **Find** for long menus, and **＋ Amount** with a number pad
+  for anything not on the menu. Items get a picture by their name and
+  sections get colours.
+- **Keyboard** on a computer: Enter for cash, K for card, 2-9 for how many,
+  Backspace to undo, / to find, T for tabs.
+- **Works without a connection**: cash and card sales are kept on the
+  device and sent by themselves when it's back, with the time they were
+  made. A sale sent twice is only ever counted once.
+- **First-time tips** show how it works in three short steps (☰ › How it
+  works shows them again).
+
 ## Surprises on the farm, and a sky that holds at full zoom-out
 
 - **The sky no longer breaks when you zoom all the way out.** The sky, the
