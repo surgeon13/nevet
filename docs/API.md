@@ -249,6 +249,14 @@ squares are `"x,y"` from Red's (or white's) bottom left, a piece is `[seat, type
 | GET | `/api/tables/<id>?v=<version>` | The table as the asking player sees it (`board`, `turn`, `check`, `seats`, `mine`, `legal` on your turn, `history`, `result`); `{"v", "same": true}` when nothing changed since that version |
 | POST | `/api/tables/<id>` | `{"action": "sit" \| "leave", "seat"}`, `{"action": "move", "from": "x,y", "to": "x,y", "promo": "Q"}`, `{"action": "resign"}`, `{"action": "draw", "answer": "offer" \| "accept" \| "decline"}`, `{"action": "undo"}` (one device), `{"action": "cancel"}` (who made it, before it starts) |
 | GET | `/api/tables/live` | The two-player game moved most recently in the last hour (`id`, `board`, `moves`), for the 3D farm's chess table |
+| GET | `/games/<id>/screen` | Texas Hold'em: the table screen (never anyone's own cards before the showdown) |
+
+Texas Hold'em (`holdem.py`): POST `/games` with `game=holdem` (`sit`: a seat, or empty to set up from the screen;
+admins: `action=cards_mode`, `cards_mode` = `all` / `adults` / `off`). On `/api/tables/<id>`: `{"action": "start"}`
+(two or more seated), `"fold"`, `"check"`, `"call"`, `{"action": "raise", "amount": <your whole bet this round>}`,
+`"allin"`, `"next"` (the next hand), `"fold_for"` (whoever set it up, after 45 s), `"leave"`. GET `?screen=1` is the
+table screen's view. A player's view adds `hand`, `hint` and `options` (`check`, `call`, `min_to`, `max_to`); the
+cards of others appear only under `shown` at the showdown.
 
 ### Payments: providers and the public pages (`payments.py`, [PAYMENTS.md](PAYMENTS.md))
 

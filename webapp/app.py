@@ -2316,6 +2316,13 @@ def games_page():
     if g.viewer:
         return redirect(url_for("login", why="members", next=url_for("games_page")))
     error = None
+    if request.method == "POST" and request.form.get("action") == "cards_mode":
+        if not g.user["is_admin"]:
+            abort(403)
+        if request.form.get("cards_mode") in tables.CARDS_MODES:
+            farm_db.set_setting("cards_mode", request.form.get("cards_mode"))
+            logger.info("%s set card games to %s", g.user["name"], request.form.get("cards_mode"))
+        return redirect(url_for("games_page"))
     if request.method == "POST":
         try:
             tid = tables.create(request.form.get("game"), request.form.get("mode"), g.user["id"], request.form.get("sit") or None)
@@ -2323,9 +2330,12 @@ def games_page():
             error = str(e)
         else:
             logger.info("%s set up a %s table", g.user["name"], request.form.get("game"))
+            if request.form.get("game") == "holdem" and not request.form.get("sit"):
+                return redirect(url_for("table_screen", tid=tid))            # (set up from the screen in the middle)
             return redirect(url_for("table_page", tid=tid))
     return render_template("games.html", lobby=tables.lobby(g.user["id"]), games=tables.GAMES, modes=tables.MODES, error=error,
-                           record=tables.record(g.user["id"]))
+                           record=tables.record(g.user["id"]), cards=tables.can_play_cards(g.user["id"]), cards_mode=tables.cards_mode(),
+                           cards_modes=tables.CARDS_MODES)
 
 
 @app.route("/games/<int:tid>")
@@ -2335,10 +2345,31 @@ def table_page(tid):
     t = tables.get(tid)
     if not t:
         abort(404)
+    if t["game"] == "holdem":
+        return _cards_page(t, screen=False)
     return render_template("table.html", t=t, view=tables.view(t, g.user["id"]), info=tables.GAMES[t["game"]],
                            catalog=heroes.catalog(), link=kiosk.reachable_root(request.url_root) + url_for("table_page", tid=tid),
                            qr_svg=qr.svg(qr.encode(kiosk.reachable_root(request.url_root) + url_for("table_page", tid=tid)), quiet=2, scale=4,
                                          title="Join this game"))
+
+
+def _cards_page(t, screen):
+    link = kiosk.reachable_root(request.url_root) + url_for("table_page", tid=t["id"])
+    return render_template("holdem.html", t=t, view=tables.view(t, g.user["id"], screen=screen), info=tables.GAMES["holdem"],
+                           screen=screen, catalog=heroes.catalog(), link=link,
+                           qr_svg=qr.svg(qr.encode(link), quiet=2, scale=4, title="Join this table"))
+
+
+@app.route("/games/<int:tid>/screen")
+def table_screen(tid):
+    """Cards: the table itself, for a TV, a tablet or a laptop in the middle: the shared cards, the pot, the players.
+    Never anyone's own cards (until the showdown), even when the one signed in on it is playing too."""
+    if g.viewer:
+        return redirect(url_for("login", why="members", next=url_for("table_screen", tid=tid)))
+    t = tables.get(tid)
+    if not t or t["game"] != "holdem":
+        abort(404)
+    return _cards_page(t, screen=True)
 
 
 @app.route("/api/tables/live")
@@ -2358,28 +2389,31 @@ def api_table(tid):
     t = tables.get(tid)
     if not t:
         return _json_error("No such game.", 404)
+    screen = request.args.get("screen") == "1"
     if request.method == "GET":
         if request.args.get("v", type=int) == t["version"]:
             return jsonify({"v": t["version"], "same": True})
-        return jsonify(tables.view(t, g.user["id"]))
+        return jsonify(tables.view(t, g.user["id"], screen=screen))
     data = request.get_json(silent=True) or {}
     action = data.get("action")
     try:
-        if action == "sit":
+        if action == "start":
+            tables.start(tid, g.user["id"])
+        elif action == "sit":
             tables.take_seat(tid, int(data.get("seat", -1)), g.user["id"])
-        elif action == "leave":
+        elif action == "leave" and t["status"] == "waiting":
             tables.leave_seat(tid, int(data.get("seat", -1)), g.user["id"])
         elif action == "cancel":
             tables.cancel(tid, g.user["id"], g.user["is_admin"])
             return jsonify({"ok": True, "gone": True})
         else:
-            tables.act(tid, g.user["id"], action, data)
+            tables.act(tid, g.user["id"], action, data, is_admin=g.user["is_admin"])
     except (ValueError, TypeError) as e:
         return _json_error(str(e))
     t = tables.get(tid)
-    if t["status"] == "over" and action in ("move", "resign", "draw"):
+    if t["status"] == "over" and t["game"] != "holdem" and action in ("move", "resign", "draw"):
         logger.info("Game %s over: %s", tid, t["state"]["result"].get("how"))
-    return jsonify(tables.view(t, g.user["id"]))
+    return jsonify(tables.view(t, g.user["id"], screen=screen))
 
 
 # ---------- the Nevet network: linked Nevets send and receive, heroes shared across them (network.py) ----------

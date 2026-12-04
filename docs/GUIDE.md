@@ -28,6 +28,7 @@ page on a phone, you can play. Younger players: there's a
 12. [XP and levels](#xp-and-levels)
 13. [Powers and game stats](#powers-and-game-stats)
 14. [The games corner: chess](#the-games-corner-chess)
+    - [Texas Hold'em](#texas-holdem)
 15. [Small questions](#small-questions)
 
 ## Just looking around
@@ -820,6 +821,37 @@ work): they give wins, shown on the Games page.
   capture or a pawn move).
 - **On the 3D farm**: the chess table in the play park shows the game being
   played now, piece by piece. Tap it to play.
+
+### Texas Hold'em
+
+Two to eight players, with **play chips only**: they're never connected to
+wallets, payments or the tills, and can't be bought, sold or cashed out.
+(Playing for money would be gambling; this is a card game.)
+
+1. On **Games**, **Set up a table and sit** (or **Set up a table only**, on
+   the screen in the middle).
+2. Put the **📺 table screen** on a TV, a tablet or a laptop everyone can
+   see. It shows the shared cards, the pot, everyone's chips and whose turn
+   it is, and never anyone's own cards until the showdown, even if the one
+   signed in on it is playing too.
+3. Everyone opens Games on their own phone (or scans the QR code) and taps
+   **Sit here**, then someone taps **Deal the first hand**.
+4. On your phone, **hold your cards** to see them (and what you have, like
+   "Pair of Kings"); let go and they turn over again. On your turn: **Fold**,
+   **Check** or **Call**, or **Raise** (Min, ½ pot, Pot, All in, or the
+   slider). The phone buzzes when it's your turn.
+5. After each hand the table screen deals the next one by itself after a
+   few seconds (or tap **Deal the next hand**).
+
+Everyone starts with 1,000 chips; the blinds are 10 and 20 and double every
+12 hands. The station shuffles and deals, so nobody can peek or cheat, and
+works out side pots when someone goes all in. Whoever runs out of chips is
+out; the last one with chips wins. If a player walks away, whoever set up
+the table can **fold for them** after 45 seconds.
+
+Admins choose who can play card games, at the bottom of the Games page:
+**everyone**, **grown-ups only** (heroes nobody is a parent of in Family),
+or **off**.
 
 ## XP, levels and leaderboards
 

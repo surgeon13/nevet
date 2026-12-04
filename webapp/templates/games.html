@@ -2,7 +2,7 @@
 {% block title %}Nevet — Games{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='chess.css') }}">{% endblock %}
 {% block content %}
-{% macro seats_line(t) %}{% for s in t.seats %}<span class="gm-seat gm-{{ s.color | lower }}">{{ s.who or 'free' }}{% if s.result == 'win' %} 🏆{% endif %}</span>{% endfor %}{% endmacro %}
+{% macro seats_line(t) %}{% for s in t.seats %}<span class="gm-seat gm-{{ s.color | lower | replace(' ', '-') }}">{{ s.who or 'free' }}{% if s.result == 'win' %} 🏆{% endif %}</span>{% endfor %}{% endmacro %}
 <div class="page-head">
   <h2>🎲 Games corner</h2>
   <p class="muted">Play chess with other heroes on this Nevet: each on your own phone, or together on one tablet.
@@ -32,7 +32,27 @@
       <button class="btn btn-ghost" name="sit" value="all" title="Everyone takes turns on this device">All of us, one device</button>
     </div>
   </form>
+  {% if cards %}
+  <form method="post" class="panel gm-card">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="game" value="holdem">
+    <h3><span aria-hidden="true">🃏</span> Texas Hold'em</h3>
+    <p class="muted">Two to eight players, <b>play chips only</b> (never real money). Your two cards on your own phone;
+      one screen in the middle (a TV, a tablet or a laptop) is the table.</p>
+    <div class="gm-buttons">
+      <button class="btn btn-primary" name="sit" value="0">Set up a table and sit</button>
+      <button class="btn btn-ghost" name="sit" value="" title="Set it up from the screen in the middle, without playing">Set up a table only</button>
+    </div>
+  </form>
+  {% endif %}
 </div>
+{% if current_user.is_admin %}
+<form method="post" class="gm-admin">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="cards_mode">
+  <label>Card games with chips:
+    <select name="cards_mode" onchange="this.form.submit()">{% for id, label in cards_modes.items() %}<option value="{{ id }}" {% if id == cards_mode %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <noscript><button class="btn btn-ghost btn-small">Save</button></noscript>
+</form>
+{% endif %}
 
 {% if lobby.playing %}
 <section class="panel gm-list">

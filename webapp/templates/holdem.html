@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Nevet — Texas Hold'em{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf_token() }}">
+{% if screen %}<script>document.documentElement.classList.add('pos-mode');</script><link rel="stylesheet" href="{{ url_for('static', filename='pos.css') }}">{% endif %}
+<link rel="stylesheet" href="{{ url_for('static', filename='chess.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='cards.css') }}">{% endblock %}
+{% block main_attrs %}{% if screen %} class="pos-main"{% endif %}{% endblock %}
+{% block fab %}{% endblock %}
+{% block content %}
+<div class="hd{% if screen %} hd-screen{% endif %}" id="hd" data-api="{{ url_for('api_table', tid=t.id) }}" data-screen="{{ 1 if screen else 0 }}">
+  <div class="hd-head">
+    <a class="btn btn-ghost btn-small" href="{{ url_for('games_page') }}">‹ Games</a>
+    <h2>🃏 Texas Hold'em <small>play chips</small></h2>
+    {% if screen %}<a class="btn btn-ghost btn-small" href="{{ url_for('table_page', tid=t.id) }}">My cards</a>
+    {% else %}<a class="btn btn-ghost btn-small" href="{{ url_for('table_screen', tid=t.id) }}" title="Open this on a TV, a tablet or a laptop in the middle">📺 Table screen</a>{% endif %}
+  </div>
+  <p class="hd-status" id="hd-status" role="status" aria-live="polite"></p>
+  <div id="hd-body"></div>
+  <div class="hd-join" id="hd-join" hidden>
+    <div class="cg-qr">{{ qr_svg | safe }}</div>
+    <p>Players scan this (or open <b>Games</b>) on their own phone and tap <b>Sit here</b>. {% if not screen %}Put the
+      <a href="{{ url_for('table_screen', tid=t.id) }}">table screen</a> on a TV, tablet or laptop everyone can see.{% endif %}</p>
+  </div>
+  <div class="pos-toast" id="hd-toast" hidden role="status"></div>
+</div>
+<script>window.NEVET_TABLE = {{ view | tojson }}; window.NEVET_CATALOG = {{ catalog | tojson }};</script>
+<script src="{{ url_for('static', filename='js/three.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/nevet3d.js') }}"></script>
+<script src="{{ url_for('static', filename='js/hero3d.js') }}"></script>
+<script src="{{ url_for('static', filename='js/holdem.js') }}"></script>
+{% endblock %}

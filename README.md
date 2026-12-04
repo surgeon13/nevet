@@ -84,7 +84,8 @@ in one go.
 - ♟️ **Games corner**: chess between heroes, each on their own phone or
   together on one tablet: two players, or four on a cross-shaped board (in
   teams or free-for-all), with every rule kept on the station and a live
-  chess table on the 3D farm.
+  chess table on the 3D farm. 🃏 **Texas Hold'em** with play chips: your
+  cards on your phone, one screen in the middle is the table.
 - 🌍 **The Nevet network**: link Nevets anywhere with an invite code; they
   send and receive by themselves (even from behind home WiFi, or through a
   Nevet both link to), and heroes who choose to share stay up to date on

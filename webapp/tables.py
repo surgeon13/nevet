@@ -1,4 +1,4 @@
-"""Game tables: the games corner's chess (and later card) tables, where heroes play each other.
+"""Game tables: the games corner's chess and card tables, where heroes play each other.
 
 A table is one game: which game, its seats and who sits in them, and the game's state (chess.py keeps the rules).
 It waits until every seat is taken, then starts. Members sit at a table on their own phone (or the same person takes
@@ -14,11 +14,16 @@ from datetime import datetime, timedelta
 
 import chess
 import farm_db
+import holdem
 
 GAMES = {
     "chess": {"name": "Chess", "emoji": "♟️", "seats": 2, "about": "Two players, the usual rules."},
     "chess4": {"name": "Chess for four", "emoji": "♞", "seats": 4, "about": "Four players on a cross-shaped board: in teams, or everyone for themselves."},
+    "holdem": {"name": "Texas Hold'em", "emoji": "🃏", "seats": 8, "min": 2, "cards": True,
+               "about": "Two to eight players, play chips only. Your cards on your phone; one screen is the table."},
 }
+CARDS_MODES = {"all": "Everyone", "adults": "Grown-ups only (not anyone's child in Family)", "off": "Off"}
+WAIT_S = 45                 # a player who hasn't moved for this long can be folded for by whoever set up the table
 MODES = {"teams": "Teams: Red and Yellow against Blue and Green", "ffa": "Free-for-all: points for every piece taken"}
 STALE_DAYS = 2              # a table nobody touched for this long, still waiting for players, is cleared away
 _lock = threading.Lock()
@@ -29,18 +34,44 @@ def _now():
 
 
 def _seat_names(game):
+    if game == "holdem":
+        return [f"Seat {i + 1}" for i in range(GAMES[game]["seats"])]
     return [s["name"] for s in chess.seats(game)]
+
+
+def cards_mode():
+    m = farm_db.get_setting("cards_mode") or "all"
+    return m if m in CARDS_MODES else "all"
+
+
+def can_play_cards(user_id):
+    """Card games: on for everyone, for grown-ups only (heroes nobody is a parent of in Family), or off."""
+    m = cards_mode()
+    if m == "off":
+        return False
+    if m == "adults":
+        conn = farm_db.get_conn()
+        child = conn.execute("SELECT 1 FROM relationships WHERE b_id = ? AND kind = 'parent' AND status = 'accepted'", (user_id,)).fetchone()
+        conn.close()
+        return not child
+    return True
 
 
 def create(game, mode, user_id, sit=None):
     """A new table. sit: a seat number to take, or "all" (one device, everyone takes turns)."""
     if game not in GAMES:
         raise ValueError("No such game.")
-    st = chess.new(game, mode)
+    if game == "holdem":
+        if not can_play_cards(user_id):
+            raise ValueError("Card games are off here." if cards_mode() == "off" else "Card games here are for grown-ups.")
+        st, sit = {"street": "lobby"}, (None if sit == "all" else sit)
+        mode = "chips"
+    else:
+        st = chess.new(game, mode)
     conn = farm_db.get_conn()
     cur = conn.execute("INSERT INTO game_tables (game, mode, status, created_by, created_at, updated_at, version, state, seats, code) "
                        "VALUES (?, ?, 'waiting', ?, ?, ?, 1, ?, ?, ?)",
-                       (game, st["mode"], user_id, _now(), _now(), json.dumps(st), GAMES[game]["seats"], secrets.token_hex(3)))
+                       (game, st.get("mode", mode), user_id, _now(), _now(), json.dumps(st), GAMES[game]["seats"], secrets.token_hex(3)))
     tid = cur.lastrowid
     conn.commit()
     conn.close()
@@ -98,8 +129,15 @@ def take_seat(tid, seat, user_id):
         if conn.execute("SELECT 1 FROM game_seats WHERE table_id = ? AND seat = ?", (tid, seat)).fetchone():
             conn.close()
             raise ValueError("Someone is already sitting there.")
+        if t["game"] == "holdem":
+            if conn.execute("SELECT 1 FROM game_seats WHERE table_id = ? AND grower_id = ?", (tid, user_id)).fetchone():
+                conn.close()
+                raise ValueError("One seat each: your cards are yours.")
+            if not can_play_cards(user_id):
+                conn.close()
+                raise ValueError("Card games here are for grown-ups.")
         conn.execute("INSERT INTO game_seats (table_id, seat, grower_id, joined_at) VALUES (?, ?, ?, ?)", (tid, seat, user_id, _now()))
-        full = conn.execute("SELECT COUNT(*) FROM game_seats WHERE table_id = ?", (tid,)).fetchone()[0] >= t["seats"]
+        full = t["game"] != "holdem" and conn.execute("SELECT COUNT(*) FROM game_seats WHERE table_id = ?", (tid,)).fetchone()[0] >= t["seats"]
         _bump(conn, tid, status="playing" if full else None)
         conn.commit()
         conn.close()
@@ -136,8 +174,54 @@ def my_seats(t, user_id):
     return [r["seat"] for r in t["seat_rows"] if r["grower_id"] == user_id]
 
 
-def act(tid, user_id, action, data):
-    """A player's move, resignation or draw answer. Returns the table. Raises ValueError."""
+def start(tid, user_id):
+    """Cards: deal the first hand, once at least two are sitting (any of them, or whoever set up the table)."""
+    with _lock:
+        t = get(tid)
+        if not t or t["game"] != "holdem" or t["status"] != "waiting":
+            raise ValueError("That game has already started.")
+        if len(t["seat_rows"]) < GAMES["holdem"]["min"]:
+            raise ValueError("Wait for at least one more player.")
+        if t["created_by"] != user_id and not my_seats(t, user_id):
+            raise ValueError("Only a player can start it.")
+        st = holdem.start_hand(holdem.new([r["seat"] for r in t["seat_rows"]]))
+        conn = farm_db.get_conn()
+        _bump(conn, tid, st, status="playing")
+        conn.commit()
+        conn.close()
+        return get(tid)
+
+
+def _act_cards(t, user_id, action, data, is_admin=False):
+    st = t["state"]
+    mine = my_seats(t, user_id)
+    data = data if isinstance(data, dict) else {}
+    if action in ("fold", "check", "call", "raise", "allin"):
+        if not mine:
+            raise ValueError("You aren't playing in this game.")
+        return holdem.act(st, mine[0], action, data.get("amount"))
+    if action == "next":
+        if not mine and t["created_by"] != user_id:
+            raise ValueError("Only a player can deal the next hand.")
+        return holdem.start_hand(st)
+    if action == "fold_for":
+        if t["created_by"] != user_id and not is_admin:
+            raise ValueError("Only whoever set up the table can do that.")
+        if st["turn"] is None:
+            raise ValueError("Nobody is to play.")
+        waited = (datetime.now() - datetime.fromisoformat(st["at"])).total_seconds()
+        if waited < WAIT_S:
+            raise ValueError(f"Give them {int(WAIT_S - waited)} more seconds.")
+        return holdem.fold_for(st, st["players"][st["turn"]]["seat"])
+    if action == "leave":
+        if not mine:
+            raise ValueError("You aren't playing in this game.")
+        return holdem.leave(st, mine[0])
+    raise ValueError("Unknown action.")
+
+
+def act(tid, user_id, action, data, is_admin=False):
+    """A player's move, resignation or draw answer (chess), or turn (cards). Returns the table. Raises ValueError."""
     with _lock:
         t = get(tid)
         if not t:
@@ -146,6 +230,19 @@ def act(tid, user_id, action, data):
             raise ValueError("The game isn't on." if t["status"] == "waiting" else "The game is over.")
         mine = my_seats(t, user_id)
         st = t["state"]
+        if t["game"] == "holdem":
+            st = _act_cards(t, user_id, action, data, is_admin)
+            conn = farm_db.get_conn()
+            over = st["winner"] is not None
+            _bump(conn, tid, st, status="over" if over else None, ended=over)
+            if over:
+                for row in t["seat_rows"]:
+                    conn.execute("UPDATE game_seats SET result = ?, points = ? WHERE table_id = ? AND seat = ?",
+                                 ("win" if row["seat"] == st["winner"] else "loss",
+                                  next((p["chips"] for p in st["players"] if p["seat"] == row["seat"]), 0), tid, row["seat"]))
+            conn.commit()
+            conn.close()
+            return get(tid)
         if action == "move":
             if st["turn"] not in mine:
                 raise ValueError("It isn't your turn.")
@@ -208,9 +305,13 @@ def lobby(user_id=None):
                              "WHERE s.table_id = ? ORDER BY s.seat", (r["id"],)).fetchall()
         st = json.loads(r["state"])
         names = _seat_names(r["game"])
+        if r["game"] == "holdem":
+            st = {"moves": st.get("hand_no", 0), "turn": st["players"][st["turn"]]["seat"] if st.get("turn") is not None else None,
+                  "result": {"winners": [st["winner"]], "how": "the last one with chips", "draw": False} if st.get("winner") is not None else None}
         item = {"id": r["id"], "game": r["game"], "info": GAMES[r["game"]], "mode": r["mode"], "status": r["status"],
                 "seats": [{"seat": i, "color": names[i], "who": next((s["name"] for s in seats if s["seat"] == i), None),
-                           "result": next((s["result"] for s in seats if s["seat"] == i), None)} for i in range(r["seats"])],
+                           "result": next((s["result"] for s in seats if s["seat"] == i), None)} for i in range(r["seats"])
+                          if r["game"] != "holdem" or any(s["seat"] == i for s in seats)],
                 "moves": st.get("moves", 0), "updated": r["updated_at"], "result": st.get("result"),
                 "mine": any(s["grower_id"] == user_id for s in seats),
                 "my_turn": r["status"] == "playing" and any(s["grower_id"] == user_id and s["seat"] == st["turn"] for s in seats)}
@@ -258,8 +359,11 @@ def record(grower_id):
     return list(out.values())
 
 
-def view(t, user_id):
-    """What a phone needs to show a table: the board, the seats, whose turn, and (on your turn) your legal moves."""
+def view(t, user_id, screen=False):
+    """What a phone needs to show a table: the board, the seats, whose turn, and (on your turn) your legal moves.
+    Cards: a player's own two cards only; the table screen (screen=True) never gets anyone's."""
+    if t["game"] == "holdem":
+        return _view_cards(t, user_id, screen)
     st = t["state"]
     names = _seat_names(t["game"])
     mine = my_seats(t, user_id)
@@ -278,3 +382,17 @@ def view(t, user_id):
             "legal": chess.legal_moves(st) if t["status"] == "playing" and st["turn"] in mine else [],
             "holes": [[x, y] for x in range(chess.VARIANTS[t["game"]]["size"]) for y in range(chess.VARIANTS[t["game"]]["size"])
                       if not chess.valid(t["game"], x, y)]}
+
+
+def _view_cards(t, user_id, screen):
+    st = t["state"]
+    mine = my_seats(t, user_id)
+    seats = [{"seat": r["seat"], "who": r["name"], "hero": r["grower_id"], "result": r["result"],
+              "appearance": json.loads(r["appearance"]) if r["appearance"] else None} for r in t["seat_rows"]]
+    out = {"id": t["id"], "game": "holdem", "status": t["status"], "version": t["version"], "seats": seats, "mine": mine,
+           "creator": t["created_by"] == user_id, "screen": screen, "wait_s": WAIT_S, "max": GAMES["holdem"]["seats"]}
+    if t["status"] == "waiting":
+        out["table"] = None
+        return out
+    out["table"] = holdem.public(st) if screen or not mine else holdem.private(st, mine[0])
+    return out

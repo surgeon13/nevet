@@ -335,6 +335,59 @@ def test_chess_between_two_phones(server):
         browser.close()
 
 
+def test_holdem_phones_and_the_table_screen(server):
+    """Texas Hold'em in real browsers: two phones and the table screen. Your cards show only while you hold them, the
+    screen never has anyone's cards before the showdown, and a hand plays through to it."""
+    import tables
+    from conftest import SEED
+    tid = tables.create("holdem", None, SEED["ids"]["Michael"], 0)
+    tables.take_seat(tid, 1, SEED["ids"]["Dana"])
+    tables.start(tid, SEED["ids"]["Michael"])
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(args=GL)
+        errors = []
+
+        def open_as(who, path, w=390):
+            ctx = browser.new_context(viewport={"width": w, "height": 800}, has_touch=True)
+            pg = ctx.new_page()
+            pg.on("pageerror", lambda e: errors.append(str(e)))
+            pg.goto(server + "/login")
+            pg.fill("input[name=name]", who) if pg.locator("input[name=name]").is_visible() else \
+                pg.locator(f".picker-hero[data-name='{who}']").first.click()
+            pg.fill("input[name=password]", PASSWORD)
+            pg.locator("button[type=submit]").first.click()
+            pg.wait_for_url(lambda u: "/login" not in u)
+            pg.goto(server + path)
+            pg.wait_for_selector("#hd-status")
+            return pg
+
+        mike, dana = open_as("Michael", f"/games/{tid}"), open_as("Dana", f"/games/{tid}")
+        screen = open_as("Michael", f"/games/{tid}/screen", 1200)
+        hands = {seat: p["hand"] for seat, p in ((p["seat"], p) for p in tables.get(tid)["state"]["players"])}
+        html = screen.content()
+        assert not any(f'"{c}"' in html for c in hands[0] + hands[1])            # not even in the page's data
+        assert screen.locator(".hd-felt .card.back").count() == 4               # two backs each, no faces
+        assert not mike.is_visible("#hd-hand .faces .card")                     # hidden until held
+        box = mike.locator("#hd-hand").bounding_box()
+        mike.mouse.move(box["x"] + 30, box["y"] + 30)
+        mike.mouse.down()
+        assert mike.is_visible("#hd-hand .faces .card")
+        mike.mouse.up()
+        assert not mike.is_visible("#hd-hand .faces .card")
+        for _ in range(12):                                                     # call and check to the showdown
+            st = tables.get(tid)["state"]
+            if st["street"] == "showdown":
+                break
+            pg = mike if st["players"][st["turn"]]["seat"] == 0 else dana
+            pg.wait_for_selector(".hd-act.call, .hd-act.check", timeout=8000)
+            pg.locator(".hd-act.call, .hd-act.check").first.click()
+            pg.wait_for_timeout(250)
+        screen.wait_for_selector(".hd-shown", timeout=8000)                    # the screen shows both hands now
+        assert screen.locator(".hd-felt .hd-board .card:not(.blank)").count() == 5
+        assert not errors, errors
+        browser.close()
+
+
 def test_surprises_play_out(server):
     """The farm's random events: the alien invasion and the zombie cow waves run from start to end without a
     JavaScript error, say so in the banner, and clean up after themselves. ?surprises=0 keeps them away."""

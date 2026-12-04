@@ -1,5 +1,20 @@
 # Changelog
 
+## Texas Hold'em: your cards on your phone, one screen is the table
+
+- **🃏 Texas Hold'em** in the games corner, two to eight players, **play
+  chips only** (never wallets, payments or real money).
+- **The table screen** (a TV, a tablet or a laptop in the middle): the shared
+  cards, the pot, everyone's chips, whose turn, and the showdown. It never
+  gets anyone's own cards before the showdown.
+- **Your phone**: hold your cards to see them (and what you have), Fold,
+  Check, Call or Raise (Min, ½ pot, Pot, All in, a slider). It buzzes on
+  your turn.
+- The station shuffles, deals and keeps the rules: blinds that double every
+  12 hands, minimum raises, side pots for all-ins, splitting ties, the next
+  hand dealt by itself. Fold for a player who walked away.
+- Admins choose who plays card games: everyone, grown-ups only, or nobody.
+
 ## The games corner: chess for two and for four
 
 - **🎲 Games** (home page, the 3D farm's toolbar): set up a table, others
