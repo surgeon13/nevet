@@ -2149,6 +2149,12 @@
   // A football pitch with goals and a scoreboard, swings, a slide, a seesaw, a trampoline, a sandbox with a
   // sandcastle and two kites, between the rows of hedges and trees. (The mud arena is in the middle of the farm.)
   var PLAY_OBST = [];
+  var CHESS3D = { root: [], pieces: null, show: null, game: null, at: -99 };
+  function START_BOARD() {
+    var b = {}, back = 'RNBQKBNR';
+    for (var x = 0; x < 8; x++) { b[x + ',0'] = [0, back[x]]; b[x + ',1'] = [0, 'P']; b[x + ',6'] = [1, 'P']; b[x + ',7'] = [1, back[x]]; }
+    return b;
+  }
   var FB = { c: V(-10.5, 0, 25.5 + PDZ), hx: 7, hz: 4.2, mouth: 1.15, ball: null, v: V(0, 0, 0), score: [0, 0], resetAt: 0, idle: 0,
              kits: ['#e8473c', '#2f7be0'], names: ['Tomatoes', 'Blueberries'], board: null, banner: null, bannerAt: -9 };
   var SWING = { x: 8, z: 20.3 + PDZ, pivot: 2.45, seatY: 0.58, seats: [] };
@@ -2280,6 +2286,40 @@
     scene.add(castle); SANDBOX.castle = castle;
     [[-1.75, 0], [1.75, 0], [0, 1.75]].forEach(function (o) { SANDBOX.seats.push({ kind: 'sandbox', user: null, pos: V(SANDBOX.c.x + o[0], 0, SANDBOX.c.z + o[1]) }); });
     PLAY_OBST.push(['r', SANDBOX.c.x, SANDBOX.c.z, 1.38, 1.38]);
+    // the chess table (the games corner, tables.py): a round table with a board and two stools between the hedge and
+    // the pitch. Its pieces show the game being played now on this Nevet (or the start); tap it to play.
+    (function () {
+      var c = V(-15.6, 0, PLAY.minZ + 2.35), tbl = group([c.x, 0, c.z]);
+      tbl.add(cyl(0.12, 0.2, 0.72, '#7a5233', [0, 0.36, 0], 10));
+      tbl.add(cyl(0.72, 0.72, 0.08, '#b07a44', [0, 0.76, 0], 24));
+      var cv = document.createElement('canvas'); cv.width = cv.height = 128;
+      var g2 = cv.getContext('2d');
+      for (var i = 0; i < 8; i++) for (var j = 0; j < 8; j++) { g2.fillStyle = (i + j) % 2 ? '#87a96b' : '#ece7d3'; g2.fillRect(i * 16, j * 16, 16, 16); }   // (a1 dark)
+      var top = mesh(new THREE.PlaneGeometry(0.96, 0.96), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) }));
+      top.rotation.x = -PI / 2; top.position.set(0, 0.805, 0); tbl.add(top);
+      [-1, 1].forEach(function (sd) { tbl.add(cyl(0.24, 0.2, 0.46, '#8a5f3a', [0, 0.23, sd * 1.15], 10)); });
+      statics.add(outline(tbl));
+      var pieces = group([c.x, 0.81, c.z]);
+      scene.add(pieces);
+      var label = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(textCanvas('♟ Chess: tap to play', { px: 34, bg: '#f3e6c8', color: '#5a3d22', radius: 10, stroke: '#8a5f3a' })), depthTest: false }));
+      label.scale.set(1.9, 0.5, 1); label.position.set(c.x, 1.9, c.z); scene.add(label);
+      tbl.userData.chessTable = true; pieces.userData.chessTable = true; label.userData.chessTable = true;
+      PLAY_OBST.push(['c', c.x, c.z, 1.15]);
+      CHESS3D.root = [tbl, pieces, label]; CHESS3D.pieces = pieces;
+      CHESS3D.show = function (board) {                    // board: {"x,y": [seat, type]} on 8x8 (seat 0 white)
+        while (pieces.children.length) pieces.remove(pieces.children[0]);
+        var cols = ['#f6f1e3', '#333333'], H = { P: 0.07, N: 0.1, B: 0.11, R: 0.09, Q: 0.13, K: 0.14 };
+        Object.keys(board || {}).forEach(function (k) {
+          var xy = k.split(','), p = board[k], col = cols[p[0]] || '#999', h = H[p[1]] || 0.08;
+          var x = (+xy[0] - 3.5) * 0.12, z = (3.5 - +xy[1]) * 0.12;
+          var pc = group([x, 0, z]);
+          pc.add(cyl(0.035, 0.045, h, col, [0, h / 2, 0], 8));
+          pc.add(p[1] === 'K' ? box(0.02, 0.05, 0.02, col, [0, h + 0.025, 0]) : sphere(p[1] === 'P' ? 0.028 : 0.032, col, [0, h + 0.02, 0], null, 8));
+          pieces.add(pc);
+        });
+      };
+      CHESS3D.show(START_BOARD());
+    })();
     // two kites high over the park
     [[17.8, 33.2 + PDZ, '#ff5ea8', 0], [-18.4, 32.8 + PDZ, '#ffd84d', 2.3]].forEach(function (k) {
       var kite = group(), sh = new THREE.Shape();
@@ -3657,6 +3697,16 @@
     GAMES.timing = j.timing; GAMES.tournament = j.tournament || GAMES.tournament;
     GAMES.base = j.now - clockNow();
   }
+  function pollChess() {                              // the chess table in the play park shows the game on now
+    if (!D.chessUrl || !window.fetch || document.hidden) return;
+    fetch(D.chessUrl, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
+      var key = j && j.id ? j.id + ':' + j.moves : 'start';
+      if (key === CHESS3D.key || !CHESS3D.show) return;
+      CHESS3D.key = key; CHESS3D.game = j && j.id ? j.id : null;
+      CHESS3D.show(j && j.board ? j.board : START_BOARD());
+    }, function () {});
+  }
+  if (D.chessUrl) { setTimeout(pollChess, 4000); setInterval(pollChess, 15000); }
   function pollGames(now, mode) {
     if (GAMES.mode !== mode) { GAMES.mode = mode; GAMES.asked = -99; }
     if (GAMES.fixed || !D.gamesUrl || !window.fetch || GAMES.busy || now - GAMES.asked < 8) return;
@@ -5931,6 +5981,10 @@
     down = null;
     var lv = pickBubble(e);
     if (lv) { showLevel(lv); return; }
+    if (CHESS3D.root.length && Nevet3D.pick(e, canvas, camera, CHESS3D.root, 'chessTable')) {   // the chess table: play
+      location.href = CHESS3D.game ? '/games/' + CHESS3D.game : '/games';
+      return;
+    }
     if (VIEW) showLevel(null);
     var hit = Nevet3D.pick(e, canvas, camera, heroes.map(function (h) { return h.root; }), 'heroIndex');
     setFollow(hit ? heroes.filter(function (h) { return h.root === hit; })[0] || null : null);
@@ -6080,6 +6134,7 @@
                kinds: Object.keys(SURPRISES), objects: A ? A.objs.length : 0 };
     },
     surpriseStage: function () { return SUR.active; },
+    chess: function () { return { game: CHESS3D.game, pieces: CHESS3D.pieces ? CHESS3D.pieces.children.length : 0, at: CHESS3D.root[0] ? [CHESS3D.root[0].position.x, CHESS3D.root[0].position.z] : null }; },
     closest: function () {
       var best = Infinity;
       for (var i = 0; i < heroes.length; i++) for (var j = i + 1; j < heroes.length; j++)

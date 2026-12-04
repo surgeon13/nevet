@@ -26,6 +26,8 @@ import places
 import pos
 import kiosk
 import network
+import tables
+import chess
 import qr
 import games
 import tags
@@ -2307,6 +2309,79 @@ def api_pos_payment(fid, pid, action=None):
     return jsonify(out)
 
 
+# ---------- the games corner: chess between players (tables.py, chess.py) ----------
+@app.route("/games", methods=["GET", "POST"])
+def games_page():
+    """Tables waiting for players, games on now (to watch), the latest results, and a new table (POST)."""
+    if g.viewer:
+        return redirect(url_for("login", why="members", next=url_for("games_page")))
+    error = None
+    if request.method == "POST":
+        try:
+            tid = tables.create(request.form.get("game"), request.form.get("mode"), g.user["id"], request.form.get("sit") or None)
+        except ValueError as e:
+            error = str(e)
+        else:
+            logger.info("%s set up a %s table", g.user["name"], request.form.get("game"))
+            return redirect(url_for("table_page", tid=tid))
+    return render_template("games.html", lobby=tables.lobby(g.user["id"]), games=tables.GAMES, modes=tables.MODES, error=error,
+                           record=tables.record(g.user["id"]))
+
+
+@app.route("/games/<int:tid>")
+def table_page(tid):
+    if g.viewer:
+        return redirect(url_for("login", why="members", next=url_for("table_page", tid=tid)))
+    t = tables.get(tid)
+    if not t:
+        abort(404)
+    return render_template("table.html", t=t, view=tables.view(t, g.user["id"]), info=tables.GAMES[t["game"]],
+                           catalog=heroes.catalog(), link=kiosk.reachable_root(request.url_root) + url_for("table_page", tid=tid),
+                           qr_svg=qr.svg(qr.encode(kiosk.reachable_root(request.url_root) + url_for("table_page", tid=tid)), quiet=2, scale=4,
+                                         title="Join this game"))
+
+
+@app.route("/api/tables/live")
+def api_tables_live():
+    """The two-player chess game being played now (the latest moved), for the table on the 3D farm."""
+    if g.viewer:
+        return jsonify({})
+    return jsonify(tables.live() or {})
+
+
+@app.route("/api/tables/<int:tid>", methods=["GET", "POST"])
+def api_table(tid):
+    """GET ?v=<version>: the table (or {"v", "same": true} when nothing changed). POST {"action": sit | leave | move |
+    resign | draw | undo | cancel, ...}."""
+    if g.viewer:
+        return _json_error("Sign in to play.", 403)
+    t = tables.get(tid)
+    if not t:
+        return _json_error("No such game.", 404)
+    if request.method == "GET":
+        if request.args.get("v", type=int) == t["version"]:
+            return jsonify({"v": t["version"], "same": True})
+        return jsonify(tables.view(t, g.user["id"]))
+    data = request.get_json(silent=True) or {}
+    action = data.get("action")
+    try:
+        if action == "sit":
+            tables.take_seat(tid, int(data.get("seat", -1)), g.user["id"])
+        elif action == "leave":
+            tables.leave_seat(tid, int(data.get("seat", -1)), g.user["id"])
+        elif action == "cancel":
+            tables.cancel(tid, g.user["id"], g.user["is_admin"])
+            return jsonify({"ok": True, "gone": True})
+        else:
+            tables.act(tid, g.user["id"], action, data)
+    except (ValueError, TypeError) as e:
+        return _json_error(str(e))
+    t = tables.get(tid)
+    if t["status"] == "over" and action in ("move", "resign", "draw"):
+        logger.info("Game %s over: %s", tid, t["state"]["result"].get("how"))
+    return jsonify(tables.view(t, g.user["id"]))
+
+
 # ---------- the Nevet network: linked Nevets send and receive, heroes shared across them (network.py) ----------
 @app.route("/api/net/sync", methods=["POST"])
 def api_net_sync():
@@ -2866,6 +2941,7 @@ def farm_page():
         "heroes": [{"id": h["id"], "name": h["name"], "level": h["progress"]["level"], "appearance": h["appearance"],
                     "powers": (POWERS.get(h["id"]) or {}).get("powers")} for h in party],
         "gamesUrl": url_for("api_games_now"),
+        "chessUrl": None if g.viewer else url_for("api_tables_live"),        # (the chess table in the play park)
         "more": max(0, len(rows) - FARM_MAX_HEROES),
         "plants": [{"id": p["id"], "name": p["name"], "type": p["type"], "species": p["species"], "stage": p["model_stage"],
                     "dry": numbers["assets"].get(p["id"], {}).get("dry", 0),

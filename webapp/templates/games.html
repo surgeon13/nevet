@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Nevet — Games{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='chess.css') }}">{% endblock %}
+{% block content %}
+{% macro seats_line(t) %}{% for s in t.seats %}<span class="gm-seat gm-{{ s.color | lower }}">{{ s.who or 'free' }}{% if s.result == 'win' %} 🏆{% endif %}</span>{% endfor %}{% endmacro %}
+<div class="page-head">
+  <h2>🎲 Games corner</h2>
+  <p class="muted">Play chess with other heroes on this Nevet: each on your own phone, or together on one tablet.
+    Games never give XP or powers (those come from the garden): they give wins and trophies.</p>
+</div>
+{% if error %}<p class="hero-error" role="alert">{{ error }}</p>{% endif %}
+
+<div class="gm-new">
+  <form method="post" class="panel gm-card">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="game" value="chess">
+    <h3><span aria-hidden="true">♟️</span> Chess</h3>
+    <p class="muted">Two players, the usual rules.</p>
+    <div class="gm-buttons">
+      <button class="btn btn-primary" name="sit" value="0">I'm White</button>
+      <button class="btn btn-primary" name="sit" value="1">I'm Black</button>
+      <button class="btn btn-ghost" name="sit" value="all" title="Both players take turns on this device">Two of us, one device</button>
+    </div>
+  </form>
+  <form method="post" class="panel gm-card">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="game" value="chess4">
+    <h3><span aria-hidden="true">♞</span> Chess for four</h3>
+    <div class="gm-modes">
+      {% for id, label in modes.items() %}<label><input type="radio" name="mode" value="{{ id }}" {% if loop.first %}checked{% endif %}> {{ label }}</label>{% endfor %}
+    </div>
+    <div class="gm-buttons">
+      {% for c in ['Red', 'Blue', 'Yellow', 'Green'] %}<button class="btn btn-primary gm-{{ c | lower }}-btn" name="sit" value="{{ loop.index0 }}">I'm {{ c }}</button>{% endfor %}
+      <button class="btn btn-ghost" name="sit" value="all" title="Everyone takes turns on this device">All of us, one device</button>
+    </div>
+  </form>
+</div>
+
+{% if lobby.playing %}
+<section class="panel gm-list">
+  <h3 class="panel-title">Playing now</h3>
+  <ul>
+    {% for t in lobby.playing %}
+    <li><a href="{{ url_for('table_page', tid=t.id) }}"><b>{{ t.info.emoji }} {{ t.info.name }}{% if t.mode == 'ffa' %} · free-for-all{% elif t.mode == 'teams' %} · teams{% endif %}</b>
+      {% if t.my_turn %}<span class="gm-badge">Your turn!</span>{% endif %}
+      <small>{{ seats_line(t) }} · move {{ t.moves }}</small>
+      <span class="gm-go">{{ 'Play ›' if t.mine else 'Watch ›' }}</span></a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if lobby.waiting %}
+<section class="panel gm-list">
+  <h3 class="panel-title">Waiting for players</h3>
+  <ul>
+    {% for t in lobby.waiting %}
+    <li><a href="{{ url_for('table_page', tid=t.id) }}"><b>{{ t.info.emoji }} {{ t.info.name }}{% if t.mode == 'ffa' %} · free-for-all{% elif t.mode == 'teams' %} · teams{% endif %}</b>
+      <small>{{ seats_line(t) }}</small><span class="gm-go">{{ 'Open ›' if t.mine else 'Join ›' }}</span></a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if lobby.over %}
+<section class="panel gm-list">
+  <h3 class="panel-title">Latest results</h3>
+  <ul>
+    {% for t in lobby.over %}
+    <li><a href="{{ url_for('table_page', tid=t.id) }}"><b>{{ t.info.emoji }} {{ t.info.name }}</b>
+      <small>{{ seats_line(t) }} · {{ 'draw: ' if t.result and t.result.draw }}{{ t.result.how if t.result }}</small><span class="gm-go">See ›</span></a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if record %}
+<section class="panel gm-list">
+  <h3 class="panel-title">Your games</h3>
+  <ul>{% for r in record %}<li><span><b>{{ r.info.emoji }} {{ r.info.name }}</b> <small>{{ r.played }} played · 🏆 {{ r.win }} won · {{ r.draw }} drawn · {{ r.loss }} lost</small></span></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

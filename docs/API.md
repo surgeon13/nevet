@@ -237,6 +237,19 @@ its kiosk page, or answers `403` under `/api/`). The crew can call them too, to 
 | GET | `/api/kiosk/<id>/payments/<pid>` | How it's going: `pending`, `paid` (with `order`: `number`, `total_cents`, `lines`), `failed`, `expired`, `cancelled` |
 | POST | `/api/kiosk/<id>/payments/<pid>/cancel` | The customer gave up: the payment stops and the order is dropped (its stock comes back) |
 
+### The games corner (`tables.py`, `chess.py`)
+
+Members only (visitors get `403` or the sign-in page). A table's `state` is the game's own JSON (`chess.py`):
+squares are `"x,y"` from Red's (or white's) bottom left, a piece is `[seat, type, moved, promoted]`.
+
+| Method | Path | Does |
+|---|---|---|
+| GET, POST | `/games` | The lobby; POST `game` (`chess`, `chess4`), `mode` (`teams`, `ffa`), `sit` (a seat number, or `all` for one device) makes a table |
+| GET | `/games/<id>` | A table: the board, its seats and heroes |
+| GET | `/api/tables/<id>?v=<version>` | The table as the asking player sees it (`board`, `turn`, `check`, `seats`, `mine`, `legal` on your turn, `history`, `result`); `{"v", "same": true}` when nothing changed since that version |
+| POST | `/api/tables/<id>` | `{"action": "sit" \| "leave", "seat"}`, `{"action": "move", "from": "x,y", "to": "x,y", "promo": "Q"}`, `{"action": "resign"}`, `{"action": "draw", "answer": "offer" \| "accept" \| "decline"}`, `{"action": "undo"}` (one device), `{"action": "cancel"}` (who made it, before it starts) |
+| GET | `/api/tables/live` | The two-player game moved most recently in the last hour (`id`, `board`, `moves`), for the 3D farm's chess table |
+
 ### Payments: providers and the public pages (`payments.py`, [PAYMENTS.md](PAYMENTS.md))
 
 | Method | Path | Does |

@@ -41,6 +41,7 @@ def test_farm_runs_every_activity(server):
         page.goto(server + "/farm")
         page.wait_for_function("window.NevetFarm && NevetFarm.heroes && NevetFarm.heroes.length > 0", timeout=60000)
         page.evaluate("NevetFarm.simulate(1)")
+        assert page.evaluate("NevetFarm.chess().pieces") == 32                 # the chess table in the play park
         page.wait_for_timeout(300)
         page.evaluate("NevetFarm.view('village')")                            # (the test farm has an event on, so it opens on that)
         page.wait_for_timeout(300)
@@ -287,6 +288,49 @@ def test_self_service_kiosk(server, monkeypatch):
         page.mouse.up()
         page.click("#ks-leave")
         page.wait_for_url(lambda u: "/login" in u)
+        assert not errors, errors
+        browser.close()
+
+
+def test_chess_between_two_phones(server):
+    """Two heroes play chess, each in their own browser: moves by tapping, the other sees them within a second, and
+    both see the checkmate."""
+    import tables
+    from conftest import SEED
+    tid = tables.create("chess", None, SEED["ids"]["Michael"], 0)
+    tables.take_seat(tid, 1, SEED["ids"]["Dana"])
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(args=GL)
+        pages, errors = {}, []
+        for who in ("Michael", "Dana"):
+            pg = browser.new_page(viewport={"width": 390, "height": 800})
+            pg.on("pageerror", lambda e: errors.append(str(e)))
+            pg.goto(server + "/login")
+            pg.fill("input[name=name]", who) if pg.locator("input[name=name]").is_visible() else \
+                pg.locator(f".picker-hero[data-name='{who}']").first.click()
+            pg.fill("input[name=password]", PASSWORD)
+            pg.locator("button[type=submit]").first.click()
+            pg.wait_for_url(lambda u: "/login" not in u)
+            pg.goto(f"{server}/games/{tid}")
+            pg.wait_for_selector(".sq")
+            pages[who] = pg
+
+        def move(who, a, b):
+            pg = pages[who]
+            k = lambda n: f"{'abcdefgh'.index(n[0])},{int(n[1]) - 1}"
+            pg.wait_for_selector(f".sq.can[data-k='{k(a)}']", timeout=8000)    # (their turn has come)
+            pg.click(f".sq[data-k='{k(a)}']")
+            pg.click(f".sq[data-k='{k(b)}']")
+            pg.wait_for_selector(f".sq[data-k='{k(b)}'] .pc")
+
+        assert "Your move" in pages["Michael"].inner_text("#cg-status")
+        move("Michael", "f2", "f3")
+        move("Dana", "e7", "e5")
+        move("Michael", "g2", "g4")
+        move("Dana", "d8", "h4")
+        for pg in pages.values():
+            pg.wait_for_function("document.getElementById('cg-status').textContent.indexOf('checkmate') >= 0", timeout=8000)
+        assert "Dana" in pages["Michael"].inner_text("#cg-status")
         assert not errors, errors
         browser.close()
 

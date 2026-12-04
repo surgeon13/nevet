@@ -1,5 +1,23 @@
 # Changelog
 
+## The games corner: chess for two and for four
+
+- **🎲 Games** (home page, the 3D farm's toolbar): set up a table, others
+  join from their own phones (or scan its QR code), and the game starts
+  when every seat is taken. Everyone signed in can watch.
+- **Chess** with every rule kept on the station: castling, en passant,
+  promotion, check, checkmate, stalemate and all the draws. Checked against
+  the standard move counts.
+- **Chess for four** on the cross-shaped board: **teams** (Red and Yellow
+  against Blue and Green) or **free-for-all** with points; checkmated
+  players go grey.
+- **One device**: everyone takes turns on one tablet, the board turns to
+  whoever moves, and moves can be taken back.
+- Tap a piece to see its moves; your side is always at the bottom; the
+  phone buzzes on your turn. Heroes' portraits sit at their seats.
+- **A chess table in the play park** on the 3D farm shows the game being
+  played now; tap it to play. Games never give XP: they give wins.
+
 ## The Nevet network: every Nevet sends and receives
 
 - **🌍 Network** (on the home page): link Nevets anywhere with an invite

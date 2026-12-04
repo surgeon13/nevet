@@ -59,6 +59,7 @@ nevet/                      <- this repo, cloned wherever you like
 │   ├── digest.py              the weekly garden digest
 │   ├── cards.py, ed25519.py   signed hero cards between Nevet sites (plain-Python Ed25519)
 │   ├── network.py             linked Nevets swap signed feeds (/api/net/sync): shared heroes, kept up to date
+│   ├── chess.py, tables.py    chess rules (two and four players) and the games corner's tables
 │   ├── places.py, pos.py      venues, points of sale and service, supplies, the control room; the till
 │   ├── payments.py            payment records, PayPlus / BTCPay / payment links / test checkout, wallets
 │   ├── templates/

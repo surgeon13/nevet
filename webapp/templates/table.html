@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Nevet — {{ info.name }}{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf_token() }}"><link rel="stylesheet" href="{{ url_for('static', filename='chess.css') }}">{% endblock %}
+{% block fab %}{% endblock %}
+{% block content %}
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="pc-P" viewBox="0 0 45 45"><path d="M22.5 9a4.5 4.5 0 0 0-3.2 7.7A6.5 6.5 0 0 0 16 22c0 2 .9 3.7 2.3 4.9C15.5 28.4 13 32 12.5 36h20C32 32 29.5 28.4 26.7 26.9A6.4 6.4 0 0 0 29 22a6.5 6.5 0 0 0-3.3-5.3A4.5 4.5 0 0 0 22.5 9z"/><path d="M10 39.5h25V36H10z"/></symbol>
+    <symbol id="pc-R" viewBox="0 0 45 45"><path d="M10 39.5h25V36H10zM13 36l2-3.5h15l2 3.5zM15.5 32.5v-14h14v14zM13 18.5l2.5-2.5h14l2.5 2.5zM13 16V9.5h4.2v3h3.4v-3h3.8v3h3.4v-3H32V16z"/></symbol>
+    <symbol id="pc-N" viewBox="0 0 45 45"><path d="M10 39.5h25V36H10z"/><path d="M24 9c8 1 12 7 11.5 21.5V36H15c0-6 4-9 6.5-12.5-2.5 1-4 1.5-6.5 3.5-1.5 1-3.5.5-4-1-.5-1.5 0-3 1.5-4.5 4-3.5 6-8 8.5-11L20 9.5c1.5-.5 2.5-.5 4-.5z"/><circle cx="20" cy="15.5" r="1.3" style="fill:var(--pcd);stroke:none"/></symbol>
+    <symbol id="pc-B" viewBox="0 0 45 45"><path d="M10 39.5h25V36H10z"/><path d="M15 36c1-4 3-6.5 3-9.5-2.5-2-3.5-4.5-3.5-7 0-4.5 4-8.5 8-11 4 2.5 8 6.5 8 11 0 2.5-1 5-3.5 7 0 3 2 5.5 3 9.5z"/><circle cx="22.5" cy="7" r="2.5"/><path d="M25.5 14l-4 5" style="fill:none;stroke:var(--pcd)"/></symbol>
+    <symbol id="pc-Q" viewBox="0 0 45 45"><path d="M10 39.5h25V36H10z"/><path d="M12 36L9 14l4.5 10 2-13 4 12 3-13.5 3 13.5 4-12 2 13L36 14l-3 22z"/><circle cx="9" cy="13" r="2"/><circle cx="15.5" cy="10" r="2"/><circle cx="22.5" cy="8.5" r="2"/><circle cx="29.5" cy="10" r="2"/><circle cx="36" cy="13" r="2"/><path d="M12.5 32.5h20" style="fill:none;stroke:var(--pcd)"/></symbol>
+    <symbol id="pc-K" viewBox="0 0 45 45"><path d="M10 39.5h25V36H10z"/><path d="M12 36c-2-6-4-10-1-14 3-3.5 8-2 11.5 3 3.5-5 8.5-6.5 11.5-3 3 4 1 8-1 14z"/><path d="M21 6h3v3h3v3h-3v6h-3v-6h-3V9h3z"/><path d="M13 32.5h19" style="fill:none;stroke:var(--pcd)"/></symbol>
+  </defs>
+</svg>
+<div class="cg" id="cg" data-api="{{ url_for('api_table', tid=t.id) }}">
+  <div class="cg-head">
+    <a class="btn btn-ghost btn-small" href="{{ url_for('games_page') }}">‹ Games</a>
+    <h2>{{ info.emoji }} {{ info.name }}{% if t.mode == 'ffa' %} <small>free-for-all</small>{% elif t.mode == 'teams' %} <small>teams</small>{% endif %}</h2>
+  </div>
+  <p class="cg-status" id="cg-status" role="status" aria-live="polite"></p>
+  <div class="cg-main">
+    <div class="cg-board-wrap">
+      <div class="cg-board" id="cg-board" aria-label="The board"></div>
+    </div>
+    <aside class="cg-side">
+      <ul class="cg-seats" id="cg-seats"></ul>
+      <div class="cg-actions" id="cg-actions"></div>
+      <div class="cg-invite" id="cg-invite" hidden>
+        <p>Others join by scanning this, or opening <b>Games</b> on their phone.</p>
+        <div class="cg-qr">{{ qr_svg | safe }}</div>
+      </div>
+      <details class="cg-moves" id="cg-moves-box"><summary>Moves</summary><ol id="cg-moves"></ol></details>
+    </aside>
+  </div>
+  <div class="cg-promo" id="cg-promo" hidden role="dialog" aria-label="Promote to"></div>
+  <div class="pos-toast" id="cg-toast" hidden role="status"></div>
+</div>
+<script>window.NEVET_TABLE = {{ view | tojson }}; window.NEVET_CATALOG = {{ catalog | tojson }};</script>
+<script src="{{ url_for('static', filename='js/three.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/nevet3d.js') }}"></script>
+<script src="{{ url_for('static', filename='js/hero3d.js') }}"></script>
+<script src="{{ url_for('static', filename='js/chess.js') }}"></script>
+{% endblock %}

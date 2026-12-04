@@ -595,6 +595,18 @@ def get_conn():
         CREATE TABLE IF NOT EXISTS net_hero_links (
             grower_id INTEGER NOT NULL, site_key TEXT NOT NULL, ref TEXT NOT NULL, at TEXT, PRIMARY KEY (grower_id, site_key));
     """)
+    # Game tables (added later, see tables.py): chess between players; the state is the game's own JSON.
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS game_tables (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, game TEXT NOT NULL, mode TEXT, status TEXT NOT NULL DEFAULT 'waiting',
+            created_by INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, started_at TEXT, ended_at TEXT,
+            version INTEGER NOT NULL DEFAULT 1, state TEXT NOT NULL, seats INTEGER NOT NULL, code TEXT);
+        CREATE INDEX IF NOT EXISTS idx_game_tables_status ON game_tables(status, updated_at);
+        CREATE TABLE IF NOT EXISTS game_seats (
+            table_id INTEGER NOT NULL, seat INTEGER NOT NULL, grower_id INTEGER NOT NULL, joined_at TEXT, result TEXT,
+            points INTEGER, PRIMARY KEY (table_id, seat));
+        CREATE INDEX IF NOT EXISTS idx_game_seats_grower ON game_seats(grower_id);
+    """)
     # Who invited whom (added later, see invites.py): each player's own invite code, the hero who
     # invited them and how, and the invite log.
     if "invited_by" not in cols:
@@ -1116,6 +1128,10 @@ def purge_hero(grower_id):
         conn.execute("UPDATE tag_scans SET grower_id = NULL WHERE grower_id = ?", (grower_id,))
         conn.execute("DELETE FROM place_crew WHERE grower_id = ?", (grower_id,))
         conn.execute("DELETE FROM net_hero_links WHERE grower_id = ?", (grower_id,))
+        for (tid,) in conn.execute("SELECT table_id FROM game_seats WHERE grower_id = ?", (grower_id,)).fetchall():
+            conn.execute("DELETE FROM game_seats WHERE table_id = ?", (tid,))       # (their games go, with everyone's seats)
+            conn.execute("DELETE FROM game_tables WHERE id = ?", (tid,))
+        conn.execute("UPDATE game_tables SET created_by = NULL WHERE created_by = ?", (grower_id,))
         for table, col in (("places", "status_by"), ("places", "updated_by"), ("place_items", "updated_by"),
                            ("place_moves", "by_id"), ("place_flows", "created_by"), ("place_flows", "sent_by"),
                            ("place_flows", "done_by"), ("pos_terminals", "created_by"), ("pos_orders", "customer_id"),

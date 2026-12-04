@@ -27,7 +27,8 @@ page on a phone, you can play. Younger players: there's a
 11. [Our farm story (Time)](#our-farm-story-time)
 12. [XP and levels](#xp-and-levels)
 13. [Powers and game stats](#powers-and-game-stats)
-14. [Small questions](#small-questions)
+14. [The games corner: chess](#the-games-corner-chess)
+15. [Small questions](#small-questions)
 
 ## Just looking around
 
@@ -784,6 +785,41 @@ another Nevet (and there about this one) and both hero pages show the other's
 live passport; tick **Keep the same look on all my Nevets** and a new look on
 one changes the others. A Nevet behind home WiFi still sends and receives:
 it calls the others.
+
+## The games corner: chess
+
+**🎲 Games** (on the home page, the 3D farm's toolbar, or the chess table in
+the play park) is where heroes play each other. Members play; visitors
+don't see it. Games never give XP or powers (those only come from garden
+work): they give wins, shown on the Games page.
+
+- **Chess** for two: tap **I'm White** or **I'm Black**. The other player
+  opens Games on their phone (or scans the QR code on the table) and taps
+  **Sit here**. The game starts when both seats are taken.
+- **Chess for four** on a cross-shaped board: Red at the bottom, then Blue,
+  Yellow and Green, in turn. Pick how to play:
+  - **Teams**: Red and Yellow against Blue and Green. Checkmate either
+    player of the other team and your team wins.
+  - **Free-for-all**: points for every piece you take (pawn 1, knight 3,
+    bishop 3, rook 5, queen 9) and 20 for a checkmate. A checkmated player is
+    out and their pieces turn grey (anyone can take them, for no points).
+    When one king is left, the most points wins.
+  Pawns turn into a queen (or what you choose) when they reach the middle
+  of the board. Kings are never taken.
+- **One device**: **Two of us, one device** (or **All of us**) puts every
+  seat on your phone or tablet: the board turns to whoever moves next, and
+  **↶ Take back** undoes a move (good for learning).
+- **Playing**: tap a piece and its moves show as dots (a red ring means a
+  capture), then tap where it goes. Your side is always at the bottom.
+  When it's your turn the page says so, and the phone buzzes. Offer a draw
+  or resign below the board. Everyone signed in can watch any game; **⟳ Turn
+  the board** changes the side you watch from.
+- All the rules are kept on the station, so nobody can cheat: castling, en
+  passant, promotion, check, checkmate, stalemate, and draws (agreed, not
+  enough pieces left, the same position three times, 50 moves without a
+  capture or a pawn move).
+- **On the 3D farm**: the chess table in the play park shows the game being
+  played now, piece by piece. Tap it to play.
 
 ## XP, levels and leaderboards
 
