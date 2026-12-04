@@ -58,6 +58,7 @@ nevet/                      <- this repo, cloned wherever you like
 │   ├── logging_config.py      rotating file logging setup
 │   ├── digest.py              the weekly garden digest
 │   ├── cards.py, ed25519.py   signed hero cards between Nevet sites (plain-Python Ed25519)
+│   ├── network.py             linked Nevets swap signed feeds (/api/net/sync): shared heroes, kept up to date
 │   ├── places.py, pos.py      venues, points of sale and service, supplies, the control room; the till
 │   ├── payments.py            payment records, PayPlus / BTCPay / payment links / test checkout, wallets
 │   ├── templates/

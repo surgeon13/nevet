@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% block title %}Nevet — Network{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='network.css') }}">{% endblock %}
+{% block content %}
+{% macro when(t) %}{{ (t or '')[:16] | replace('T', ' ') }}{% endmacro %}
+<div class="page-head net-head">
+  <h2>🌍 The Nevet network</h2>
+  <p class="muted">Linked Nevets send and receive what heroes choose to share: their hero, and what they've done. Each Nevet
+    keeps its own garden; nothing else leaves it.</p>
+</div>
+{% if message %}<p class="net-msg" role="status">{{ message }}</p>{% endif %}
+{% if error %}<p class="hero-error" role="alert">{{ error }}</p>{% endif %}
+
+{% if invite %}
+<section class="panel net-invite" id="invite">
+  <h3 class="panel-title">Invite code for another Nevet</h3>
+  <p>Give it to the other Nevet's admin (a chat, an email, or show the QR code). They enter it on their Network page.
+    It works once, until {{ when(invite.expires) }}.</p>
+  <div class="net-invite-row">
+    <div class="net-qr">{{ invite.qr | safe }}</div>
+    <div class="net-code-box">
+      <textarea id="net-code" readonly rows="5">{{ invite.code }}</textarea>
+      <button type="button" class="btn btn-primary" id="net-copy">Copy the code</button>
+      {% if invite.url %}<p class="muted">They'll reach this Nevet at <b>{{ invite.url }}</b>.</p>
+      {% else %}<p class="muted">This Nevet has no address others can reach: it will call them.</p>{% endif %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<div class="panel-grid">
+<section class="panel" id="me">
+  <h3 class="panel-title">Your hero on the network</h3>
+  {% if not sharing.can %}
+  <p class="muted">Heroes without their own sign-in (like children's heroes) aren't shared.</p>
+  {% else %}
+  <form method="post" class="net-share">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="share">
+    <label class="net-check"><input type="checkbox" name="share" {% if sharing.share %}checked{% endif %}>
+      <span><b>Share my hero with linked Nevets</b><small>Your hero's name, class and look, when you joined, your level and
+        rank, and how many jobs, plants, kilograms and events. Never your family, groups, notes or photos.</small></span></label>
+    <label class="net-check"><input type="checkbox" name="same_look" {% if sharing.same_look %}checked{% endif %}>
+      <span><b>Keep the same look on all my Nevets</b><small>Change your hero's look on one, and it changes on the others where you
+        said "that's me" (and ticked this too).</small></span></label>
+    <button class="btn btn-primary">Save</button>
+  </form>
+  {% endif %}
+  {% if says_me %}
+  <h4>They say they're you</h4>
+  <ul class="net-list">
+    {% for h in says_me %}
+    <li><span><b>{{ h.name }}</b> at {{ h.site_name }} · level {{ h.passport.level }}</span>
+      <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="claim">
+        <input type="hidden" name="site" value="{{ h.site }}"><input type="hidden" name="ref" value="{{ h.ref }}">
+        <button class="btn btn-primary btn-small">That's me</button></form></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if links %}
+  <h4>You on other Nevets</h4>
+  <ul class="net-list">
+    {% for l in links %}
+    <li><span>{% if l.hero %}<b>{{ l.hero.name }}</b> at {{ l.site_name }} · level {{ l.hero.passport.level }}{% else %}A hero at {{ l.site_name }} (not shared now){% endif %}
+      <small class="{{ 'net-ok' if l.confirmed else 'muted' }}">{{ '✓ Confirmed: you both said so' if l.confirmed else 'Waiting: say "that\'s me" there too' }}</small></span>
+      <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="unclaim">
+        <input type="hidden" name="site" value="{{ l.site }}"><button class="btn btn-ghost btn-small" title="Not me">✕</button></form></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+<section class="panel" id="sites">
+  <h3 class="panel-title">Linked Nevets{% if sites %} · {{ sites | selectattr('status', 'equalto', 'linked') | list | length }}{% endif %}</h3>
+  {% if not sites %}
+  <p class="muted">None yet. {% if admin %}Make an invite code below for another Nevet, or enter theirs.{% else %}An admin can link this Nevet with others.{% endif %}</p>
+  {% endif %}
+  <ul class="net-sites">
+    {% for s in sites %}
+    <li class="net-site is-{{ s.status }}">
+      <div><b>{{ s.name }}</b>{% if s.area %} · {{ s.area }}{% endif %}{% if s.status == 'blocked' %} · blocked{% endif %}
+        <small class="muted">{{ s.fp }}{% if s.url %} · {{ s.url }}{% else %} · calls this Nevet{% endif %}</small>
+        <small>{% if s.last_ok or s.last_heard %}Last swap {{ when([s.last_ok or '', s.last_heard or ''] | max) }}{% else %}Not swapped yet{% endif %}
+          · {{ s.heroes }} hero{{ 'es' if s.heroes != 1 }} shared{% if s.last_error %} · <span class="net-err">{{ s.last_error }}</span>{% endif %}</small>
+        {% if s.about %}<small>{{ s.about }}</small>{% endif %}</div>
+      {% if admin %}
+      <form method="post" class="net-site-actions"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="key" value="{{ s.key }}">
+        <button class="btn btn-ghost btn-small" name="action" value="unlink" title="Stop swapping and forget what it sent">Unlink</button>
+        {% if s.status != 'blocked' %}<button class="btn btn-ghost btn-small" name="action" value="block" title="Unlink, and it can't link again">Block</button>{% endif %}</form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if admin and sites %}
+  <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn btn-ghost" name="action" value="sync">⇅ Swap now</button></form>
+  {% endif %}
+</section>
+</div>
+
+{% if heroes %}
+<section class="panel panel-wide net-heroes" id="heroes">
+  <h3 class="panel-title">Heroes on linked Nevets · {{ heroes | length }}</h3>
+  <div class="roster net-roster">
+    {% for h in heroes %}
+    {% set mine = links | selectattr('site', 'equalto', h.site) | selectattr('ref', 'equalto', h.ref) | list %}
+    <div class="hero-slot net-slot" data-appearance='{{ h.appearance | tojson }}'>
+      <span class="hero-portrait"><span class="hero-initial" style="--c: {{ h.class_info.color if h.class_info else '#4c9a5b' }}">{{ h.name[:1] | upper }}</span></span>
+      <span class="hero-slot-name">{{ h.name }}</span>
+      <span class="hero-slot-class" style="--class-color: {{ h.class_info.color if h.class_info else '#4c9a5b' }}">{{ h.class_info.name if h.class_info else h['class'] }}</span>
+      <span class="net-slot-site">{{ h.site_name }}</span>
+      <span class="net-slot-pp">Lv {{ h.passport.level }}{% if h.passport.rank %} · {{ h.passport.rank }}{% endif %}<br>
+        {{ h.passport.actions }} jobs{% if h.passport.harvest_kg %} · {{ '%g' | format(h.passport.harvest_kg) }} kg harvested{% endif %}</span>
+      {% if mine %}<span class="net-me">{{ '✓ You' if mine[0].confirmed else 'You?' }}</span>
+      {% elif sharing.can %}
+      <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="claim">
+        <input type="hidden" name="site" value="{{ h.site }}"><input type="hidden" name="ref" value="{{ h.ref }}">
+        <button class="btn btn-ghost btn-small" title="This is my hero on that Nevet">That's me</button></form>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if admin %}
+<div class="panel-grid">
+<section class="panel" id="link">
+  <h3 class="panel-title">Link with another Nevet</h3>
+  <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <button class="btn btn-primary" name="action" value="invite">Make an invite code</button></form>
+  <form method="post" class="net-join"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="join">
+    <label>Or enter another Nevet's invite code
+      <textarea name="code" rows="3" placeholder="NEVETLINK1:…" required></textarea></label>
+    <button class="btn btn-ghost">Link</button></form>
+</section>
+
+<section class="panel" id="this">
+  <h3 class="panel-title">This Nevet</h3>
+  <p class="muted">Key fingerprint <b>{{ me.fp }}</b>: the other admin can check it matches.</p>
+  <form method="post" class="net-settings"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="settings">
+    <label>Name <input name="site_name" value="{{ me.name }}" maxlength="60"></label>
+    <label>Where other Nevets reach it
+      <input name="url" value="{{ me.url_set }}" placeholder="{{ me.url or guess }}" inputmode="url"></label>
+    <small class="muted">Empty: {{ me.url or 'it can\'t be reached, so it calls the others' }}{% if guess and guess != me.url %}
+      · on this WiFi: {{ guess }}{% endif %}. A Nevet nobody can reach still sends and receives: it calls the Nevets it's linked to.</small>
+    <label>Area <input name="area" value="{{ me.area }}" maxlength="60" placeholder="Like: Haifa, or Galilee"></label>
+    <label>About <input name="about" value="{{ me.about }}" maxlength="280" placeholder="A family garden with a worm farm"></label>
+    <button class="btn btn-primary">Save</button>
+  </form>
+</section>
+</div>
+{% endif %}
+
+<script src="{{ url_for('static', filename='js/three.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/nevet3d.js') }}"></script>
+<script src="{{ url_for('static', filename='js/hero3d.js') }}"></script>
+<script>
+(function () {
+  var copy = document.getElementById('net-copy');
+  if (copy) copy.addEventListener('click', function () {
+    var t = document.getElementById('net-code'); t.select();
+    (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(function () { copy.textContent = 'Copied ✓'; },
+      function () { document.execCommand('copy'); copy.textContent = 'Copied ✓'; });
+  });
+  if (!window.NevetHero || !NevetHero.supported()) return;
+  var CATALOG = {{ catalog | tojson }};
+  var slots = Array.prototype.slice.call(document.querySelectorAll('.net-slot[data-appearance]')), i = 0;
+  (function next() {
+    if (i >= slots.length) return;
+    var slot = slots[i++];
+    try {
+      var img = new Image(); img.alt = '';
+      img.src = NevetHero.snapshot(JSON.parse(slot.dataset.appearance), CATALOG, 220, 260);
+      var p = slot.querySelector('.hero-portrait'); p.innerHTML = ''; p.appendChild(img);
+    } catch (e) { /* the letter stays */ }
+    requestAnimationFrame(next);
+  })();
+})();
+</script>
+{% endblock %}

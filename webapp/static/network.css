@@ -1,0 +1,30 @@
+/* The Network page (network.html) */
+.net-head { margin-bottom: 10px; }
+.net-msg { padding: 10px 14px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--accent); }
+.net-invite { margin-bottom: 12px; border-color: var(--accent); }
+.net-invite-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.net-qr { width: 200px; max-width: 100%; padding: 6px; border-radius: 12px; background: #fff; }
+.net-qr svg { display: block; width: 100%; height: auto; }
+.net-code-box { flex: 1; min-width: 220px; }
+.net-code-box textarea { width: 100%; font: 12px/1.4 ui-monospace, monospace; word-break: break-all; }
+.net-check { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; cursor: pointer; }
+.net-check input { margin-top: 4px; width: 20px; height: 20px; flex: none; }
+.net-check small { display: block; color: var(--text-dim); margin-top: 2px; line-height: 1.4; }
+.net-list, .net-sites { list-style: none; margin: 8px 0; padding: 0; }
+.net-list li, .net-site { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.net-list li small, .net-site small { display: block; }
+.net-list form, .net-site form { margin: 0; flex: none; }
+.net-site-actions { display: flex; gap: 6px; }
+.net-site.is-blocked { opacity: .6; }
+.net-ok { color: var(--accent-2); font-weight: 700; }
+.net-err { color: #c0392b; }
+.net-roster .hero-slot { cursor: default; }
+.net-slot-site { font-size: 12px; font-weight: 700; color: var(--accent-2); text-align: center; }
+.net-slot-pp { font-size: 12px; color: var(--text-dim); text-align: center; line-height: 1.35; }
+.net-me { font-size: 12px; font-weight: 800; color: var(--accent-2); }
+.net-slot form { margin: 4px 0 0; }
+.net-join label, .net-settings label { display: block; margin: 10px 0 4px; font-weight: 600; }
+.net-join textarea, .net-settings input { display: block; width: 100%; margin-top: 4px; }
+.net-join textarea { font: 12px/1.4 ui-monospace, monospace; }
+.net-settings small { display: block; line-height: 1.4; }
+.net-settings .btn, .net-join .btn { margin-top: 10px; }

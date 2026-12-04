@@ -25,6 +25,7 @@ os.environ.update({
     "NEVET_EXTRAS_DIR": str(DATA / "extras"),
     "WEBAPP_SECRET": "test-secret",
     "WEBAPP_API_KEY": "test-api-key",
+    "NEVET_NET": "0",                      # (no network swapping in the background: the tests call it themselves)
 })
 (DATA / "camera").mkdir(parents=True, exist_ok=True)
 sys.path.insert(0, str(WEB))

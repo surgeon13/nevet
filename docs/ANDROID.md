@@ -232,6 +232,16 @@ own, exactly as with the Pi.
 - Guest WiFi networks often keep devices apart ("AP isolation"); use the
   main WiFi.
 
+## Link the phone with your Pi
+
+The phone's Nevet and the Pi's are two Nevets. To link them, so heroes who
+share show up and stay up to date on both
+([the network](NETWORK.md)): on the Pi, **🌍 Network › Make an invite
+code**; on the phone, **🌍 Network**, paste the code, **Link**. On the same
+WiFi they reach each other directly. Away from it (at a festival, say), the
+phone keeps calling the Pi whenever the Pi can be reached (a tailnet, or a
+public address), and catches up then.
+
 ## Self-service on the phone
 
 The phone running Nevet can also be the stall's **self-service till**:

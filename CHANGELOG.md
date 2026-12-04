@@ -1,5 +1,26 @@
 # Changelog
 
+## The Nevet network: every Nevet sends and receives
+
+- **🌍 Network** (on the home page): link Nevets anywhere with an invite
+  code (text or QR code, a week, one Nevet). Linked Nevets swap signed
+  feeds every five minutes and soon after anything changes.
+- **Every Nevet sends and receives**, even one behind home WiFi that nobody
+  can reach: it calls the others, and each call carries both ways. Two
+  Nevets that can't reach each other talk through one they both link to,
+  which carries their entries without being able to change them.
+- **Heroes across Nevets**: a hero who ticks **Share my hero** shows up on
+  the linked Nevets (3D portrait, level, passport) and stays up to date
+  there; stop sharing and they're removed everywhere. Children's heroes
+  (no sign-in) are never shared.
+- **That's me**: the same person on two Nevets says so on both; then each
+  hero page shows the other's live passport, and **Keep the same look on
+  all my Nevets** carries a new look across by itself. XP and powers never
+  travel.
+- Admins: this Nevet's address, area and about, **Swap now**, **Unlink**
+  and **Block**. Only heroes' chosen profiles travel: never notes, family,
+  photos, tills or payments. Guide: [docs/NETWORK.md](docs/NETWORK.md).
+
 ## Self-service: customers buy on your phone and pay by QR code
 
 - **📱 Self-service** (on the till's ☰): a phone or tablet at the stall

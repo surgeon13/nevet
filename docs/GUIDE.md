@@ -771,8 +771,19 @@ wasn't changed and which farm made it (by its key's fingerprint), and then:
 The hero page then shows **🌍 Also a hero at …** with the passport. A card
 never brings XP or powers: those only grow from garden work on each farm.
 The admin sets the farm's name for cards on the **Account** page, which
-also shows the farm's key fingerprint to tell other farms. Each farm keeps
-its own data; a shared place for farms to find each other comes later.
+also shows the farm's key fingerprint to tell other farms.
+
+### The Nevet network: heroes on every linked Nevet
+
+Nevets can also be **linked**, so they send and receive by themselves
+([the network](NETWORK.md)). An admin makes an invite code on **🌍 Network**
+and the other Nevet's admin enters it. Then every hero who ticks **Share my
+hero with linked Nevets** shows up on the linked Nevets, and stays up to date
+there: their look, level and passport. Say **That's me** about your hero on
+another Nevet (and there about this one) and both hero pages show the other's
+live passport; tick **Keep the same look on all my Nevets** and a new look on
+one changes the others. A Nevet behind home WiFi still sends and receives:
+it calls the others.
 
 ## XP, levels and leaderboards
 

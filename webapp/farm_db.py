@@ -579,11 +579,28 @@ def get_conn():
         remote_id TEXT, remote_name TEXT, card TEXT NOT NULL, issued TEXT,
         imported_at TEXT NOT NULL, imported_by INTEGER)""")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_hero_cards_grower ON hero_cards(grower_id)")
+    # The Nevet network (added later, see network.py): linked Nevets, the entries swapped with them (this Nevet's own
+    # and theirs; only the newest about each thing), invite codes, and heroes' "that's me" links to heroes elsewhere.
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS net_sites (
+            key TEXT PRIMARY KEY, fp TEXT NOT NULL, name TEXT, url TEXT, area TEXT, about TEXT,
+            status TEXT NOT NULL DEFAULT 'linked', links TEXT, their_have TEXT, invite TEXT,
+            added_at TEXT, added_by INTEGER, last_ok TEXT, last_try TEXT, last_error TEXT, last_heard TEXT);
+        CREATE TABLE IF NOT EXISTS net_feed (
+            origin TEXT NOT NULL, seq INTEGER NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL, body TEXT,
+            at TEXT NOT NULL, sig TEXT NOT NULL, got_at TEXT, PRIMARY KEY (origin, seq));
+        CREATE INDEX IF NOT EXISTS idx_net_feed_thing ON net_feed(origin, kind, ref);
+        CREATE TABLE IF NOT EXISTS net_invites (
+            token TEXT PRIMARY KEY, made_by INTEGER, made_at TEXT NOT NULL, expires TEXT NOT NULL, used_by TEXT, used_at TEXT);
+        CREATE TABLE IF NOT EXISTS net_hero_links (
+            grower_id INTEGER NOT NULL, site_key TEXT NOT NULL, ref TEXT NOT NULL, at TEXT, PRIMARY KEY (grower_id, site_key));
+    """)
     # Who invited whom (added later, see invites.py): each player's own invite code, the hero who
     # invited them and how, and the invite log.
     if "invited_by" not in cols:
         cols = {r[1] for r in conn.execute("PRAGMA table_info(growers)")}
-    for col, decl in (("invited_by", "INTEGER"), ("invited_via", "TEXT"), ("invite_code", "TEXT")):
+    for col, decl in (("invited_by", "INTEGER"), ("invited_via", "TEXT"), ("invite_code", "TEXT"),
+                      ("net_share", "INTEGER NOT NULL DEFAULT 0"), ("net_same_look", "INTEGER NOT NULL DEFAULT 0"), ("look_at", "TEXT")):
         if col not in cols:
             conn.execute(f"ALTER TABLE growers ADD COLUMN {col} {decl}")
     conn.executescript("""
@@ -947,10 +964,14 @@ def update_hero(grower_id, name, hero_class, appearance_json):
     if hero_name_taken(name, exclude_id=grower_id):
         raise ValueError("taken")
     conn = get_conn()
+    old = conn.execute("SELECT hero_class, appearance FROM growers WHERE id = ?", (grower_id,)).fetchone()
     conn.execute(
         "UPDATE growers SET name = ?, hero_class = ?, appearance = ? WHERE id = ?",
         (name, hero_class, appearance_json, grower_id),
     )
+    if old and (old["hero_class"], old["appearance"]) != (hero_class, appearance_json):
+        # (when the look changed: heroes who keep the same look on all their Nevets get the newest one, network.py)
+        conn.execute("UPDATE growers SET look_at = ? WHERE id = ?", (datetime.now().isoformat(), grower_id))
     conn.commit()
     conn.close()
 
@@ -1094,6 +1115,7 @@ def purge_hero(grower_id):
         conn.execute("UPDATE event_tasks SET created_by = NULL WHERE created_by = ?", (grower_id,))
         conn.execute("UPDATE tag_scans SET grower_id = NULL WHERE grower_id = ?", (grower_id,))
         conn.execute("DELETE FROM place_crew WHERE grower_id = ?", (grower_id,))
+        conn.execute("DELETE FROM net_hero_links WHERE grower_id = ?", (grower_id,))
         for table, col in (("places", "status_by"), ("places", "updated_by"), ("place_items", "updated_by"),
                            ("place_moves", "by_id"), ("place_flows", "created_by"), ("place_flows", "sent_by"),
                            ("place_flows", "done_by"), ("pos_terminals", "created_by"), ("pos_orders", "customer_id"),

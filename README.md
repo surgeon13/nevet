@@ -81,6 +81,10 @@ in one go.
 - 🪪 **Hero cards**: take your hero to another Nevet farm with a signed
   card (a file or a QR code); the other farm checks it and you join with
   your name and look.
+- 🌍 **The Nevet network**: link Nevets anywhere with an invite code; they
+  send and receive by themselves (even from behind home WiFi, or through a
+  Nevet both link to), and heroes who choose to share stay up to date on
+  all of them ([NETWORK.md](docs/NETWORK.md)).
 - 🏆 **Leaderboards**: heroes ranked by XP from real garden work (this
   week, 30 days, all time), a podium, rank titles from 🌱 Seedling to
   👑 Legend of Nevet, and top fives for the most active, the steadiest,

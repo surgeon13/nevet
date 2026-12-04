@@ -115,6 +115,24 @@ A hero card (`<name>.nevetcard.json`, or as text: `NEVETCARD1:` + base64url(zlib
 "passport": {"level", "xp", "rank", "actions", "plants", "harvest_kg", "worm_kg", "events"}, "issued", "sig"}`.
 `sig` is the Ed25519 signature (base64url) of the card without `sig`, as JSON with sorted keys and no spaces.
 
+### The Nevet network (`network.py`)
+
+[NETWORK.md](NETWORK.md) explains it. `POST /api/net/sync` is public (no login, no CSRF): every call must be signed
+by a linked Nevet's key, or carry a valid invite token.
+
+Call and answer: `{"nevet_net": 1, "from": {"key", "name", "url"}, "to": "<the other's key>", "at": "<ISO time>",
+"have": {"<a Nevet's key>": <the last entry number held>}, "entries": [...], "invite": "<token>" (optional), "sig"}`.
+`sig` is the Ed25519 signature (base64url) of the rest, as JSON with sorted keys and no spaces; `at` may be up to a
+day off. An entry: `{"nevet_net": 1, "origin", "seq", "kind": "site" | "hero" | "hello", "ref", "body", "at", "sig"}`,
+signed by `origin`; a newer `seq` about the same `kind` and `ref` replaces the older, and a `hero` with
+`body: null` is removed. Answers: `200`, `400` (not a call for this Nevet, or the time is more than a day off),
+`401` (bad signature), `403` (not linked, or blocked), `413` (over 3 MB).
+
+| Method | Path | Does |
+|---|---|---|
+| POST | `/api/net/sync` | Swap feeds with a linked Nevet (above) |
+| GET, POST | `/network` | The Network page (members): `action` = `share` (`share`, `same_look`), `claim` (`site`, `ref`), `unclaim` (`site`); admins also `settings` (`site_name`, `url`, `area`, `about`), `invite`, `join` (`code`), `sync`, `unlink` / `block` (`key`) |
+
 ### `GET /api/logs`
 
 Requires session login (log in via `/login` first in the same browser/

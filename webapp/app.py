@@ -25,6 +25,7 @@ import payments
 import places
 import pos
 import kiosk
+import network
 import qr
 import games
 import tags
@@ -71,11 +72,12 @@ traffic_counter = traffic.TrafficCounter(farm_db.get_conn).install(app)
 # Pages anyone can open without logging in. Visitors without an account can also look around a set of pages
 # as viewers (viewers.ENDPOINTS: the brain, the farm, the story, leaderboards...), but can't change anything.
 PUBLIC_ENDPOINTS = {"login", "register", "join", "invite_link", "event_join", "healthz", "static", "api_add_stats", "api_map_geojson", "api_tag_scan",
-                    "cards_import", "api_site", "api_places_feed", "api_pay_webhook", "pay_test", "pay_done"}
-CSRF_EXEMPT = {"api_add_stats", "api_tag_scan", "api_pay_webhook"}   # their own API key (or the Pi itself), a provider's signature
+                    "cards_import", "api_site", "api_places_feed", "api_pay_webhook", "pay_test", "pay_done", "api_net_sync"}
+# their own API key (or the Pi itself), a provider's signature, another Nevet's signature:
+CSRF_EXEMPT = {"api_add_stats", "api_tag_scan", "api_pay_webhook", "api_net_sync"}
 # A device turned into a self-service till (kiosk.py) is signed out and can only open these (and the static files):
 KIOSK_ENDPOINTS = {"kiosk_page", "kiosk_exit", "api_kiosk", "api_kiosk_order", "api_kiosk_payment"}
-KIOSK_ALSO = {"static", "healthz", "api_pay_webhook", "pay_test", "pay_done"}
+KIOSK_ALSO = {"static", "healthz", "api_pay_webhook", "pay_test", "pay_done", "api_net_sync"}
 
 LOG_FILES = {
     "watchdog": LOGS_DIR / "watchdog.log",
@@ -132,6 +134,7 @@ def log_in(row):
 
 @app.before_request
 def load_user_and_guard():
+    network.start()                                        # (swapping with linked Nevets, in the background; once)
     g.user = None
     uid = session.get("user_id")
     if uid:
@@ -377,6 +380,7 @@ def grower_customize(grower_id):
             except ValueError:
                 error = f"The name “{name}” is already taken. Try another one."
             else:
+                network.kick()                         # (a shared hero's new look goes out to the linked Nevets)
                 return redirect(url_for("grower_page", grower_id=grower_id))
         return render_hero_form(grower_id, name, hero_class, appearance, error)
     hero_class, appearance = heroes.hero_for_row(row)
@@ -583,9 +587,16 @@ def grower_page(grower_id):
         powers=pw, powers_k=games.LEVEL_POWER, skills=games.SKILLS, game_stats=games.hero_stats(grower_id), glory=games.glory(games.hero_stats(grower_id)),
         matches=games.recent_matches(6, grower_id), styles=games.ARENA_STYLES,
         invites=invites.summary(grower_id), mine=_my_invite(grower_id) if g.user["id"] == grower_id and not g.viewer else None,
-        passports=cards.passports(grower_id),
+        passports=_passports(grower_id),
         inviter_candidates=[] if g.viewer else _inviter_candidates(grower_id),
     )
+
+
+def _passports(grower_id):
+    """Where else a hero is a hero: live from linked Nevets (members only), then from hero cards brought by hand."""
+    live = [] if g.viewer else network.passports(grower_id)
+    sites = {p["fingerprint"] for p in live}
+    return live + [p for p in cards.passports(grower_id) if p["fingerprint"] not in sites]
 
 
 def _inviter_candidates(grower_id):
@@ -2294,6 +2305,67 @@ def api_pos_payment(fid, pid, action=None):
     if p["status"] == "paid":
         out["state"] = _till_state(places.feature(fid))
     return jsonify(out)
+
+
+# ---------- the Nevet network: linked Nevets send and receive, heroes shared across them (network.py) ----------
+@app.route("/api/net/sync", methods=["POST"])
+def api_net_sync():
+    """Another Nevet swaps feeds with this one (public: every call is signed by the calling Nevet's key)."""
+    if (request.content_length or 0) > network.REQ_MAX:
+        return jsonify({"error": "That call is too big."}), 413
+    answer, status = network.handle(request.get_json(silent=True))
+    return jsonify(answer), status
+
+
+@app.route("/network", methods=["GET", "POST"])
+def network_page():
+    """Linked Nevets and the heroes they share. Every member: their own hero's sharing and "that's me" links.
+    Admins: this Nevet's address, invite codes, entering another Nevet's code, swapping now, unlinking."""
+    if g.viewer:
+        return redirect(url_for("login", why="members", next=url_for("network_page")))
+    me_id, admin = g.user["id"], g.user["is_admin"]
+    message, error, invite = None, None, None
+    if admin:
+        network.saw_address(kiosk.reachable_root(request.url_root))
+    if request.method == "POST":
+        action = request.form.get("action")
+        if action in ("settings", "invite", "join", "sync", "unlink", "block") and not admin:
+            abort(403)
+        if action == "settings":
+            error = network.save_settings(request.form.get("url"), request.form.get("area"), request.form.get("about"))
+            if request.form.get("site_name") is not None:
+                cards.set_site_name(request.form.get("site_name"))
+            message = None if error else "Saved."
+        elif action == "invite":
+            invite = network.make_invite(me_id, kiosk.reachable_root(request.url_root))
+            invite["qr"] = qr.svg(qr.encode(invite["code"], ecl="L"), quiet=2, scale=4, title="Invite code")
+            logger.info("%s made a network invite code", g.user["name"])
+        elif action == "join":
+            info, error = network.read_invite(request.form.get("code"))
+            if info:
+                ok, message = network.accept(info, me_id)
+        elif action == "sync":
+            done = network.sync_all()
+            message = " ".join(f"{name}: {'✓' if ok else '✗'} {msg}" for name, ok, msg in done) or "No linked Nevet can be reached from here: they call this one."
+        elif action in ("unlink", "block"):
+            network.unlink(request.form.get("key"), block=action == "block")
+            logger.info("%s %s a Nevet (%s)", g.user["name"], "blocked" if action == "block" else "unlinked", request.form.get("key"))
+            message = "Blocked: it can't link again." if action == "block" else "Unlinked. What it sent is forgotten here."
+        elif action == "share":
+            network.set_sharing(me_id, request.form.get("share") == "on", request.form.get("same_look") == "on")
+            message = "Saved. Linked Nevets get it within a few minutes."
+        elif action == "claim":
+            message = "Saved. When your hero there says the same about you, it's confirmed." \
+                if network.claim(me_id, request.form.get("site"), request.form.get("ref")) else None
+            error = None if message else "That hero isn't on a linked Nevet any more."
+        elif action == "unclaim":
+            network.unclaim(me_id, request.form.get("site"))
+            message = "Removed."
+    others = network.remote_heroes()
+    return render_template("network.html", me=network.me(), sites=network.sites(), heroes=others, admin=admin,
+                           sharing=network.sharing(me_id), links=network.my_links(me_id), says_me=network.says_me(me_id),
+                           invite=invite, message=message, error=error, catalog=heroes.catalog(),
+                           guess=kiosk.reachable_root(request.url_root))
 
 
 # ---------- self-service: a till customers use themselves, paying by QR code (kiosk.py) ----------
