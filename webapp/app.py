@@ -3086,7 +3086,7 @@ def farm_page():
         # the party's music engine (TB-303 + TR-909) from kg13-acid-space, when it's downloaded
         "acidEngine": url_for("extra_file", name="acid", filepath="engine/acid-engine.js") if extras.available("acid", "engine/acid-engine.js") else None,
         "synth": {"url": url_for("api_synth"), "member": not g.viewer, "admin": bool(g.user.get("is_admin")) and not g.viewer},   # its patterns (synth.py)
-        "music": None if g.viewer else {"url": url_for("api_music", part="party"), "page": url_for("music_page")},   # what the party's speaker plays
+        "music": None if g.viewer else {"url": url_for("api_music", part="party"), "api": url_for("api_music"), "page": url_for("music_page")},   # what the party's speaker plays
         "map": garden_map.farm_layout(),          # the garden map in metres (None: nothing drawn yet)
         "week": numbers["week"],                  # for the chalkboard
         "monthFeedings": numbers["month_feedings"],

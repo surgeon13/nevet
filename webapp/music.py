@@ -33,6 +33,7 @@ USER_AGENT = "Nevet/1.0 (a garden station looking up a music link)"
 PLAYERS = {"bandcamp.com": "/EmbeddedPlayer/", "w.soundcloud.com": "/player/",
            "www.mixcloud.com": "/widget/iframe/", "player-widget.mixcloud.com": "/widget/iframe/"}
 HEIGHT = {"bandcamp": 120, "soundcloud": 166, "soundcloud-set": 300, "mixcloud": 120}
+MINI = {"bandcamp": 42, "soundcloud": 20, "mixcloud": 60}       # the services' slim players (the farm's radio)
 
 
 class MusicError(ValueError):
@@ -105,17 +106,19 @@ def mixcloud_player(feed):
     return "https://www.mixcloud.com/widget/iframe/?feed=" + urllib.parse.quote(feed, safe="")
 
 
-def play_src(item, autoplay=False):
-    """The player's address with Nevet's options (and start playing, after a tap)."""
+def play_src(item, autoplay=False, mini=False):
+    """The player's address with Nevet's options: start playing (after a tap), and the slim one (mini)."""
     src = safe_player(item["player"])
     if not src:
         return None
-    if item["source"] == "soundcloud":
+    if item["source"] == "bandcamp" and mini:
+        src = src.replace("/size=large/", "/size=small/").replace("tracklist=false/artwork=small/", "")
+    elif item["source"] == "soundcloud":
         src += "&color=%2376a83a&show_artwork=true&show_comments=false&hide_related=true&visual=false"
-        src += "&auto_play=" + ("true" if autoplay else "false")
+        src += "&auto_play=" + ("true" if autoplay else "false") + ("&inverse=false&show_user=true" if mini else "")
     elif item["source"] == "mixcloud":
-        src += ("&" if "?" in src else "?") + "hide_cover=1&light=1" + ("&autoplay=1" if autoplay else "")
-    return src
+        src += ("&" if "?" in src else "?") + "hide_cover=1&light=1" + ("&autoplay=1" if autoplay else "") + ("&mini=1" if mini else "")
+    return safe_player(src)
 
 
 # ---------- reading a link or an embed code
@@ -312,6 +315,7 @@ def _item(r):
     d["label"] = SOURCES[d["source"]]
     d["height"] = HEIGHT["soundcloud-set" if d["source"] == "soundcloud" and d["kind"] in ("set", "profile") else d["source"]]
     d["src"], d["src_play"] = play_src(d), play_src(d, autoplay=True)
+    d["src_mini"], d["height_mini"] = play_src(d, autoplay=True, mini=True), MINI[d["source"]]
     return d
 
 

@@ -33,7 +33,7 @@
       <span id="farm-act-stat"></span>
     </div>
     <div class="farm-top-right" id="farm-top-right">
-      <button type="button" class="farm-btn farm-icon" id="farm-sound" title="Party music" aria-pressed="false" hidden>
+      <button type="button" class="farm-btn farm-icon" id="farm-sound" title="Music on the farm" aria-pressed="false" hidden>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
         <span class="sr-only">Music</span>
       </button>
@@ -181,6 +181,8 @@
 <script src="{{ data.acidEngine }}"></script>
 <script src="{{ url_for('static', filename='js/synth-midi.js') }}"></script>
 <script src="{{ url_for('static', filename='js/party-synth.js') }}"></script>
+<script src="{{ url_for('static', filename='js/music-player.js') }}"></script>
+<script src="{{ url_for('static', filename='js/farm-music.js') }}"></script>
 {% endif %}
 <script>
   // the tools menu (phones): ⋯ opens it, a tool or a tap elsewhere closes it

@@ -428,7 +428,10 @@ only their players; the page never takes HTML from anyone. The party queue (`mus
 most; `next_up(qid)` advances only if that row is still playing, so two speakers or a late "ended" never skip twice.
 `static/js/music.js` renders the page from `/api/music` (polling with a version) and runs the speaker: one
 sandboxed iframe, autoplay after a tap (`allow="autoplay"`), a screen wake lock, and, on the speaker only,
-SoundCloud's `api.js` and Mixcloud's `widgetApi.js` to hear when an item ends. The farm polls `?part=party` while the
+SoundCloud's `api.js` and Mixcloud's `widgetApi.js` to hear when an item ends (`static/js/music-player.js`, shared
+with the farm). `static/js/farm-music.js` is the farm's 🔊: the synth (AcidEngine, or farm3d's built-in beat), the
+party queue or one song in the services' slim players (`src_mini`), kept across activities, remembered in
+localStorage and started by the first pointerdown/keydown (the browsers' autoplay rule). The farm polls `?part=party` while the
 party is on and shows what's playing.
 
 ## Public access

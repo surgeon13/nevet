@@ -4351,7 +4351,7 @@
     form.on = false;
     if (name === 'party') { dance.k = 0; dance.cur = DANCES[0]; dance.startBeat = Math.floor(visBeats(now)); heroes.forEach(function (h) { h.floorK = undefined; }); }
     if (name === 'campfire') { dance.k = 0; dance.cur = DANCES[0]; dance.startBeat = Math.floor(visBeats(now)); CAMP.rot = 0; CAMP.inward = 0; }
-    else { music.stop(); if (acidPanel) acidPanel.leave(); }
+    // (the music plays on from one activity to the next: farm-music.js)
     heroes.forEach(function (h, idx) { h.switchAt = now + idx * 0.06; });     // swap tools one hero at a time
     updateUI();
   }
@@ -5223,7 +5223,7 @@
         timer = setInterval(tick, 25);
         return true;
       },
-      stop: function () { on = false; if (timer) clearInterval(timer); timer = null; if (ui && ui.sound) { ui.sound.classList.remove('active'); ui.sound.setAttribute('aria-pressed', 'false'); } },
+      stop: function () { on = false; if (timer) clearInterval(timer); timer = null; },
       playing: function () { return on; }
     };
   })();
@@ -5288,7 +5288,7 @@
       acid.playing = tr.playing;
       if (tr.playing) { music.stop(); acid.heardAt = t; setBPM(tr.bpm, t); }
       else { acid.stoppedAt = t; setBPM(120, t); }
-      if (ui.sound) { ui.sound.classList.toggle('active', tr.playing); ui.sound.setAttribute('aria-pressed', tr.playing); }
+      if (farmMusic) farmMusic.synthChanged(tr.playing);      // (▶ / ■ on the synth itself)
       btn.classList.toggle('playing', tr.playing);
       updateUI();
     }
@@ -5925,11 +5925,15 @@
     showLight();
   });
   showLight();
-  if (ui.sound) ui.sound.addEventListener('click', function () {
-    if (acidPanel && acidPanel.engine) { acidPanel.toggleMusic(); return; }   // the 303/909 engine (its transport updates the button)
-    var on = music.toggle();
-    ui.sound.classList.toggle('active', on); ui.sound.setAttribute('aria-pressed', on);
-  });
+  // music on the farm, in every activity (farm-music.js): the synth (or the built-in beat), the party queue or a song
+  var farmMusic = ui.sound && window.NevetFarmMusic && !D.tv ? NevetFarmMusic.mount({
+    button: ui.sound, member: !!D.music, api: D.music && D.music.api, page: D.music && D.music.page,
+    synth: acidPanel && acidPanel.engine
+      ? { label: 'Our synth', sub: 'Tweak it with the synth button', start: function () { acidPanel.engine.start(); },
+          stop: function () { acidPanel.engine.stop(); }, playing: function () { return acidPanel.engine.playing; } }
+      : { label: 'The farm\u2019s beat', sub: 'A little groove', start: function () { if (!music.playing()) music.toggle(); },
+          stop: function () { music.stop(); }, playing: function () { return music.playing(); } }
+  }) : null;
   // what the party's speaker plays (Music, music.py): a pill under the bloom while the party is on (members)
   var nowPlaying = (function () {
     var pill = document.getElementById('farm-nowplaying'), M = D.music, v = null, timer = null, on = false, now = null;
@@ -5957,8 +5961,8 @@
     if (ui.name) ui.name.textContent = VIEW ? '🏘️ Nevet village' : actTitle();
     ui.chips.forEach(function (c) { c.classList.toggle('active', c.dataset.act === current); c.setAttribute('aria-pressed', c.dataset.act === current); });
     if (ui.auto) { ui.auto.classList.toggle('active', auto); ui.auto.setAttribute('aria-pressed', auto); }
-    if (ui.sound) ui.sound.hidden = current !== 'party';
-    if (acidPanel) acidPanel.show(current === 'party');
+    if (ui.sound) ui.sound.hidden = !!D.tv;
+    if (acidPanel) acidPanel.show(!D.tv);                       // (the synth plays in every activity; the party dances to it)
     if (nowPlaying) nowPlaying.show(current === 'party' && !VIEW);      // (set up further down)
   }
   ui.chips.forEach(function (c) { c.addEventListener('click', function () { if (VIEW) setView(null, true); setActivity(c.dataset.act, clockNow(), true); }); });

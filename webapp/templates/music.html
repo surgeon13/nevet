@@ -42,5 +42,6 @@
 {% endif %}
 </div>
 <script id="mu-state" type="application/json">{{ state | tojson }}</script>
+<script src="{{ url_for('static', filename='js/music-player.js') }}"></script>
 <script src="{{ url_for('static', filename='js/music.js') }}"></script>
 {% endblock %}

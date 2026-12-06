@@ -1,5 +1,14 @@
 # Changelog
 
+## Music on the farm, in every activity
+
+- The farm's **🔊** picks what plays: our synth (or the farm's beat), the
+  party queue (this phone becomes a speaker), a song from Music, or none.
+  It plays on from one activity to the next, the choice is remembered,
+  and it starts again with your first tap on the farm.
+- Songs play in the services' slim players, in a small panel under the
+  title. The synth button is there in every activity.
+
 ## Music: Bandcamp, SoundCloud, Mixcloud and the party speaker
 
 - **🎵 Music** (home page, the 3D farm's toolbar; members): paste a link from

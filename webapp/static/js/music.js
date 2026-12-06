@@ -46,17 +46,7 @@
     w.appendChild(el('small', 'mu-meta', [it.label, it.kind].concat(extra || []).filter(Boolean).join(' · ')));
     return w;
   }
-  function frame(it, play) {                       // the service's own player
-    var f = el('iframe', 'mu-frame mu-frame-' + it.source);
-    f.src = play ? it.src_play : it.src;
-    f.height = it.height; f.width = '100%';
-    f.title = it.label + ' player: ' + it.title;
-    f.setAttribute('allow', 'autoplay; encrypted-media');
-    f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation');
-    f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
-    f.setAttribute('frameborder', '0'); f.setAttribute('scrolling', 'no');
-    return f;
-  }
+  var frame = NevetPlayer.frame;
 
   // ---------- polling: the party changes on other phones
   var busy = false;
@@ -168,32 +158,7 @@
   }
 
   // ---------- the speaker page
-  var started = false, playing = null, ended = null, lock = null;
-  var scripts = {};
-  function script(src) {
-    return scripts[src] || (scripts[src] = new Promise(function (ok, no) {
-      var s = document.createElement('script'); s.src = src; s.async = true; s.onload = ok; s.onerror = no; document.head.appendChild(s);
-    }));
-  }
-  function whenEnds(it, f, qid) {                  // the service's own control script says when it ends
-    function done() { if (playing === qid) act({ action: 'next', qid: qid }); }
-    if (it.source === 'soundcloud') {
-      script('https://w.soundcloud.com/player/api.js').then(function () {
-        if (playing !== qid || !window.SC) return;
-        var w = window.SC.Widget(f), E = window.SC.Widget.Events;
-        w.bind(E.READY, function () { w.play(); });
-        w.bind(E.FINISH, function () {               // (a set goes on to its next track by itself: wait and see)
-          setTimeout(function () { w.isPaused(function (paused) { if (paused) done(); }); }, 2500);
-        });
-      }, function () {});
-    } else if (it.source === 'mixcloud') {
-      script('https://widget.mixcloud.com/media/js/widgetApi.js').then(function () {
-        if (playing !== qid || !window.Mixcloud) return;
-        var w = window.Mixcloud.PlayerWidget(f);
-        w.ready.then(function () { w.events.ended.on(done); w.play(); });
-      }, function () {});
-    }
-  }
+  var started = false, playing = null, lock = null;
   function speaker() {
     var now = S.party.now, box = $('.mu-now'), stage = $('.mu-stage');
     box.innerHTML = '';
@@ -223,7 +188,7 @@
     if (!now) return;
     var f = frame(now, true);
     stage.appendChild(f);
-    whenEnds(now, f, qid);
+    NevetPlayer.whenEnds(now, f, function () { if (playing === qid) act({ action: 'next', qid: qid }); });
   }
   function startSpeaker() {
     started = true;

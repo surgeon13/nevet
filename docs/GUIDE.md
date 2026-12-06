@@ -391,8 +391,20 @@ dusk by itself, so the fire can glow.
 - **Calm devices:** if your phone or computer is set to reduce motion,
   the flame jets, fireworks and confetti cannons stay off.
 
+**Music on the farm, in every activity:** the **🔊** button at the top
+picks what plays: **our synth** (the party synth below; without it, the
+farm's own little beat), **the party queue** (this phone plays it, like
+the party speaker, and moves on when a SoundCloud or Mixcloud item ends),
+**a song from Music**, or **no music**. A song plays in its service's slim
+player under the title, with ✕ to stop it. The music plays on when you
+switch activities. Your choice is remembered on that device, and it starts
+again with your first tap on the farm (browsers only play sound after a
+tap; a pink dot on 🔊 means it's waiting for one). Visitors get the synth.
+At the party the dancers and lights follow the synth's beat; a song from
+Music plays without them following its beat.
+
 **The party synth:** the synth button opens a little music machine, and
-the party dances to it. **303** is the bass: tap a step to turn it on (tap
+the party dances to it. It's there in every activity. **303** is the bass: tap a step to turn it on (tap
 again for accent, slide, rest) and drag up or down to change the note.
 **909** is the drums: tap squares to place kicks, snares, claps and hats.
 − and + change the speed from 60 up to 300 BPM (hold one down and it
@@ -911,6 +923,10 @@ only) is the music everyone on the farm shares, the first part of
    **⏭ Next** (on the speaker or on any phone).
 4. Take your own things off the queue with ✕; admins can **Clear the
    queue**. On the 3D farm, the party shows what's playing under its name.
+
+On the 3D farm, **🔊 → The party queue** turns your phone into a speaker
+too, and **🔊 → A song from Music** plays one song while you walk around
+the farm.
 
 Bandcamp lets people play a release in full only a few times before it
 asks them to buy it (unless the artist turned that off), so a favourite

@@ -619,3 +619,100 @@ def test_music_party_with_a_speaker(server, monkeypatch):
     conn.execute("DELETE FROM music_items")
     conn.commit()
     conn.close()
+
+
+def test_music_on_the_farm_in_every_activity(server, monkeypatch):
+    """Music plays on the farm in any activity: the synth starts with the first tap and plays on from one activity
+    to the next; the 🔊 menu switches to the party queue or a song from Music (in its service's slim player) or
+    off, and the choice is remembered. A viewer gets the synth only."""
+    import shutil
+    import music
+    from conftest import DATA
+    from test_music import MC_LINK, SC_LINK, fake_fetch
+    monkeypatch.setattr(music, "fetch", fake_fetch)
+    dest = DATA / "extras" / "acid" / "engine"
+    dest.mkdir(parents=True, exist_ok=True)
+    shutil.copy(_acid_engine(), dest / "acid-engine.js")
+    sc, _ = music.add(SC_LINK, SEED_ID("Dana"))
+    mc, _ = music.add(MC_LINK, SEED_ID("Dana"))
+    music.enqueue(mc["id"], SEED_ID("Dana"))
+    errors = []
+
+    def outside(route):
+        if route.request.url.startswith("https://widget.mixcloud.com/media/js/widgetApi.js"):
+            return route.fulfill(status=200, content_type="text/javascript", body=MC_STUB)
+        return route.fulfill(status=200, content_type="text/html", body="<html><body>a player</body></html>")
+
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(args=GL)
+        ctx = browser.new_context(viewport={"width": 390, "height": 800})
+        ctx.route(lambda u: not u.startswith(server), outside)
+        pg = ctx.new_page()
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        pg.goto(server + "/login")
+        pg.fill("input[name=name]", "Dana") if pg.locator("input[name=name]").is_visible() else \
+            pg.locator(".picker-hero[data-name='Dana']").first.click()
+        pg.fill("input[name=password]", PASSWORD)
+        pg.locator("button[type=submit]").first.click()
+        pg.wait_for_url(lambda u: "/login" not in u)
+        pg.goto(server + "/farm")
+        pg.wait_for_function("window.NevetFarm && NevetFarm.heroes && NevetFarm.synth()", timeout=60000)
+        pg.evaluate("NevetFarm.setActivity('harvest')")
+        assert pg.locator("#farm-sound").is_visible() and "fm-armed" in pg.get_attribute("#farm-sound", "class")
+        assert not pg.evaluate("NevetFarm.synth().playing")
+        pg.mouse.click(200, 420)                                         # the first tap on the farm: the music starts
+        pg.wait_for_function("NevetFarm.synth().playing")
+        pg.evaluate("NevetFarm.setActivity('party')")
+        pg.evaluate("NevetFarm.setActivity('watering')")
+        assert pg.evaluate("NevetFarm.synth().playing"), "the music stopped when the activity changed"
+        assert "active" in pg.get_attribute("#farm-sound", "class")
+        # the party queue, played here
+        pg.click("#farm-sound")
+        pg.click(".fm-opt:has-text('The party queue')")
+        pg.wait_for_selector(".fm-radio iframe")
+        assert not pg.evaluate("NevetFarm.synth().playing")
+        src = pg.get_attribute(".fm-radio iframe", "src")
+        assert "mini=1" in src and "autoplay=1" in src and "Sunday Compost Session" in pg.inner_text(".fm-radio")
+        assert pg.locator("#farm-nowplaying").is_hidden()
+        pg.wait_for_function("typeof window.__mc === 'function'")
+        pg.evaluate("window.__mc()")                                     # it ended: the queue is empty now
+        pg.wait_for_function("document.querySelector('.fm-radio').innerText.indexOf('Empty') >= 0", timeout=10000)
+        assert pg.locator(".fm-radio iframe").count() == 0
+        # a song from Music
+        pg.click("#farm-sound")
+        pg.click(".fm-opt:has-text('A song from Music')")
+        pg.click(".fm-song:has-text('Garden Groove')")
+        pg.wait_for_selector(".fm-radio iframe")
+        src = pg.get_attribute(".fm-radio iframe", "src")
+        assert src.startswith("https://w.soundcloud.com/player/") and "auto_play=true" in src and pg.get_attribute(".fm-radio iframe", "height") == "20"
+        pg.evaluate("NevetFarm.setActivity('harvest')")
+        assert pg.locator(".fm-radio iframe").count() == 1                # it plays on
+        # off, and remembered
+        pg.click("#farm-sound")
+        pg.click(".fm-opt:has-text('No music')")
+        assert pg.locator(".fm-radio").is_hidden() and pg.locator(".fm-radio iframe").count() == 0
+        pg.reload()
+        pg.wait_for_function("window.NevetFarm && NevetFarm.heroes && NevetFarm.synth()", timeout=60000)
+        assert "fm-armed" not in (pg.get_attribute("#farm-sound", "class") or "")
+        pg.mouse.click(200, 420)
+        pg.wait_for_timeout(300)
+        assert not pg.evaluate("NevetFarm.synth().playing")
+        # a viewer: the synth, or nothing
+        guest = browser.new_context(viewport={"width": 390, "height": 800}).new_page()
+        guest.on("pageerror", lambda e: errors.append(str(e)))
+        guest.goto(server + "/farm")
+        guest.wait_for_function("window.NevetFarm && NevetFarm.heroes && NevetFarm.synth()", timeout=60000)
+        guest.click("#farm-sound")
+        assert [t.inner_text().split("\n")[0] for t in guest.locator(".fm-opt b").all()] == ["Our synth", "No music"]
+        assert not errors, errors
+        browser.close()
+    conn = __import__("farm_db").get_conn()
+    conn.execute("DELETE FROM music_queue")
+    conn.execute("DELETE FROM music_items")
+    conn.commit()
+    conn.close()
+
+
+def SEED_ID(name):
+    from conftest import SEED
+    return SEED["ids"][name]
