@@ -12,6 +12,8 @@
   order and moves on by itself when a SoundCloud or Mixcloud item ends
   (Bandcamp: tap Next). It keeps its screen awake.
 - The 3D farm's party shows what's playing.
+- **The phone** (Termux) now also downloads the party synth's engine, like
+  the Pi, so the synth, its Patterns and MIDI work there too.
 
 ## Synth patterns: save, share, the styles, MIDI
 

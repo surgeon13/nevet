@@ -119,7 +119,10 @@ stop Termux now and then. If Termux ever says `[Process completed (signal
 ### Updating, and running the line again
 
 Nevet updates itself every 30 minutes from GitHub's tested `stable`
-branch. Running the install line again any time is safe too: it updates
+branch, and brings its companion repos along, like the Pi does: the party
+synth's engine (kg13-acid-space) goes to `~/nevet-extras`, so the farm's
+synth, its Patterns and MIDI work on the phone too. `nevet update` does
+it all right away. Running the install line again any time is safe too: it updates
 Termux and Nevet, and keeps your farm and settings.
 
 ## If the install gets stuck

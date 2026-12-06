@@ -85,6 +85,11 @@ urls() {
 }
 
 # ---------------------------------------------------------------- updates (GitHub's tested stable branch)
+update_extras() {                              # the companion repos (the party synth's engine), like the Pi's auto_update.sh
+    [ -f "$REPO_DIR/scripts/update_extras.sh" ] || return 0
+    timeout 300 bash "$REPO_DIR/scripts/update_extras.sh" 2>&1 | grep -v "^$" || true
+}
+
 update_now() {                                 # -> 0 updated, 1 nothing new, 2 couldn't
     cd "$REPO_DIR" || return 2
     git rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 2
@@ -129,6 +134,7 @@ supervise() {
     stop_app() { [ "$app" -gt 0 ] && kill "$app" 2>/dev/null && wait "$app" 2>/dev/null; app=0; rm -f "$APPPID"; }
     trap 'stopping=1; stop_app; log "stopped"; rm -f "$PIDFILE"; exit 0' TERM INT HUP
     log "started (port $PORT, updates every ${UPDATE_MIN} min from $BRANCH)"
+    [ "$UPDATE_MIN" -gt 0 ] 2>/dev/null && { update_extras >> "$LOG" 2>&1 & }
     while [ "$stopping" = 0 ]; do
         if [ "$app" = 0 ] || ! kill -0 "$app" 2>/dev/null; then
             [ "$app" != 0 ] && { log "the web app stopped; starting it again"; sleep 3; }
@@ -139,6 +145,7 @@ supervise() {
         now=$(date +%s)
         if [ "$UPDATE_MIN" -gt 0 ] 2>/dev/null && [ $((now - last_update)) -ge $((UPDATE_MIN * 60)) ]; then
             last_update=$now
+            update_extras >> "$LOG" 2>&1
             if update_now; then log "restarting with the new version"; stop_app; fi
         fi
         if [ "$PHOTO_MIN" -gt 0 ] 2>/dev/null && [ $((now - last_photo)) -ge $((PHOTO_MIN * 60)) ]; then
@@ -226,6 +233,7 @@ case "${1:-status}" in
     open) if have termux-open-url; then termux-open-url "http://localhost:$PORT"; else say "http://localhost:$PORT"; fi ;;
     logs) tail -n 60 -F "$LOG" ;;
     update)
+        update_extras
         update_now; rc=$?
         if [ $rc = 0 ]; then say "${G}Updated to the newest tested version.${N}"; alive "$PIDFILE" && { stop; start; }
         elif [ $rc = 1 ]; then say "Already the newest tested version."

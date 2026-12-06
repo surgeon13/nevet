@@ -50,7 +50,15 @@ def phone(tmp_path):
     port = free_port()
     env = {k: v for k, v in os.environ.items() if not k.startswith(("FARM_DB", "STATS_DB", "CAMERA_BASE_DIR", "WEBAPP_",
                                                                          "NEVET_"))}
-    env.update(HOME=str(home), PREFIX=str(home / "usr"), NEVET_REPO=str(src), NEVET_PORT=str(port))
+    synth = tmp_path / "acid"                     # a companion repo (the party synth's engine), served from 'GitHub' too
+    (synth / "engine").mkdir(parents=True)
+    (synth / "engine" / "acid-engine.js").write_text("window.AcidEngine = {};\n")
+    git("init", "-q", "-b", "main", cwd=synth)
+    git("add", "-A", cwd=synth)
+    git("commit", "-qm", "engine", cwd=synth)
+    conf = tmp_path / "extra_repos.conf"
+    conf.write_text(f"acid  file://{synth}  main\n")
+    env.update(HOME=str(home), PREFIX=str(home / "usr"), NEVET_REPO=str(src), NEVET_PORT=str(port), NEVET_EXTRAS_CONF=str(conf))
     nevet = home / "usr" / "bin" / "nevet"
     yield {"src": src, "home": home, "port": port, "env": env, "nevet": nevet}
     if nevet.exists():
@@ -81,8 +89,9 @@ def test_install_start_restart_update_stop(phone):
         time.sleep(0.5)
     assert answers(port), "the web app didn't come back"
 
-    # a new tested version on GitHub: `nevet update` gets it and restarts
-    assert "Already" in run(phone, "update").stdout
+    # a new tested version on GitHub: `nevet update` gets it and restarts (and the synth's engine comes along)
+    out = run(phone, "update").stdout
+    assert "Already" in out and (home / "nevet-extras" / "acid" / "engine" / "acid-engine.js").exists(), out
     (phone["src"] / "NEWS.txt").write_text("new\n")
     git("add", "-A", cwd=phone["src"])
     git("commit", "-qm", "a newer stable", cwd=phone["src"])
