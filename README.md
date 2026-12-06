@@ -86,6 +86,10 @@ in one go.
   teams or free-for-all), with every rule kept on the station and a live
   chess table on the 3D farm. 🃏 **Texas Hold'em** with play chips: your
   cards on your phone, one screen in the middle is the table.
+- 🎵 **Music**: share Bandcamp, SoundCloud and Mixcloud links, listen on
+  your phone, and run the party from a queue everyone adds to, played by
+  one speaker device (the music streams from the services; the station
+  keeps only the links).
 - 🎛️ **Party synth patterns**: save your 303/909 patterns with your hero,
   share them on your Nevet or as a code, start from seven simple styles
   (disco to jungle) with a lesson each, and export or import MIDI.

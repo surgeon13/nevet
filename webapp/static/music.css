@@ -1,0 +1,59 @@
+/* Nevet Music (music.html): the list, the party card, the speaker page */
+.mu .small { font-size: 13px; }
+.mu-add { display: grid; gap: 8px; margin-bottom: 12px; }
+.mu-add-label { font-weight: 700; }
+.mu-add-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.mu-add-row input { min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; }
+.mu-also { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.mu-add p { margin: 0; }
+.mu-msg { font-weight: 600; color: var(--accent-2); }
+.mu-msg:empty { display: none; }
+.mu-msg.bad, .mu-hint.bad { color: #c0392b; }
+
+.mu-party { margin-bottom: 14px; }
+.mu-party-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.mu-party-head h3 { margin: 0; font-size: 1.1rem; }
+.mu-label { margin: 12px 0 6px; font-size: 11.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--text-dim); }
+.mu-now-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.mu-next { list-style: none; margin: 0; padding: 0; counter-reset: n; }
+.mu-next li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--border); counter-increment: n; }
+.mu-next li::before { content: counter(n); width: 22px; text-align: center; font-weight: 800; color: var(--text-dim); }
+.mu-skip, .mu-unq { min-width: 40px; }
+.mu-clear { margin-top: 10px; }
+
+.mu-h { margin: 18px 2px 8px; }
+.mu-list { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.mu-card { display: grid; gap: 10px; margin: 0; }
+.mu-card-top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; }
+.mu-words { display: grid; gap: 2px; min-width: 0; }
+.mu-title { font-size: 16px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.mu-artist { color: var(--text); opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mu-meta { color: var(--text-dim); text-transform: none; }
+.mu-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.mu-actions .btn { padding: 7px 12px; }
+.mu-actions .mu-open, .mu-actions .mu-del { min-width: 40px; text-align: center; }
+.mu-player:empty { display: none; }
+.mu-frame { display: block; width: 100%; border: 0; border-radius: 10px; background: rgba(0, 0, 0, .04); }
+
+.mu-cover { width: 64px; height: 64px; border-radius: 10px; overflow: hidden; flex: none; display: grid; place-items: center;
+  font-weight: 800; font-size: 20px; color: #fff; background: #777; }
+.mu-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mu-cover-s { width: 48px; height: 48px; font-size: 16px; }
+.mu-cover-l { width: 120px; height: 120px; font-size: 34px; border-radius: 14px; }
+.mu-src-bandcamp { background: #1da0c3; }
+.mu-src-soundcloud { background: #ff5500; }
+.mu-src-mixcloud { background: #5000ff; }
+
+/* the speaker: big, simple, readable from across the room */
+.mu-speaker .mu-start-wrap { text-align: center; margin: 10px 0 16px; }
+.mu-speaker .mu-start { font-size: 20px; padding: 14px 28px; }
+.mu-speaker .mu-start-wrap p { margin: 6px 0 0; }
+.mu-speaker .mu-now { margin-bottom: 12px; }
+.mu-now-big { grid-template-columns: auto minmax(0, 1fr); }
+.mu-now-big .mu-title { font-size: 24px; }
+.mu-now-big .mu-artist { font-size: 18px; }
+.mu-empty { font-size: 18px; margin: 6px 0; }
+.mu-stage { margin-bottom: 10px; }
+.mu-controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.mu-controls[hidden], .mu-hint[hidden] { display: none; }
+@media (max-width: 480px) { .mu-cover-l { width: 84px; height: 84px; } .mu-now-big .mu-title { font-size: 20px; } }

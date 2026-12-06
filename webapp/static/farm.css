@@ -220,6 +220,11 @@ html, body.farm-body { height: 100%; margin: 0; overflow: hidden; background: #6
 .farm-bloom summary { list-style: none; cursor: pointer; padding: 4px 12px; border-radius: 999px; background: linear-gradient(100deg, #ffd6e7, #e6f8ea);
   color: #ad1457; box-shadow: 0 4px 14px rgba(173, 20, 87, 0.18); border: 1px solid #f6c0d6; white-space: nowrap; }
 .farm-bloom summary::-webkit-details-marker { display: none; }
+/* what the party's speaker plays (Music), under the bloom */
+.farm-nowplaying { position: absolute; top: calc(96px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 6; max-width: min(86vw, 420px);
+  padding: 4px 12px; border-radius: 999px; background: rgba(20, 24, 14, 0.82); color: #f3ffd8; text-decoration: none; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; font: 600 12.5px/1.3 -apple-system, Segoe UI, Roboto, sans-serif; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25); }
+.farm-nowplaying[hidden] { display: none; }
 .farm-bloom-card { margin-top: 8px; width: min(320px, calc(100vw - 32px)); padding: 12px 14px; border-radius: 16px; background: rgba(255, 250, 252, 0.96);
   box-shadow: 0 12px 30px rgba(31, 42, 32, 0.22); color: #3b2433; font-weight: 500; }
 .farm-bloom-card b { color: #c2185b; font-size: 14px; }

@@ -418,6 +418,19 @@ base64url) and `LIBRARY`, the seven starter styles written in a small step notat
 (`window.NevetMidi`) writes and reads standard MIDI files in the browser, with no library and nothing on
 the Pi.
 
+## Nevet Music
+
+`webapp/music.py`: `read_link()` turns a pasted link or embed code into an item: SoundCloud and Mixcloud through their
+oEmbed (with a fallback built from the link when the station is offline), Bandcamp by reading its page's
+`bc-page-properties` / `og:video` for the album or track number. `fetch()` only reaches the three services
+(https, allow-listed hosts, a redirect handler that refuses anywhere else, a size cap), and `safe_player()` accepts
+only their players; the page never takes HTML from anyone. The party queue (`music_queue`) has one `playing` row at
+most; `next_up(qid)` advances only if that row is still playing, so two speakers or a late "ended" never skip twice.
+`static/js/music.js` renders the page from `/api/music` (polling with a version) and runs the speaker: one
+sandboxed iframe, autoplay after a tap (`allow="autoplay"`), a screen wake lock, and, on the speaker only,
+SoundCloud's `api.js` and Mixcloud's `widgetApi.js` to hear when an item ends. The farm polls `?part=party` while the
+party is on and shows what's playing.
+
 ## Public access
 
 `webapp/netaccess.py`: `LocalProxyFix` (WSGI) trusts `X-Forwarded-For/-Proto/-Host` only on

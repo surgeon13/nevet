@@ -1,5 +1,18 @@
 # Changelog
 
+## Music: Bandcamp, SoundCloud, Mixcloud and the party speaker
+
+- **🎵 Music** (home page, the 3D farm's toolbar; members): paste a link from
+  Bandcamp, SoundCloud or Mixcloud (or a player's embed code), and everyone
+  can listen on their own phone in the service's own player. The station
+  keeps only the link; the music streams from the service.
+- **The party queue**: + Party on anything, see what's playing and what's
+  next on every phone, take your own off, skip; admins clear it.
+- **🔊 The party speaker**: the device on the speakers plays the queue in
+  order and moves on by itself when a SoundCloud or Mixcloud item ends
+  (Bandcamp: tap Next). It keeps its screen awake.
+- The 3D farm's party shows what's playing.
+
 ## Synth patterns: save, share, the styles, MIDI
 
 - **Patterns** (the ≡ button on the party synth): save what's playing with

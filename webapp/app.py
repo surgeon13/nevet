@@ -29,6 +29,7 @@ import network
 import tables
 import chess
 import synth
+import music
 import qr
 import games
 import tags
@@ -2448,6 +2449,76 @@ def api_synth():
     return jsonify(out)
 
 
+# ---------- Nevet Music (music.py): Bandcamp, SoundCloud and Mixcloud, and the party's speaker ----------
+@app.route("/music")
+def music_page():
+    """The music everyone added, listening on this phone, and the party queue."""
+    if g.viewer:
+        return redirect(url_for("login", why="members", next=url_for("music_page")))
+    return render_template("music.html", state=_music_state(), speaker=False)
+
+
+@app.route("/music/speaker")
+def music_speaker():
+    """The device plugged into the speakers: plays the party queue in order."""
+    if g.viewer:
+        return redirect(url_for("login", why="members", next=url_for("music_speaker")))
+    return render_template("music.html", state=_music_state(part="party"), speaker=True)
+
+
+def _music_state(part=None):
+    out = {"v": music.version(), "party": music.party(), "me": g.user["id"], "admin": bool(g.user["is_admin"])}
+    if part != "party":
+        out["items"] = music.items()
+    return out
+
+
+@app.route("/api/music", methods=["GET", "POST"])
+def api_music():
+    """GET ?part=party&v=<version>: the party (now and next) and, without part, everything added; {"v", "same": true}
+    when nothing changed. POST {"action": "add", "link"} | "remove" {"id"} | "queue" {"id"} | "unqueue" {"qid"}
+    | "next" {"qid"?} | "clear" (admins)."""
+    if g.viewer:
+        return _json_error("Music is for members: sign in.", 403)
+    part = request.args.get("part")
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        action, me, admin = data.get("action"), g.user["id"], bool(g.user["is_admin"])
+        note = None
+        try:
+            if action == "add":
+                item, new = music.add(data.get("link"), me)
+                note = ("Added “{}”." if new else "“{}” is already here.").format(item["title"])
+                if data.get("queue"):
+                    music.enqueue(item["id"], me)
+            elif action == "remove":
+                music.remove(int(data.get("id") or 0), me, admin)
+            elif action == "queue":
+                music.enqueue(int(data.get("id") or 0), me)
+            elif action == "unqueue":
+                music.unqueue(int(data.get("qid") or 0), me, admin)
+            elif action == "next":
+                qid = data.get("qid")
+                music.next_up(int(qid) if qid else None)
+            elif action == "clear":
+                if not admin:
+                    return _json_error("Only admins can clear the party queue.", 403)
+                music.clear()
+            else:
+                return _json_error("Unknown action.")
+        except music.MusicError as e:
+            return _json_error(str(e))
+        except (TypeError, ValueError):
+            return _json_error("That didn't work.")
+        out = _music_state(part)
+        out["note"] = note
+        return jsonify(out)
+    v = request.args.get("v", type=int)
+    if v is not None and v == music.version():
+        return jsonify({"v": v, "same": True})
+    return jsonify(_music_state(part))
+
+
 # ---------- the Nevet network: linked Nevets send and receive, heroes shared across them (network.py) ----------
 @app.route("/api/net/sync", methods=["POST"])
 def api_net_sync():
@@ -3015,6 +3086,7 @@ def farm_page():
         # the party's music engine (TB-303 + TR-909) from kg13-acid-space, when it's downloaded
         "acidEngine": url_for("extra_file", name="acid", filepath="engine/acid-engine.js") if extras.available("acid", "engine/acid-engine.js") else None,
         "synth": {"url": url_for("api_synth"), "member": not g.viewer, "admin": bool(g.user.get("is_admin")) and not g.viewer},   # its patterns (synth.py)
+        "music": None if g.viewer else {"url": url_for("api_music", part="party"), "page": url_for("music_page")},   # what the party's speaker plays
         "map": garden_map.farm_layout(),          # the garden map in metres (None: nothing drawn yet)
         "week": numbers["week"],                  # for the chalkboard
         "monthFeedings": numbers["month_feedings"],

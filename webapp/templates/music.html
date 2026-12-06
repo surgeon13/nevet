@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Nevet — {{ 'Party speaker' if speaker else 'Music' }}{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf_token() }}"><link rel="stylesheet" href="{{ url_for('static', filename='music.css') }}">{% endblock %}
+{% block fab %}{% endblock %}
+{% block content %}
+<div id="music" class="mu{% if speaker %} mu-speaker{% endif %}" data-api="{{ url_for('api_music') }}"
+     data-page="{{ url_for('music_page') }}" data-speaker-url="{{ url_for('music_speaker') }}">
+{% if speaker %}
+  <div class="page-head">
+    <h2>🔊 Party speaker</h2>
+    <p class="muted">Plug this phone or laptop into the speakers and keep this page open. It plays the party queue
+      in order, and everyone adds music from their own phone: <b>Music → + Party</b>.</p>
+  </div>
+  <div class="mu-start-wrap"><button type="button" class="btn btn-primary mu-start">▶ Start the speaker</button>
+    <p class="muted small">(Browsers only play sound after a tap.)</p></div>
+  <section class="panel mu-now" aria-live="polite"></section>
+  <div class="mu-stage"></div>
+  <div class="mu-controls" hidden><button type="button" class="btn btn-ghost mu-skip">⏭ Next</button>
+    <a class="btn btn-ghost" href="{{ url_for('music_page') }}">🎵 Add music</a></div>
+  <p class="mu-hint muted small" hidden>Bandcamp's player can't tell Nevet when it ends: tap <b>Next</b> when it's done.</p>
+  <section class="panel mu-upnext"></section>
+{% else %}
+  <div class="page-head">
+    <h2>🎵 Music</h2>
+    <p class="muted">Listen together. Paste a link from <b>Bandcamp</b>, <b>SoundCloud</b> or <b>Mixcloud</b>:
+      the music plays straight from them on your phone, and the station keeps only the link.</p>
+  </div>
+  <form class="panel mu-add" autocomplete="off">
+    <label for="mu-link" class="mu-add-label">Add music</label>
+    <div class="mu-add-row">
+      <input id="mu-link" name="link" type="text" placeholder="Paste a link or an embed code" required>
+      <button type="submit" class="btn btn-primary">Add</button>
+    </div>
+    <label class="mu-also"><input type="checkbox" name="queue"> Play it at the party too</label>
+    <p class="muted small">Bandcamp: an album or track page. SoundCloud: a track, a set or a profile. Mixcloud: a show.
+      If a link doesn't work, paste the player's <b>Embed</b> code from its Share button.</p>
+    <p class="mu-msg" role="status"></p>
+  </form>
+  <section class="panel mu-party" aria-live="polite"></section>
+  <h3 class="mu-h">Everyone's music</h3>
+  <div class="mu-list"></div>
+{% endif %}
+</div>
+<script id="mu-state" type="application/json">{{ state | tojson }}</script>
+<script src="{{ url_for('static', filename='js/music.js') }}"></script>
+{% endblock %}

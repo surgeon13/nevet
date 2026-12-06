@@ -612,6 +612,14 @@ def get_conn():
             shared INTEGER NOT NULL DEFAULT 0, created_at TEXT, updated_at TEXT);
         CREATE INDEX IF NOT EXISTS idx_synth_presets_grower ON synth_presets(grower_id);
         CREATE INDEX IF NOT EXISTS idx_synth_presets_shared ON synth_presets(shared, updated_at);
+        -- Nevet Music (music.py): links to Bandcamp, SoundCloud and Mixcloud players, and the party queue
+        CREATE TABLE IF NOT EXISTS music_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, kind TEXT, url TEXT, player TEXT NOT NULL UNIQUE,
+            title TEXT, artist TEXT, image TEXT, added_by INTEGER, added_at TEXT);
+        CREATE TABLE IF NOT EXISTS music_queue (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, item_id INTEGER NOT NULL, added_by INTEGER, added_at TEXT,
+            state TEXT NOT NULL DEFAULT 'waiting', started_at TEXT, ended_at TEXT);
+        CREATE INDEX IF NOT EXISTS idx_music_queue_state ON music_queue(state, id);
     """)
     # Who invited whom (added later, see invites.py): each player's own invite code, the hero who
     # invited them and how, and the invite log.
@@ -1135,6 +1143,8 @@ def purge_hero(grower_id):
         conn.execute("DELETE FROM place_crew WHERE grower_id = ?", (grower_id,))
         conn.execute("DELETE FROM net_hero_links WHERE grower_id = ?", (grower_id,))
         conn.execute("DELETE FROM synth_presets WHERE grower_id = ?", (grower_id,))      # (their synth patterns, shared ones too)
+        conn.execute("UPDATE music_items SET added_by = NULL WHERE added_by = ?", (grower_id,))   # music they added stays
+        conn.execute("UPDATE music_queue SET added_by = NULL WHERE added_by = ?", (grower_id,))
         for (tid,) in conn.execute("SELECT table_id FROM game_seats WHERE grower_id = ?", (grower_id,)).fetchall():
             conn.execute("DELETE FROM game_seats WHERE table_id = ?", (tid,))       # (their games go, with everyone's seats)
             conn.execute("DELETE FROM game_tables WHERE id = ?", (tid,))

@@ -513,3 +513,109 @@ def test_synth_patterns_save_load_and_styles(server):
     conn.execute("DELETE FROM synth_presets WHERE grower_id = ?", (SEED["ids"]["Yoav"],))
     conn.commit()
     conn.close()
+
+
+SC_STUB = """(function () {            // the test's stand-in for SoundCloud's player-control script
+  window.__sc = {};
+  var W = function () { return { bind: function (e, fn) { window.__sc[e] = fn; if (e === 'ready') setTimeout(fn, 20); },
+                                 play: function () { window.__sc.played = true; }, isPaused: function (cb) { cb(true); } }; };
+  W.Events = { READY: 'ready', FINISH: 'finish', PLAY: 'play', PAUSE: 'pause' };
+  window.SC = { Widget: W };
+})();"""
+MC_STUB = """window.Mixcloud = { PlayerWidget: function () {   // ... and for Mixcloud's
+  return { ready: Promise.resolve(), play: function () {}, events: { ended: { on: function (fn) { window.__mc = fn; } } } }; } };"""
+
+
+def test_music_party_with_a_speaker(server, monkeypatch):
+    """Dana adds music from her phone and queues it; the speaker (a laptop) plays the queue, moves on when a
+    SoundCloud and then a Mixcloud item ends, and Dana's phone and the farm's party show what's on."""
+    import music
+    from test_music import BC_LINK, MC_LINK, SC_LINK, fake_fetch
+    monkeypatch.setattr(music, "fetch", fake_fetch)
+    srcs = []
+
+    def outside(route):                       # no internet in tests: the services' players and scripts are stand-ins
+        url = route.request.url
+        srcs.append(url)
+        if url.startswith("https://w.soundcloud.com/player/api.js"):
+            return route.fulfill(status=200, content_type="text/javascript", body=SC_STUB)
+        if "widgetApi.js" in url:
+            return route.fulfill(status=200, content_type="text/javascript", body=MC_STUB)
+        return route.fulfill(status=200, content_type="text/html", body="<html><body>a player</body></html>")
+
+    def login(ctx, name):
+        pg = ctx.new_page()
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        pg.goto(server + "/login")
+        pg.fill("input[name=name]", name) if pg.locator("input[name=name]").is_visible() else \
+            pg.locator(f".picker-hero[data-name='{name}']").first.click()
+        pg.fill("input[name=password]", PASSWORD)
+        pg.locator("button[type=submit]").first.click()
+        pg.wait_for_url(lambda u: "/login" not in u)
+        return pg
+
+    errors = []
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(args=GL)
+        phone_ctx = browser.new_context(viewport={"width": 390, "height": 844})
+        phone_ctx.route(lambda u: not u.startswith(server), outside)
+        phone = login(phone_ctx, "Dana")
+        phone.goto(server + "/music")
+        assert "Nothing yet" in phone.inner_text(".mu-list")
+        phone.fill("#mu-link", SC_LINK)
+        phone.check(".mu-also input")
+        phone.click(".mu-add button[type=submit]")
+        phone.wait_for_selector(".mu-card")
+        assert "Added “Garden Groove”" in phone.inner_text(".mu-msg") and "Garden Groove" in phone.inner_text(".mu-party")
+        for link in (MC_LINK, BC_LINK):
+            phone.fill("#mu-link", link)
+            phone.uncheck(".mu-also input")
+            phone.click(".mu-add button[type=submit]")
+            phone.wait_for_function(f"document.querySelectorAll('.mu-card').length === {2 if link == MC_LINK else 3}")
+        assert [t.inner_text() for t in phone.locator(".mu-card .mu-title").all()] == ["Seeds", "Sunday Compost Session", "Garden Groove"]
+        phone.locator(".mu-card", has_text="Sunday Compost Session").locator(".mu-queue").click()
+        phone.wait_for_selector(".mu-next li")
+        # listening on the phone: one player at a time, the service's own
+        seeds = phone.locator(".mu-card", has_text="Seeds")
+        seeds.locator(".mu-listen").click()
+        src = seeds.locator("iframe").get_attribute("src")
+        assert src.startswith("https://bandcamp.com/EmbeddedPlayer/album=3656183138/")
+        assert "allow-top-navigation" not in seeds.locator("iframe").get_attribute("sandbox")
+        phone.locator(".mu-card", has_text="Garden Groove").locator(".mu-listen").click()
+        assert phone.locator(".mu-card iframe").count() == 1
+
+        # the speaker
+        laptop_ctx = browser.new_context(viewport={"width": 1100, "height": 800})
+        laptop_ctx.route(lambda u: not u.startswith(server), outside)
+        laptop = login(laptop_ctx, "Michael")
+        laptop.goto(server + "/music/speaker")
+        assert "Garden Groove" in laptop.inner_text(".mu-now") and laptop.locator(".mu-stage iframe").count() == 0
+        laptop.click(".mu-start")
+        frame = laptop.locator(".mu-stage iframe")
+        assert "auto_play=true" in frame.get_attribute("src") and frame.get_attribute("allow").startswith("autoplay")
+        laptop.wait_for_function("window.__sc && window.__sc.finish && window.__sc.played")
+        laptop.evaluate("window.__sc.finish()")                        # the track ended
+        laptop.wait_for_function("document.querySelector('.mu-now').innerText.indexOf('Sunday Compost Session') >= 0", timeout=10000)
+        assert "autoplay=1" in laptop.locator(".mu-stage iframe").get_attribute("src")
+        phone.wait_for_function("document.querySelector('.mu-party').innerText.indexOf('Sunday Compost Session') >= 0", timeout=10000)
+
+        # the farm's party shows what's on
+        farm = phone_ctx.new_page()
+        farm.goto(server + "/farm")
+        farm.wait_for_function("window.NevetFarm && NevetFarm.heroes", timeout=60000)
+        farm.evaluate("NevetFarm.setActivity('party')")
+        farm.wait_for_selector("#farm-nowplaying:not([hidden])")
+        assert "Sunday Compost Session" in farm.inner_text("#farm-nowplaying")
+
+        laptop.wait_for_function("typeof window.__mc === 'function'")
+        laptop.evaluate("window.__mc()")                               # the show ended: nothing left
+        laptop.wait_for_function("document.querySelector('.mu-now').innerText.indexOf('queue is empty') >= 0", timeout=10000)
+        assert laptop.locator(".mu-stage iframe").count() == 0
+        assert any(u.startswith("https://widget.mixcloud.com/media/js/widgetApi.js") for u in srcs)
+        assert not errors, errors
+        browser.close()
+    conn = __import__("farm_db").get_conn()
+    conn.execute("DELETE FROM music_queue")
+    conn.execute("DELETE FROM music_items")
+    conn.commit()
+    conn.close()

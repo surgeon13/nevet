@@ -29,7 +29,8 @@ page on a phone, you can play. Younger players: there's a
 13. [Powers and game stats](#powers-and-game-stats)
 14. [The games corner: chess](#the-games-corner-chess)
     - [Texas Hold'em](#texas-holdem)
-15. [Small questions](#small-questions)
+15. [Music: Bandcamp, SoundCloud, Mixcloud and the party speaker](#music-bandcamp-soundcloud-mixcloud-and-the-party-speaker)
+16. [Small questions](#small-questions)
 
 ## Just looking around
 
@@ -877,6 +878,43 @@ the table can **fold for them** after 45 seconds.
 Admins choose who can play card games, at the bottom of the Games page:
 **everyone**, **grown-ups only** (heroes nobody is a parent of in Family),
 or **off**.
+
+## Music: Bandcamp, SoundCloud, Mixcloud and the party speaker
+
+**🎵 Music** (on the home page, and in the 3D farm's toolbar; members
+only) is the music everyone on the farm shares, the first part of
+**Nevet Music**.
+
+- **Add music:** paste a link from **Bandcamp** (an album or track page),
+  **SoundCloud** (a track, a set or a profile) or **Mixcloud** (a show) and
+  tap **Add**. The station looks up the title, the artist and the cover. If
+  a link doesn't work (Bandcamp needs the station to be online), paste the
+  player's **Embed** code from the service's Share button instead.
+- **▶ Listen** plays it on your own phone, in the service's own player
+  (one at a time). **↗** opens it on Bandcamp, SoundCloud or Mixcloud, to
+  follow the artist or buy the music.
+- The music streams from those services straight to the phone that plays
+  it: the station keeps only the link, never the music.
+- Whoever added something (or an admin) can take it out with 🗑.
+
+**At the party:**
+
+1. Tap **+ Party** on anything (or tick **Play it at the party too** when
+   you add it). It goes into the party queue; **At the party** on the
+   Music page shows what's playing and what's next, on everyone's phone.
+2. On the phone or laptop plugged into the speakers, open **Music → 🔊 Be
+   the speaker** and tap **▶ Start the speaker** (browsers only play sound
+   after a tap). Keep that page open: it plays the queue in order and keeps
+   the screen awake.
+3. When a SoundCloud or Mixcloud item ends, the speaker moves on by
+   itself. Bandcamp's player can't tell Nevet when it ends, so someone taps
+   **⏭ Next** (on the speaker or on any phone).
+4. Take your own things off the queue with ✕; admins can **Clear the
+   queue**. On the 3D farm, the party shows what's playing under its name.
+
+Bandcamp lets people play a release in full only a few times before it
+asks them to buy it (unless the artist turned that off), so a favourite
+the party plays a lot is worth buying.
 
 ## XP, levels and leaderboards
 

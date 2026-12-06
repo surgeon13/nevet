@@ -271,6 +271,23 @@ at the bottom), `drums` (`bd`, `sd`, `cp`, `ch`, `oh`, `rs`: 16 × true/false ea
 `depth`, `decay`, `accent`, `drive`, `tune`), `p909` (`level`, `tune`, `decay` per drum) and `mute` (`tb303`, `tr909`).
 Values out of range are brought into it; a pattern without 16 steps gets `400`.
 
+### Music (`music.py`)
+
+Members only (visitors get `403`, or the sign-in page). An item: `id`, `source` (`bandcamp`, `soundcloud`, `mixcloud`),
+`kind`, `url` (on the service), `title`, `artist`, `image`, `added_by` / `by`, `src` and `src_play` (the service's own
+player, without and with autoplay; only ever `bandcamp.com/EmbeddedPlayer/`, `w.soundcloud.com/player/` or a Mixcloud
+`/widget/iframe/`), `height`.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/music` | The music page: add, listen, the party queue |
+| GET | `/music/speaker` | The party speaker: plays the queue |
+| GET | `/api/music?v=<version>&part=party` | `{"v", "party": {"now", "next"}, "items", "me", "admin"}` (`part=party`: without `items`); `{"v", "same": true}` when nothing changed. `now` and each of `next` add `qid` and `queued_by` |
+| POST | `/api/music` | `{"action": "add", "link", "queue"?}` (a link or an embed code; `note` says what happened), `{"action": "remove", "id"}` (who added it, or an admin), `{"action": "queue", "id"}`, `{"action": "unqueue", "qid"}`, `{"action": "next", "qid"?}` (with `qid`: only if that's still playing), `{"action": "clear"}` (admins) |
+
+To look a link up, the station fetches only from the services (https, their hosts, redirects only among them):
+SoundCloud's and Mixcloud's oEmbed, and the Bandcamp page (its `bc-page-properties` or `og:video`).
+
 ### Payments: providers and the public pages (`payments.py`, [PAYMENTS.md](PAYMENTS.md))
 
 | Method | Path | Does |
@@ -330,6 +347,8 @@ migrated automatically by `webapp/farm_db.py`:
 | `wallet_moves` | Members' wallets: `grower_id`, `delta_cents` (+ top-up, refund; − spend, cash-out), `kind`, `order_id`, `feature_id`, `by_id` |
 | `pos_shifts` | Closed shifts: `terminal_id`, `started_at`, `closed_at`, `orders`, `total_cents`, `cash_expected_cents` (float + cash sales), `cash_counted_cents` |
 | `synth_presets` | The party synth's saved patterns: `grower_id`, `name`, `data` (the pattern's JSON, see above), `shared` (everyone on this Nevet can load it), created and updated times |
+| `music_items` | Music: `source`, `kind`, `url`, `player` (the service's player, unique), `title`, `artist`, `image`, `added_by`, `added_at` |
+| `music_queue` | The party queue: `item_id`, `added_by`, `state` (waiting, playing (one at most), done), `started_at`, `ended_at` |
 | `app_settings` | Small key/value settings, e.g. `map_home` (the view the map opens on), `pos_currency` (the tills' currency sign, default ₪) |
 | `web_traffic` | Data the web app moved, per `day` × `kind` (media / static / page / api) × `via` (lan / tailscale / internet): `requests`, `bytes_in`, `bytes_out`. Requests from the Pi itself aren't counted |
 

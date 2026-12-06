@@ -5930,12 +5930,36 @@
     var on = music.toggle();
     ui.sound.classList.toggle('active', on); ui.sound.setAttribute('aria-pressed', on);
   });
+  // what the party's speaker plays (Music, music.py): a pill under the bloom while the party is on (members)
+  var nowPlaying = (function () {
+    var pill = document.getElementById('farm-nowplaying'), M = D.music, v = null, timer = null, on = false, now = null;
+    if (!pill || !M) return { show: function () {} };
+    pill.href = M.page;
+    function draw() {
+      pill.hidden = !(on && now);
+      if (!now) return;
+      pill.textContent = '\ud83c\udfb5 ' + now.title + (now.artist ? ' \u00b7 ' + now.artist : '');
+      pill.title = 'Playing at the party, from ' + now.label + ': open Music';
+    }
+    function poll() {
+      fetch(M.url + (v !== null ? '&v=' + v : ''), { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) { if (!j || j.same) return; v = j.v; now = j.party && j.party.now; draw(); }, function () {});
+    }
+    return { show: function (yes) {
+      if (yes === on) return;
+      on = yes;
+      if (on) { poll(); timer = setInterval(poll, 20000); } else { clearInterval(timer); timer = null; }
+      draw();
+    } };
+  })();
   function updateUI() {
     if (ui.name) ui.name.textContent = VIEW ? '🏘️ Nevet village' : actTitle();
     ui.chips.forEach(function (c) { c.classList.toggle('active', c.dataset.act === current); c.setAttribute('aria-pressed', c.dataset.act === current); });
     if (ui.auto) { ui.auto.classList.toggle('active', auto); ui.auto.setAttribute('aria-pressed', auto); }
     if (ui.sound) ui.sound.hidden = current !== 'party';
     if (acidPanel) acidPanel.show(current === 'party');
+    if (nowPlaying) nowPlaying.show(current === 'party' && !VIEW);      // (set up further down)
   }
   ui.chips.forEach(function (c) { c.addEventListener('click', function () { if (VIEW) setView(null, true); setActivity(c.dataset.act, clockNow(), true); }); });
   if (ui.auto) ui.auto.addEventListener('click', function () { auto = !auto; if (auto) actStarted = clockNow(); updateUI(); });
