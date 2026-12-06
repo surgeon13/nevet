@@ -86,6 +86,9 @@ in one go.
   teams or free-for-all), with every rule kept on the station and a live
   chess table on the 3D farm. 🃏 **Texas Hold'em** with play chips: your
   cards on your phone, one screen in the middle is the table.
+- 🎛️ **Party synth patterns**: save your 303/909 patterns with your hero,
+  share them on your Nevet or as a code, start from seven simple styles
+  (disco to jungle) with a lesson each, and export or import MIDI.
 - 🌍 **The Nevet network**: link Nevets anywhere with an invite code; they
   send and receive by themselves (even from behind home WiFi, or through a
   Nevet both link to), and heroes who choose to share stay up to date on

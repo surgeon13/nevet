@@ -258,6 +258,19 @@ admins: `action=cards_mode`, `cards_mode` = `all` / `adults` / `off`). On `/api/
 table screen's view. A player's view adds `hand`, `hint` and `options` (`check`, `call`, `min_to`, `max_to`); the
 cards of others appear only under `shown` at the showdown.
 
+### The party synth's patterns (`synth.py`)
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/api/synth` | `{"mine", "shared", "styles", "member"}`: your patterns, the ones others shared here (`by`), and the starter styles (`when`, `where`, `about`, `try`). Each has its `data`. A visitor gets the styles only |
+| POST | `/api/synth` | `{"action": "save", "name", "data", "shared", "id"?}` (with `id`: save over one of yours) → the lists and `saved`; `{"action": "share", "id", "shared"}`; `{"action": "delete", "id"}` (yours, or any shared one for an admin); `{"action": "code", "data"}` → `{"code"}`; `{"action": "decode", "code"}` → `{"data"}` |
+
+A pattern's `data`: `bpm` (60-300), `swing` (0-0.6), `scale` (`phrygian`, `minor`, `minorPent`, `harmMinor`,
+`chromatic`), `acid` (16 × `{active, degreeIndex, accent, slide, octave}`: notes are steps of the scale, A1 + `p303.tune`
+at the bottom), `drums` (`bd`, `sd`, `cp`, `ch`, `oh`, `rs`: 16 × true/false each), `p303` (`wave`, `cutoff`, `reso`,
+`depth`, `decay`, `accent`, `drive`, `tune`), `p909` (`level`, `tune`, `decay` per drum) and `mute` (`tb303`, `tr909`).
+Values out of range are brought into it; a pattern without 16 steps gets `400`.
+
 ### Payments: providers and the public pages (`payments.py`, [PAYMENTS.md](PAYMENTS.md))
 
 | Method | Path | Does |
@@ -316,6 +329,7 @@ migrated automatically by `webapp/farm_db.py`:
 | `payment_events` | Every provider message: `account`, `event_key` (unique: the same message never counts twice), `payment_id`, `ok`, `note` |
 | `wallet_moves` | Members' wallets: `grower_id`, `delta_cents` (+ top-up, refund; − spend, cash-out), `kind`, `order_id`, `feature_id`, `by_id` |
 | `pos_shifts` | Closed shifts: `terminal_id`, `started_at`, `closed_at`, `orders`, `total_cents`, `cash_expected_cents` (float + cash sales), `cash_counted_cents` |
+| `synth_presets` | The party synth's saved patterns: `grower_id`, `name`, `data` (the pattern's JSON, see above), `shared` (everyone on this Nevet can load it), created and updated times |
 | `app_settings` | Small key/value settings, e.g. `map_home` (the view the map opens on), `pos_currency` (the tills' currency sign, default ₪) |
 | `web_traffic` | Data the web app moved, per `day` × `kind` (media / static / page / api) × `via` (lan / tailscale / internet): `requests`, `bytes_in`, `bytes_out`. Requests from the Pi itself aren't counted |
 

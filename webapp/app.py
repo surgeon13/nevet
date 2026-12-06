@@ -28,6 +28,7 @@ import kiosk
 import network
 import tables
 import chess
+import synth
 import qr
 import games
 import tags
@@ -2416,6 +2417,37 @@ def api_table(tid):
     return jsonify(tables.view(t, g.user["id"], screen=screen))
 
 
+# ---------- the party synth's patterns (synth.py): saved with your hero, shared here, codes, the starter styles ----------
+@app.route("/api/synth", methods=["GET", "POST"])
+def api_synth():
+    """GET: the patterns you can load: yours, the ones shared here, and the starter styles (a viewer gets the styles).
+    POST {"action": "save", "name", "data", "shared", "id"?} | {"action": "share", "id", "shared"} | {"action": "delete", "id"}
+    | {"action": "code", "data"} -> {"code"} | {"action": "decode", "code"} -> {"data"}."""
+    me = None if g.viewer else g.user["id"]
+    saved = None
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        action = data.get("action")
+        try:
+            if action == "code":
+                return jsonify({"code": synth.to_code(data.get("data"))})
+            if action == "decode":
+                return jsonify({"data": synth.from_code(data.get("code"))})
+            if action == "save":
+                saved = synth.save(me, data.get("name"), data.get("data"), shared=bool(data.get("shared")), preset_id=data.get("id"))
+            elif action == "share":
+                synth.set_shared(int(data.get("id") or 0), me, bool(data.get("shared")))
+            elif action == "delete":
+                synth.remove(int(data.get("id") or 0), me, g.user["is_admin"])
+            else:
+                return _json_error("Unknown action.")
+        except (ValueError, TypeError) as e:
+            return _json_error(str(e))
+    out = synth.lists(me) if me else {"mine": [], "shared": []}
+    out.update(styles=synth.library(), member=me is not None, saved=saved)
+    return jsonify(out)
+
+
 # ---------- the Nevet network: linked Nevets send and receive, heroes shared across them (network.py) ----------
 @app.route("/api/net/sync", methods=["POST"])
 def api_net_sync():
@@ -2982,6 +3014,7 @@ def farm_page():
                     "fed": numbers["assets"].get(p["id"], {}).get("fed", 0)} for p in growing],
         # the party's music engine (TB-303 + TR-909) from kg13-acid-space, when it's downloaded
         "acidEngine": url_for("extra_file", name="acid", filepath="engine/acid-engine.js") if extras.available("acid", "engine/acid-engine.js") else None,
+        "synth": {"url": url_for("api_synth"), "member": not g.viewer, "admin": bool(g.user.get("is_admin")) and not g.viewer},   # its patterns (synth.py)
         "map": garden_map.farm_layout(),          # the garden map in metres (None: nothing drawn yet)
         "week": numbers["week"],                  # for the chalkboard
         "monthFeedings": numbers["month_feedings"],

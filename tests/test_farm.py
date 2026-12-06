@@ -413,3 +413,103 @@ def test_surprises_play_out(server):
         assert page.evaluate("NevetFarm.surprise('aliens')") is True                   # (by hand it still works)
         assert not errors, errors
         browser.close()
+
+
+def _acid_engine():
+    """The party synth's engine (kg13-acid-space): CI checks it out next to Nevet, a computer may have it next door."""
+    from pathlib import Path
+    for src in (os.environ.get("NEVET_TEST_ACID"), Path(__file__).resolve().parents[2] / "kg13-acid-space" / "engine" / "acid-engine.js"):
+        if src and Path(src).is_file():
+            return Path(src)
+    if os.environ.get("CI"):
+        raise AssertionError("CI should check out kg13-acid-space (see .github/workflows/check.yml)")
+    pytest.skip("kg13-acid-space isn't next to Nevet")
+
+
+def test_synth_patterns_save_load_and_styles(server):
+    """The party synth's Patterns on a phone: a style loads with its lesson, a pattern saved with your hero comes back
+    after a reload, a code loads it again, and a viewer gets the styles but no saving."""
+    import shutil
+    from conftest import DATA, SEED
+    import synth
+    dest = DATA / "extras" / "acid" / "engine"
+    dest.mkdir(parents=True, exist_ok=True)
+    shutil.copy(_acid_engine(), dest / "acid-engine.js")
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(args=GL)
+        errors = []
+
+        def open_synth(pg):
+            pg.goto(server + "/farm")
+            pg.wait_for_function("window.NevetFarm && NevetFarm.heroes && NevetFarm.synth()", timeout=60000)
+            pg.evaluate("NevetFarm.setActivity('party'); NevetFarm.simulate(2)")
+            if pg.locator(".farm-tools-btn").is_visible():                    # (on a phone the synth is in the ⋯ menu)
+                pg.click(".farm-tools-btn")
+            pg.click("#farm-synth")
+            pg.click(".ps-pat")
+            pg.wait_for_selector(".ps-styles .ps-it", timeout=8000)
+
+        pg = browser.new_page(viewport={"width": 390, "height": 800})
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        pg.goto(server + "/login")
+        pg.fill("input[name=name]", "Yoav") if pg.locator("input[name=name]").is_visible() else \
+            pg.locator(".picker-hero[data-name='Yoav']").first.click()
+        pg.fill("input[name=password]", PASSWORD)
+        pg.locator("button[type=submit]").first.click()
+        pg.wait_for_url(lambda u: "/login" not in u)
+        open_synth(pg)
+        assert pg.locator(".ps-styles .ps-it").count() == 7
+        pg.click(".ps-styles .ps-it-load:has(b:text-is('Jungle'))")
+        assert pg.locator(".ps-lesson").count() == 1 and "half the speed" in pg.inner_text(".ps-lesson")
+        assert pg.inner_text(".ps-bval").startswith("165") and pg.evaluate("NevetFarm.synth().bpm") == 165
+        assert pg.evaluate("NevetFarm.synth().drums.bd.filter(Boolean).length") == 2
+        pg.keyboard.press("Escape")                                           # closes the sheet, stays on the farm
+        assert pg.locator(".ps-sheet").is_hidden() and "/farm" in pg.url
+        pg.click(".ps-pat")
+        pg.fill(".ps-name", "Yoav's jungle a1")                               # (letters and digits don't drive the farm)
+        pg.click(".ps-save button[type=submit]")
+        pg.wait_for_selector(".ps-mine .ps-it.cur")
+        assert "Saved" in pg.inner_text(".ps-sh-msg") and pg.inner_text(".ps-save button[type=submit]") == "Save new"
+        mine = synth.lists(SEED["ids"]["Yoav"])["mine"]
+        assert [m["name"] for m in mine] == ["Yoav's jungle a1"] and mine[0]["data"]["bpm"] == 165
+        # another pattern plays, the saved one comes back after a reload
+        pg.click(".ps-styles .ps-it-load:has(b:text-is('Disco'))")
+        assert pg.evaluate("NevetFarm.synth().bpm") == 118
+        pg.reload()
+        open_synth(pg)
+        pg.locator(".ps-mine .ps-it-load", has_text="Yoav's jungle a1").click()
+        assert pg.evaluate("NevetFarm.synth().bpm") == 165
+        # a code for it, loaded back
+        pg.click(".ps-code-make")
+        pg.wait_for_function("document.querySelector('.ps-code-in').value.indexOf('NEVETSYNTH1:') === 0")
+        pg.click(".ps-styles .ps-it-load:has(b:text-is('Techno'))")
+        assert pg.evaluate("NevetFarm.synth().bpm") == 130
+        pg.click(".ps-code-load")
+        pg.wait_for_function("NevetFarm.synth().bpm === 165")
+        # MIDI: export it as a .mid, play something else, import the file back
+        with pg.expect_download() as dl:
+            pg.click(".ps-midi-out")
+        mid = dl.value.path()
+        assert dl.value.suggested_filename.endswith(".mid") and open(mid, "rb").read(4) == b"MThd"
+        pg.click(".ps-styles .ps-it-load:has(b:text-is('Disco'))")
+        pg.set_input_files(".ps-midi-file", str(mid))
+        pg.wait_for_function("NevetFarm.synth().bpm === 165 && NevetFarm.synth().scale === 'chromatic'")
+        assert "Imported bar 1" in pg.inner_text(".ps-sh-msg")
+        assert pg.evaluate("NevetFarm.synth().acid.filter(s => s.active).length") == 4
+        # sharing: Noa would see it
+        pg.click(".ps-mine .ps-it-share")
+        pg.wait_for_selector(".ps-mine .ps-it-share.on")
+        assert synth.lists(SEED["ids"]["Noa"])["shared"][0]["name"] == "Yoav's jungle a1"
+        # a viewer: the styles, no saving
+        guest = browser.new_context(viewport={"width": 390, "height": 800}).new_page()
+        guest.on("pageerror", lambda e: errors.append(str(e)))
+        open_synth(guest)
+        assert guest.locator(".ps-styles .ps-it").count() == 7 and guest.locator(".ps-save").count() == 0
+        guest.click(".ps-styles .ps-it-load:has(b:text-is('Acid house'))")
+        assert guest.evaluate("NevetFarm.synth().p303.reso") == 22
+        assert not errors, errors
+        browser.close()
+    conn = __import__("farm_db").get_conn()
+    conn.execute("DELETE FROM synth_presets WHERE grower_id = ?", (SEED["ids"]["Yoav"],))
+    conn.commit()
+    conn.close()

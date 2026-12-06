@@ -5297,7 +5297,7 @@
       btn.classList.toggle('active', on); btn.setAttribute('aria-pressed', on);
       setViewShift(on ? dock.offsetHeight + 12 : 0);    // lift the picture so the dance floor stays above the synth
     }
-    NevetSynth.mount(dock, eng, { onStep: heard, onTransport: transport, onShow: setOpen });
+    NevetSynth.mount(dock, eng, { onStep: heard, onTransport: transport, onShow: setOpen, patterns: D.synth });
     btn.addEventListener('click', function () { setOpen(dock.hidden); });
     return {
       engine: eng,
@@ -5968,6 +5968,7 @@
   // keyboard / USB button boxes: 1-7 pick an activity, A toggles auto, Esc goes back
   document.addEventListener('keydown', function (e) {
     var k = e.key;
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;      // (typing a name in the synth's patterns)
     if (k >= '1' && k <= String(ORDER.length)) { if (VIEW) setView(null, true); setActivity(ORDER[+k - 1], clockNow(), true); }
     else if (k === 'a' || k === 'A') { auto = !auto; if (auto) actStarted = clockNow(); updateUI(); }
     else if (k === 'v' || k === 'V') setView(VIEW === 'village' ? null : 'village', true);

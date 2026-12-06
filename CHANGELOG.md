@@ -1,5 +1,20 @@
 # Changelog
 
+## Synth patterns: save, share, the styles, MIDI
+
+- **Patterns** (the ≡ button on the party synth): save what's playing with
+  your hero and load it on any phone, save over it or as a new one, and
+  share it with everyone on this Nevet. Admins can take a shared one down.
+- **Styles, from disco to jungle**: one simple starter pattern each for
+  Disco, Chicago house, Acid house, Techno, Breakbeat, Acid techno and
+  Jungle, each with a short lesson on its trick and one thing to try.
+- **Pattern codes**: a pattern as one line of text (`NEVETSYNTH1:…`) to
+  send to a friend on any Nevet.
+- **MIDI**: export one bar as a .mid (the 303 on channel 1, the 909 on the
+  drum channel), or import the first bar of any MIDI file.
+- Typing in the farm's text boxes no longer triggers its shortcut keys,
+  and Esc closes Patterns before it leaves the farm.
+
 ## Texas Hold'em: your cards on your phone, one screen is the table
 
 - **🃏 Texas Hold'em** in the games corner, two to eight players, **play

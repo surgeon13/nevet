@@ -134,6 +134,43 @@ html, body.farm-body { height: 100%; margin: 0; overflow: hidden; background: #6
 .ps-dm-cell.on { background: var(--dc); box-shadow: 0 0 5px color-mix(in srgb, var(--dc) 60%, transparent); }
 .ps-dm-cell.now { outline: 1.5px solid rgba(255, 255, 255, 0.85); outline-offset: -1.5px; filter: brightness(1.3); }
 .ps-dm-lab.muted ~ .ps-dm-cell.on { opacity: 0.35; }
+/* Patterns (the ≡ button): a sheet above the synth: save, load, share, codes and the starter styles with their lessons */
+.ps-pat.on { background: color-mix(in srgb, var(--acid) 28%, transparent) !important; color: var(--acid); }
+.ps-sheet { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); max-height: min(64vh, 470px); display: flex; flex-direction: column;
+  border-radius: 16px; background: linear-gradient(180deg, #1d2414, #11160b); color: #e9f5d0;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+.ps-sheet[hidden] { display: none; }
+.ps-sh-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 4px 12px; font-size: 15px; }
+.ps-sh-body { overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; padding: 0 10px 10px; }
+.ps-sheet input[type=text] { min-width: 0; height: 34px; box-sizing: border-box; border-radius: 9px; border: 1px solid #3a452b; background: #0b0e07;
+  color: #fff; padding: 0 10px; font: inherit; font-size: 14px; user-select: text; -webkit-user-select: text; }
+.ps-sheet input[type=text]:focus { outline: 2px solid var(--acid); outline-offset: -1px; }
+.ps-btn { height: 34px; padding: 0 12px !important; border-radius: 9px !important; background: var(--acid) !important; color: #12160a !important;
+  font-weight: 800 !important; font-size: 13px !important; white-space: nowrap; }
+.ps-btn.alt { background: rgba(255, 255, 255, 0.09) !important; color: #e9f5d0 !important; }
+.ps-save { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: center; }
+.ps-share { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: #b7c99a; }
+.ps-share input { width: 16px; height: 16px; accent-color: #c7ff2e; margin: 0; }
+.ps-sec h4 { margin: 12px 2px 5px; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #9fb07f; }
+.ps-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.ps-it { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; border-radius: 11px; background: rgba(255, 255, 255, 0.05); }
+.ps-it.cur { background: rgba(199, 255, 46, 0.1); box-shadow: inset 0 0 0 1.5px #c7ff2e; }
+.ps-it-load { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 7px 10px !important; background: transparent; text-align: left; }
+.ps-it-load b { font-size: 14px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-it-load small { font-size: 11px; color: #9fb07f; }
+.ps-it .ps-mini { margin-right: 4px; font-size: 14px !important; }
+.ps-it-share { filter: grayscale(1); opacity: 0.55; }
+.ps-it-share.on { filter: none; opacity: 1; background: rgba(199, 255, 46, 0.18) !important; }
+.ps-lesson { flex-basis: 100%; padding: 0 11px 10px; font-size: 13px; line-height: 1.45; color: #d7e8b8; }
+.ps-lesson p { margin: 0; }
+.ps-try { margin-top: 6px !important; color: #fff; }
+.ps-try b { color: #c7ff2e; }
+.ps-code { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.ps-code-make { grid-column: 1 / -1; }
+.ps-midi { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 4px; }
+.ps-empty { padding: 4px 2px 2px; font-size: 12.5px; color: #9fb07f; margin: 0; }
+.ps-sh-msg { margin: 8px 2px 0; min-height: 16px; font-size: 12.5px; color: #c7ff2e; }
+.ps-sh-msg.bad { color: #ffb4a0; }
 
 /* ---- live channel (TV) view: /farm?tv=1 ---- */
 .farm-tv .farm-top, .farm-tv .farm-acts, .farm-tv .farm-more, .farm-tv .farm-follow, .farm-tv .farm-synth-dock { display: none !important; }

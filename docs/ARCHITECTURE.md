@@ -410,6 +410,14 @@ UI-less TB-303 + TR-909 engine, `window.AcidEngine`) and `static/js/party-synth.
 callback drives the farm's beat clock (`beatsAt()`, phase-locked to the steps), lights
 and dancers; `setViewShift()` lifts the 3D view while the dock is open.
 
+The synth's **Patterns** sheet (the first part of Nevet Music): `webapp/synth.py` keeps patterns in
+`synth_presets`, one JSON shape for everything (`clean()` checks every field and range, whatever a
+browser or a code sends), shared ones listed for everyone, `NEVETSYNTH1:` codes (compact JSON, zlib,
+base64url) and `LIBRARY`, the seven starter styles written in a small step notation
+(`"0! - 0^~ 3"`: scale step, `^`/`v` octave, `!` accent, `~` slide, `-` rest). `static/js/synth-midi.js`
+(`window.NevetMidi`) writes and reads standard MIDI files in the browser, with no library and nothing on
+the Pi.
+
 ## Public access
 
 `webapp/netaccess.py`: `LocalProxyFix` (WSGI) trusts `X-Forwarded-For/-Proto/-Host` only on

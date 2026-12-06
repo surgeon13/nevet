@@ -401,6 +401,31 @@ pattern, and a tip line
 explains whatever you touch. The speaker button starts and stops the
 sound. Your pattern is remembered on your device.
 
+**Patterns** (the ≡ button on the synth):
+
+- **Save** what's playing under a name. It's kept with your hero, so it
+  loads on any phone you sign in on. Load one of yours again, then
+  **Save over** it or **Save new**.
+- Tick **Share with everyone on this Nevet** (or tap 👥 on one you saved):
+  everyone here finds it under **Shared here**. Admins can take a shared
+  one down.
+- **Styles, from disco to jungle**: one simple starter pattern for each
+  style: Disco, Chicago house, Acid house, Techno, Breakbeat, Acid
+  techno and Jungle. Tap one and it plays with the right tempo, sound and
+  drums, with a few lines on what makes the style work and one thing to
+  **try**. They're written for Nevet to teach each style's trick, so
+  they don't copy any song.
+- **Pattern codes**: **Make a code for what's playing** gives a line that
+  starts with `NEVETSYNTH1:`. Send it to a friend; they paste it under
+  **Pattern codes** on any Nevet and tap **Load**.
+- **MIDI**: **Export .mid** saves one bar as a MIDI file for any DAW or
+  drum machine (the 303 on channel 1, accents louder, slides as
+  overlapping notes; the 909 on the drum channel). **Import .mid** reads
+  the first bar with notes from a MIDI file: its lowest notes become the
+  303 line and its drums the 909.
+- Visitors can play every style and use MIDI. Saving and sharing need
+  you to sign in.
+
 **Your real garden on the farm:** once beds are drawn on the garden map,
 the farm builds them in their real shapes, with each plant where it was
 pinned, plus the worm beds, compost, greenhouse, pond, trees, taps,

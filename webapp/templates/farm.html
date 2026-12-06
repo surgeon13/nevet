@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#6fb8ec">
+<meta name="csrf-token" content="{{ csrf_token() }}">
 <title>Nevet — The farm</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='farm.css') }}">
@@ -173,6 +174,7 @@
 </script>
 {% if data.acidEngine %}
 <script src="{{ data.acidEngine }}"></script>
+<script src="{{ url_for('static', filename='js/synth-midi.js') }}"></script>
 <script src="{{ url_for('static', filename='js/party-synth.js') }}"></script>
 {% endif %}
 <script>

@@ -23,6 +23,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: actions/checkout@v4          # the party synth's engine (a companion repo), for the synth's browser test
+        with:
+          repository: surgeon13/kg13-acid-space
+          path: .acid
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"      # the same as Raspberry Pi OS (bookworm)
@@ -36,6 +40,7 @@ jobs:
       - name: Test
         env:
           CI: "true"
+          NEVET_TEST_ACID: .acid/engine/acid-engine.js
         run: python -m pytest -q
       - name: Mark as stable (the Pi updates to this)
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

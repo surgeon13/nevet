@@ -606,6 +606,12 @@ def get_conn():
             table_id INTEGER NOT NULL, seat INTEGER NOT NULL, grower_id INTEGER NOT NULL, joined_at TEXT, result TEXT,
             points INTEGER, PRIMARY KEY (table_id, seat));
         CREATE INDEX IF NOT EXISTS idx_game_seats_grower ON game_seats(grower_id);
+        -- the party synth's saved patterns (synth.py)
+        CREATE TABLE IF NOT EXISTS synth_presets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, grower_id INTEGER NOT NULL, name TEXT NOT NULL, data TEXT NOT NULL,
+            shared INTEGER NOT NULL DEFAULT 0, created_at TEXT, updated_at TEXT);
+        CREATE INDEX IF NOT EXISTS idx_synth_presets_grower ON synth_presets(grower_id);
+        CREATE INDEX IF NOT EXISTS idx_synth_presets_shared ON synth_presets(shared, updated_at);
     """)
     # Who invited whom (added later, see invites.py): each player's own invite code, the hero who
     # invited them and how, and the invite log.
@@ -1128,6 +1134,7 @@ def purge_hero(grower_id):
         conn.execute("UPDATE tag_scans SET grower_id = NULL WHERE grower_id = ?", (grower_id,))
         conn.execute("DELETE FROM place_crew WHERE grower_id = ?", (grower_id,))
         conn.execute("DELETE FROM net_hero_links WHERE grower_id = ?", (grower_id,))
+        conn.execute("DELETE FROM synth_presets WHERE grower_id = ?", (grower_id,))      # (their synth patterns, shared ones too)
         for (tid,) in conn.execute("SELECT table_id FROM game_seats WHERE grower_id = ?", (grower_id,)).fetchall():
             conn.execute("DELETE FROM game_seats WHERE table_id = ?", (tid,))       # (their games go, with everyone's seats)
             conn.execute("DELETE FROM game_tables WHERE id = ?", (tid,))
