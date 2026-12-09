@@ -40,8 +40,8 @@ other pages redirect to `/login?why=members`.
 | GET | `/map/control` | The control room for the garden map's places (venues, farm stand, storage) |
 | GET | `/events/<id>/map` | An event's map (`?place=ID` opens a place's panel) |
 | GET | `/events/<id>/control` | The event's control room: every point of sale and service live, alerts, the supplies board |
-| GET/POST | `/pos` | Tills: every till you can sell at (members); POST `name`, `preset` (or empty), `where` (an event's id, or empty for the garden) makes a new till in one step and opens it with `?new=1` |
-| GET | `/pos/<id>` | POS mode: the till of one point of sale (the crew, the admin, or anyone while it has no crew); `?new=1` shows the first-time tips |
+| GET/POST | `/pos` | Registers: every register you can sell at (members); POST `name`, `preset` (or empty), `where` (an event's id, or empty for the garden) makes a new register in one step and opens it with `?new=1` |
+| GET | `/pos/<id>` | POS mode: the register of one point of sale (the crew, the admin, or anyone while it has no crew); `?new=1` shows the first-time tips |
 | GET | `/map/export.geojson` | Download the whole garden map as a GeoJSON file |
 | GET | `/assets` | Plants: 3D garden + table with a picture of each plant |
 | GET | `/assets/<id>` | One plant: 3D model (tap a stage to see it), full history |
@@ -199,15 +199,15 @@ sale), `section`, `sold`, `sold_today`, `low_now`, `out`), `sales`
 | POST | `/api/flows/<id>/send` \| `arrive` \| `cancel` | Moves them along (`send` may say `{"from_id"}`); the stock follows |
 | GET | `/api/map/board`, `/api/events/<id>/board` | The control room: `places`, `flows`, `alerts` (worst first), `totals`, the `event` |
 
-### The till (`/api/pos/<place_id>/...`)
+### The register (`/api/pos/<place_id>/...`)
 
 Only the place's crew (or anyone while it has no crew, and the admin).
 Prices always come from the menu on the server; amounts are in cents.
 
 | Method | Path | Does |
 |---|---|---|
-| GET | `/api/pos/<id>` | The till: place, menu items, `terminals`, open `tabs`, today's `summary`, payment `methods`, `presets` |
-| POST | `/api/pos/<id>/terminals` | Add a till `{"name"}`; `/terminals/<tid>/delete` removes one |
+| GET | `/api/pos/<id>` | The register: place, menu items, `terminals`, open `tabs`, today's `summary`, payment `methods`, `presets` |
+| POST | `/api/pos/<id>/terminals` | Add a register `{"name"}`; `/terminals/<tid>/delete` removes one |
 | POST | `/api/pos/<id>/orders` | `{"lines": [{"item_id", "qty"}], "action": "keep" \| "pay", "method": "cash" \| "card" \| "tokens" \| "other", "given" (cash), "id" (a tab), "terminal_id", "label", "customer_id", "discount_pct", "note", "custom": [{"name", "price"}] (typed-in amounts, up to 20), "client_ref" (the device's id for this sale: sending it again returns the same order, never a second sale), "at" (when a sale made offline happened, local time, up to 2 days back)}` → `{"order", "state"}` |
 | GET | `/api/pos/<id>/orders/<oid>` | One order with its lines (a receipt, or a tab to carry on) |
 | POST | `/api/pos/<id>/orders/<oid>/void` | Void a sale or drop a tab `{"reason"}`; the stock comes back |
@@ -225,7 +225,7 @@ Prices always come from the menu on the server; amounts are in cents.
 
 ### Self-service (`kiosk.py`)
 
-A device turned into a self-service till is signed out: it reaches only these (anything else redirects to
+A device turned into a self-service register is signed out: it reaches only these (anything else redirects to
 its kiosk page, or answers `403` under `/api/`). The crew can call them too, to try it.
 
 | Method | Path | Does |
@@ -334,22 +334,22 @@ migrated automatically by `webapp/farm_db.py`:
 | `quantities` | Amounts attached to a log (harvest weight, pieces given away) |
 | `captures` | Every photo/video the camera took |
 | `map_features` | Garden map items: `kind` (area / path / point / asset), `category`, `name`, `notes`, `color`, `geometry` (GeoJSON), `asset_id` (plant pins), `created_by` / `updated_by` (growers.id) with times, `deleted_at` (removed, can be restored) |
-| `places` | What a map point or area does as a place (`feature_id` = map_features.id): `hosts_events`, `capacity`, `pos`, `hours`, `offer`, `status` (+ `status_note`, `status_at`, `status_by`), till settings `currency`, `member_discount`, `receipt_note` (NULL = by its type / the default) |
+| `places` | What a map point or area does as a place (`feature_id` = map_features.id): `hosts_events`, `capacity`, `pos`, `hours`, `offer`, `status` (+ `status_note`, `status_at`, `status_by`), register settings `currency`, `member_discount`, `receipt_note` (NULL = by its type / the default) |
 | `place_crew` | Who runs a place: `feature_id`, `grower_id`, `since` |
 | `place_items` | What a place has: `item`, `unit`, `qty` (stock; NULL = not counted), `low`, `price_cents` (NULL = not for sale), `section`, `sort`, `deleted_at` |
 | `place_moves` | Every stock change and status: `kind` (sold (minus = given back), set (counted), in, out, status), `qty`, `note`, `flow_id`, `by_id`, `at` |
 | `place_flows` | Supplies between places on one map: `event_id`, `from_id` (NULL = from anyone), `to_id`, `item`, `qty`, `unit`, `note`, `status` (asked / sent / done / cancelled) and who and when for each step |
-| `pos_terminals` | A place's tills: `name`, `last_seen`, `deleted_at` |
-| `pos_orders` | Till orders: `kind` (sale, topup, cashout), `pay_account`, `payment_id`, `status` (open = a tab or waiting for a payment, paid, void), `number` (the receipt, per place), `terminal_id`, `label`, `customer_id`, `discount_pct`, `subtotal_cents`, `total_cents`, `method`, `given_cents`, who opened, paid and voided it and when |
+| `pos_terminals` | A place's registers: `name`, `last_seen`, `deleted_at` |
+| `pos_orders` | Register orders: `kind` (sale, topup, cashout), `pay_account`, `payment_id`, `status` (open = a tab or waiting for a payment, paid, void), `number` (the receipt, per place), `terminal_id`, `label`, `customer_id`, `discount_pct`, `subtotal_cents`, `total_cents`, `method`, `given_cents`, who opened, paid and voided it and when |
 | `pos_lines` | An order's lines: `item_id`, `name` and `price_cents` (as sold), `qty` |
-| `payments` | Every payment of a till order or wallet top-up: `order_id`, `feature_id`, `account`, `provider` (counter, wallet, link, test, payplus, btcpay), `method`, `amount_cents`, `currency`, `status` (pending, paid, failed, cancelled, expired, refunded, late), `ref` (the provider's page/invoice), `txn`, `link`, who and when (created, paid, confirmed, refunded), `refund_ref` |
+| `payments` | Every payment of a register order or wallet top-up: `order_id`, `feature_id`, `account`, `provider` (counter, wallet, link, test, payplus, btcpay), `method`, `amount_cents`, `currency`, `status` (pending, paid, failed, cancelled, expired, refunded, late), `ref` (the provider's page/invoice), `txn`, `link`, who and when (created, paid, confirmed, refunded), `refund_ref` |
 | `payment_events` | Every provider message: `account`, `event_key` (unique: the same message never counts twice), `payment_id`, `ok`, `note` |
 | `wallet_moves` | Members' wallets: `grower_id`, `delta_cents` (+ top-up, refund; − spend, cash-out), `kind`, `order_id`, `feature_id`, `by_id` |
 | `pos_shifts` | Closed shifts: `terminal_id`, `started_at`, `closed_at`, `orders`, `total_cents`, `cash_expected_cents` (float + cash sales), `cash_counted_cents` |
 | `synth_presets` | The party synth's saved patterns: `grower_id`, `name`, `data` (the pattern's JSON, see above), `shared` (everyone on this Nevet can load it), created and updated times |
 | `music_items` | Music: `source`, `kind`, `url`, `player` (the service's player, unique), `title`, `artist`, `image`, `added_by`, `added_at` |
 | `music_queue` | The party queue: `item_id`, `added_by`, `state` (waiting, playing (one at most), done), `started_at`, `ended_at` |
-| `app_settings` | Small key/value settings, e.g. `map_home` (the view the map opens on), `pos_currency` (the tills' currency sign, default ₪) |
+| `app_settings` | Small key/value settings, e.g. `map_home` (the view the map opens on), `pos_currency` (the registers' currency sign, default ₪) |
 | `web_traffic` | Data the web app moved, per `day` × `kind` (media / static / page / api) × `via` (lan / tailscale / internet): `requests`, `bytes_in`, `bytes_out`. Requests from the Pi itself aren't counted |
 
 Action types (`log_type`): watering, pruning, fertilizing, weeding,

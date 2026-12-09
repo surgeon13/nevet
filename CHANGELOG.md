@@ -1,5 +1,16 @@
 # Changelog
 
+## Tills are now registers
+
+- Every point of sale's sales screen is now called a **register**:
+  🧾 Registers on the home page, "Open the register", the self-service
+  register, "Top it up at any register" and so on, in the app and the
+  guides.
+- Devices still called by the old default name ("Till 1") are renamed
+  ("Register 1") once; names you typed yourself stay. Web addresses
+  (`/pos/...`), QR codes and saved sales don't change. The sales export's
+  column is now `register`.
+
 ## Zoom out to space
 
 - Keep zooming out of the 3D farm and you leave it: up through the

@@ -1,11 +1,11 @@
-"""The till: POS mode for every point of sale on the map (places.py), on any phone, tablet or computer.
+"""The register: POS mode for every point of sale on the map (places.py), on any phone, tablet or computer.
 
 A generic, basic point of sale for a bar, café, club, clothes shop, restaurant, farm stand, festival booth or any
 venue whose members come back:
 
 * the menu (or catalogue) is the place's items that have a price, in sections (Drinks, Food, T-shirts...); their
   stock goes down as they sell, and they show "sold out" at 0;
-* every device that sells is a terminal ("Bar till 1"), so each sale says where it was rung up and who sold it;
+* every device that sells is a terminal ("Bar register 1"), so each sale says where it was rung up and who sold it;
 * an order can stay open as a tab ("Table 4", or a member's name) and be paid later;
 * paying records how it was paid (cash, card, tokens, other). Nevet doesn't move money: it keeps the record, works
   out the change for cash and gives a numbered receipt;
@@ -74,7 +74,7 @@ def terminals(fid, conn=None):
 
 
 def add_terminal(fid, name, user_id):
-    name = " ".join(str(name or "").split())[:TERMINAL_MAX] or f"Till {len(terminals(fid)) + 1}"
+    name = " ".join(str(name or "").split())[:TERMINAL_MAX] or f"Register {len(terminals(fid)) + 1}"
     conn = farm_db.get_conn()
     cur = conn.execute("INSERT INTO pos_terminals (feature_id, name, created_by, created_at) VALUES (?, ?, ?, ?)",
                        (fid, name, user_id, _now()))
@@ -159,7 +159,7 @@ def method_label(method, account=None):
 
 
 def clean_order(data):
-    """Checks an order from the till. Returns (fields, error). Prices always come from the menu here, never the device."""
+    """Checks an order from the register. Returns (fields, error). Prices always come from the menu here, never the device."""
     if not isinstance(data, dict):
         return {}, "Send the order as JSON."
     lines = data.get("lines") or []
@@ -175,7 +175,7 @@ def clean_order(data):
             return {}, f"At most {LINE_QTY_MAX} of one thing."
         if q:
             clean[iid] = clean.get(iid, 0) + q
-    custom = []                                       # amounts typed in at the till ("Vegetables 23.50"): no menu item, no stock
+    custom = []                                       # amounts typed in at the register ("Vegetables 23.50"): no menu item, no stock
     for c in (data.get("custom") or [])[:CUSTOM_MAX]:
         try:
             cents = places.money_cents(c.get("price"))
@@ -200,7 +200,7 @@ def clean_order(data):
         return {}, "Add something to the order first."
     ref = str(data.get("client_ref") or "")[:40] or None
     at = None
-    if data.get("at"):                                # (a sale made while the till was offline: when it really happened)
+    if data.get("at"):                                # (a sale made while the register was offline: when it really happened)
         try:
             when = datetime.fromisoformat(str(data["at"])[:19])
             if timedelta(0) <= datetime.now() - when <= timedelta(days=2):
@@ -227,11 +227,11 @@ def clean_order(data):
 
 
 def save_order(fid, fields, user_id, ctx=None):
-    """Saves an order from the till: a new or updated tab (action 'keep'), or a payment ('pay'). The stock follows the
+    """Saves an order from the register: a new or updated tab (action 'keep'), or a payment ('pay'). The stock follows the
     order: what's added comes off the shelf, what's taken off goes back. Returns the order (with "payment" when an
     online payment was started), or raises ValueError."""
     conn = farm_db.get_conn()
-    if fields.get("client_ref"):                      # sent before (a double tap, a till catching up): the same sale, once
+    if fields.get("client_ref"):                      # sent before (a double tap, a register catching up): the same sale, once
         seen = conn.execute("SELECT id FROM pos_orders WHERE feature_id = ? AND client_ref = ?", (fid, fields["client_ref"])).fetchone()
         if seen:
             conn.close()
@@ -245,7 +245,7 @@ def save_order(fid, fields, user_id, ctx=None):
         if fields["id"]:
             o = conn.execute("SELECT * FROM pos_orders WHERE id = ? AND feature_id = ?", (fields["id"], fid)).fetchone()
             if not o or o["status"] != "open" or (o["kind"] or "sale") != "sale":
-                raise ValueError("That tab was already paid or closed. Refresh the till.")
+                raise ValueError("That tab was already paid or closed. Refresh the register.")
             for ln in _order_lines(conn, o["id"]):
                 if ln["item_id"]:
                     old_lines[ln["item_id"]] = old_lines.get(ln["item_id"], 0) + ln["qty"]
@@ -256,7 +256,7 @@ def save_order(fid, fields, user_id, ctx=None):
         for iid, q in fields["lines"].items():
             it = menu.get(iid)
             if not it or (it["deleted_at"] and iid not in old_lines):
-                raise ValueError("Something on the order isn't on the menu any more. Refresh the till.")
+                raise ValueError("Something on the order isn't on the menu any more. Refresh the register.")
             price = old_prices.get(iid, it["price_cents"])    # (a tab keeps the price it was ordered at)
             if price is None:
                 raise ValueError(f"{it['item']} has no price yet.")
@@ -320,7 +320,7 @@ def pay(fid, order_id, method, user_id, account=None, given_cents=None, ctx=None
     try:
         o = conn.execute("SELECT * FROM pos_orders WHERE id = ? AND feature_id = ?", (order_id, fid)).fetchone()
         if not o or o["status"] != "open":
-            raise ValueError("That order was already paid or closed. Refresh the till.")
+            raise ValueError("That order was already paid or closed. Refresh the register.")
         if method in METHOD:
             if method == "cash" and given_cents is not None and given_cents < o["total_cents"]:
                 raise ValueError("That's less than the total.")
@@ -540,7 +540,7 @@ def report(fid, since=None, until=None, terminal_id=None):
         h = by_hour.setdefault(o["paid_at"][:13], {"orders": 0, "cents": 0})
         h["orders"] += 1
         h["cents"] += o["total_cents"]
-        t = by_terminal.setdefault(o["terminal_name"] or "No till", {"orders": 0, "cents": 0})
+        t = by_terminal.setdefault(o["terminal_name"] or "No register", {"orders": 0, "cents": 0})
         t["orders"] += 1
         t["cents"] += o["total_cents"]
         s = by_seller.setdefault(o["seller_name"] or "Someone", {"orders": 0, "cents": 0})
@@ -592,7 +592,7 @@ def last_close(fid, terminal_id=None, conn=None):
 
 
 def shift(fid, terminal_id=None):
-    """The shift that's on now: since this till (or the whole place) was last closed, or since the start of the day."""
+    """The shift that's on now: since this register (or the whole place) was last closed, or since the start of the day."""
     last = last_close(fid, terminal_id)
     since = last["closed_at"] if last else datetime.now().strftime("%Y-%m-%dT00:00:00")
     r = report(fid, since=since, terminal_id=terminal_id)
@@ -632,7 +632,7 @@ def orders_csv(fid, since=None, until=None):
     conn.close()
     out = io.StringIO()
     w = csv.writer(out)
-    w.writerow(["receipt", "status", "paid_at", "void_at", "method", "tab", "till", "sold_by", "discount_%", "item", "qty", "price", "line_total"])
+    w.writerow(["receipt", "status", "paid_at", "void_at", "method", "tab", "register", "sold_by", "discount_%", "item", "qty", "price", "line_total"])
     for r in rows:
         w.writerow([r["number"], r["status"], r["paid_at"] or "", r["void_at"] or "", r["method"] or "", r["label"] or "", r["terminal"] or "",
                     r["seller"] or "", r["discount_pct"] or 0, r["item"], r["qty"], f"{r['price_cents'] / 100:.2f}",
@@ -640,15 +640,15 @@ def orders_csv(fid, since=None, until=None):
     return out.getvalue()
 
 
-# ---------------------------------------------------------------- the tills page: every till, and a new one in one go
+# ---------------------------------------------------------------- the registers page: every register, and a new one in one go
 
-# what a new till is on the map, by its starter menu: (on the garden map, on an event's map)
+# what a new register is on the map, by its starter menu: (on the garden map, on an event's map)
 TILL_KIND = {"farm": ("stand", "shop"), "bar": ("bar", "bar"), "club": ("bar", "entrance"), "restaurant": ("food", "food"),
              "shop": ("shop", "shop"), "members": ("stand", "entrance"), "festival": ("shop", "tokens"), "": ("stand", "shop")}
 
 
 def _where(event_id):
-    """[lng, lat] for a new till: the event's venue or its map, or the garden's spot, or the middle of what's drawn."""
+    """[lng, lat] for a new register: the event's venue or its map, or the garden's spot, or the middle of what's drawn."""
     import garden_map
     import json
     import random
@@ -677,12 +677,12 @@ def _where(event_id):
 
 
 def new_till(name, preset, event_id, user_id):
-    """A point of sale with its till, ready to sell, in one go: a pin on the map (the garden's, or the event's; move it
+    """A point of sale with its register, ready to sell, in one go: a pin on the map (the garden's, or the event's; move it
     later), its starter menu, open, with whoever made it as its first crew. Returns its id."""
     import garden_map
     name = " ".join(str(name or "").split())[:garden_map.NAME_MAX]
     if not name:
-        raise ValueError("Give the till a name, like “Farm stand” or “Main bar”.")
+        raise ValueError("Give the register a name, like “Farm stand” or “Main bar”.")
     if preset and preset not in PRESETS:
         raise ValueError("Pick a starter menu (or none).")
     cat = TILL_KIND.get(preset or "", TILL_KIND[""])[1 if event_id else 0]
@@ -693,7 +693,7 @@ def new_till(name, preset, event_id, user_id):
     places.set_crew(fid, user_id, True)
     if preset:
         add_preset(fid, preset, user_id)
-    add_terminal(fid, "Till 1", user_id)
+    add_terminal(fid, "Register 1", user_id)
     return fid
 
 
@@ -717,7 +717,7 @@ def tills(user):
                 continue
             cat = garden_map.category(r["kind"], r["category"], bool(event_id)) or {}
             crew = places.crew(r["id"], conn)
-            out.append({"id": r["id"], "name": r["name"] or cat.get("label", "Till"), "category_label": cat.get("label", ""),
+            out.append({"id": r["id"], "name": r["name"] or cat.get("label", "Register"), "category_label": cat.get("label", ""),
                         "icon": cat.get("icon"), "color": r["color"] or cat.get("color"), "status": p["status"],
                         "status_label": (places.STATUS.get(p["status"]) or {}).get("label", ""),
                         "event": {"id": ev["id"], "title": ev["title"], "emoji": ev["kind_info"]["emoji"], "phase": ev["phase"], "when": ev["when"]} if ev else None,

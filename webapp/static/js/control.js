@@ -71,7 +71,7 @@
                (i.sold_today ? '<small>' + qty(i.sold_today) + ' sold</small>' : '<small></small>') + '</li>';
       }).join('') + '</ul>' : '') +
       '<footer><span class="cr-crew">' + (p.crew.length ? '👥 ' + p.crew.map(function (c) { return esc(c.name); }).join(', ') : '<span class="muted">No crew yet</span>') + '</span>' +
-      '<a href="' + D.urls.pos + p.id + '">Till</a><a href="' + esc(D.urls.map) + '?place=' + p.id + '">Map</a>' +
+      '<a href="' + D.urls.pos + p.id + '">Register</a><a href="' + esc(D.urls.map) + '?place=' + p.id + '">Map</a>' +
       '<button type="button" class="cr-link" data-ask="' + p.id + '">Supplies…</button></footer></article>';
   }
   function bindPlaces() {

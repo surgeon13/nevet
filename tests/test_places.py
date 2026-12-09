@@ -1,5 +1,5 @@
-"""Places on the map (places.py) and the till (pos.py): venues that host events, points of sale and service with
-their status, crew, stock and till, supplies moving between places, the control room and the shared feed."""
+"""Places on the map (places.py) and the register (pos.py): venues that host events, points of sale and service with
+their status, crew, stock and register, supplies moving between places, the control room and the shared feed."""
 import pytest
 
 from conftest import SEED, _client, nevet_app
@@ -58,7 +58,7 @@ def test_status_items_and_the_till(member, admin, spots):
     assert member.get(f"/pos/{bar}").status_code == 200
     state = member.get(f"/api/pos/{bar}").get_json()
     assert state["place"]["currency"] and state["methods"][0]["id"] == "cash"
-    r, t = post(member, f"/api/pos/{bar}/terminals", {"name": "Bar till 1"})
+    r, t = post(member, f"/api/pos/{bar}/terminals", {"name": "Bar register 1"})
     tid = t["id"]
 
     # a tab: 2 beers, kept open for a member
@@ -82,7 +82,7 @@ def test_status_items_and_the_till(member, admin, spots):
     r, _ = post(member, f"/api/pos/{bar}/orders", {"action": "pay", "method": "cash", "given": "1", "lines": [{"item_id": beer["id"], "qty": 1}]})
     assert r.status_code == 400                                       # less cash than the total
     # void the card sale: the beer goes back
-    r, x = post(member, f"/api/pos/{bar}/orders/{card_sale}/void", {"reason": "wrong till"})
+    r, x = post(member, f"/api/pos/{bar}/orders/{card_sale}/void", {"reason": "wrong register"})
     assert next(i for i in x["state"]["items"] if i["id"] == beer["id"])["qty"] == 17
 
     rep = member.get(f"/api/pos/{bar}/report").get_json()
@@ -102,7 +102,7 @@ def test_the_crew_runs_the_till(member, admin, app, spots):
     yoav = _client(app, SEED["ids"]["Yoav"])
     r, d = post(member, f"/api/places/{bar}/crew", {"join": True})          # Dana: the first crew member
     assert [c["name"] for c in d["crew"]] == ["Dana"]
-    assert yoav.get(f"/api/pos/{bar}").status_code == 403                    # not crew: no till
+    assert yoav.get(f"/api/pos/{bar}").status_code == 403                    # not crew: no register
     assert "Only the crew" in yoav.get(f"/pos/{bar}").get_data(as_text=True)
     r, _ = post(yoav, f"/api/places/{bar}/crew", {"join": True})
     assert r.status_code == 403                                              # can't add himself
@@ -180,24 +180,24 @@ def test_sharing_and_privacy(guest, member, spots):
     text = r.get_data(as_text=True)
     assert "Noa" not in text and "Dana" not in text                           # no customers or crew in the shared data
     for url in (f"/pos/{spots['bar']}", "/map/control", f"/events/{SEED['event']}/control"):
-        assert guest.get(url).status_code in (302, 401, 403)                  # visitors don't see tills or the control room
+        assert guest.get(url).status_code in (302, 401, 403)                  # visitors don't see registers or the control room
     assert guest.get(f"/api/places/{spots['bar']}").status_code in (401, 403)
     exp = member.get(f"/events/{SEED['event']}/export.json").get_json()
     assert any(p["name"] == "Main bar" and p["sales"]["orders"] >= 1 for p in exp["places"]["places"])
 
 
 def test_tills_page_and_a_new_till_in_one_step(member, guest, spots):
-    """/pos lists every till you can use and makes a new one in one step: a point on the map, open, you on its
-    crew, a menu from a preset and a first till, then straight into selling."""
+    """/pos lists every register you can use and makes a new one in one step: a point on the map, open, you on its
+    crew, a menu from a preset and a first register, then straight into selling."""
     page = member.get("/pos").get_data(as_text=True)
-    assert "Main bar" in page and "Set up a new till" in page
-    assert guest.get("/pos").status_code in (302, 401, 403)                     # visitors have no tills
+    assert "Main bar" in page and "Set up a new register" in page
+    assert guest.get("/pos").status_code in (302, 401, 403)                     # visitors have no registers
     r = member.post("/pos", data={"name": "Lemonade stand", "preset": "bar", "where": "garden", "_csrf": "test-token"})
     assert r.status_code == 302 and "/pos/" in r.headers["Location"] and "new=1" in r.headers["Location"], r.headers
     fid = int(r.headers["Location"].split("/pos/")[1].split("?")[0])
     state = member.get(f"/api/pos/{fid}").get_json()
     assert state["place"]["name"] == "Lemonade stand" and state["place"]["status"] == "open"
-    assert len(state["items"]) >= 4 and state["terminals"][0]["name"] == "Till 1"
+    assert len(state["items"]) >= 4 and state["terminals"][0]["name"] == "Register 1"
     assert any(c["name"] == "Dana" for c in member.get(f"/api/places/{fid}").get_json()["crew"])
     assert "Lemonade stand" in member.get("/pos").get_data(as_text=True)
     r = member.post("/pos", data={"name": "At the festival", "preset": "", "where": str(SEED["event"]), "_csrf": "test-token"})
@@ -229,3 +229,25 @@ def test_amounts_repeats_and_sales_made_offline(member, spots):
     long_ago = (datetime.now() - timedelta(days=5)).isoformat()
     r, w = post(member, f"/api/pos/{bar}/orders", dict(body, client_ref="dev1-0004", custom=[], at=long_ago))
     assert r.status_code == 200 and w["order"]["paid_at"][:10] == datetime.now().date().isoformat()   # too old: now
+
+
+def test_old_till_names_become_register_names_once():
+    """"Till" became "Register": devices still called by the old default name are renamed once; names people chose stay."""
+    import farm_db
+    conn = farm_db.get_conn()
+    conn.execute("DELETE FROM app_settings WHERE key = 'registers_renamed'")
+    for name in ("Till 1", "Till 12", "Bar till 1", "Tiller"):
+        conn.execute("INSERT INTO pos_terminals (feature_id, name, created_at) VALUES (-1, ?, '2026-01-01')", (name,))
+    conn.commit()
+    conn.close()
+    conn = farm_db.get_conn()
+    names = [r[0] for r in conn.execute("SELECT name FROM pos_terminals WHERE feature_id = -1 ORDER BY id")]
+    assert names == ["Register 1", "Register 12", "Bar till 1", "Tiller"]
+    conn.execute("INSERT INTO pos_terminals (feature_id, name, created_at) VALUES (-1, 'Till 2', '2026-01-01')")
+    conn.commit()
+    conn.close()
+    conn = farm_db.get_conn()                                          # (once: a name typed in later stays as it is)
+    assert conn.execute("SELECT COUNT(*) FROM pos_terminals WHERE name = 'Till 2'").fetchone()[0] == 1
+    conn.execute("DELETE FROM pos_terminals WHERE feature_id = -1")
+    conn.commit()
+    conn.close()

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Nevet — Tills{% endblock %}
+{% block title %}Nevet — Registers{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='pos.css') }}">{% endblock %}
 {% block fab %}{% endblock %}
 {% macro money(c, cur) %}{{ cur }}{{ '{:,.2f}'.format((c or 0) / 100).replace('.00', '') }}{% endmacro %}
@@ -19,7 +19,7 @@
 {% block content %}
 <div class="tills">
   <header class="tills-head">
-    <h2>🧾 Tills</h2>
+    <h2>🧾 Registers</h2>
     <p class="muted">Sell at the farm stand, the bar, a shop or a festival booth, from any phone, tablet or computer.</p>
   </header>
   {% if error %}<p class="hero-error" role="alert">{{ error }}</p>{% endif %}
@@ -39,7 +39,7 @@
   {% endif %}
 
   <details class="till-new" {% if not tills or error %}open{% endif %}>
-    <summary>{{ '+ Set up a new till' if tills else '+ Set up your first till' }}</summary>
+    <summary>{{ '+ Set up a new register' if tills else '+ Set up your first register' }}</summary>
     <form method="post" action="{{ url_for('tills_page') }}" class="till-new-form">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
       <label>What's it called?
@@ -62,7 +62,7 @@
       </label>
       <p class="muted">You'll be its crew: only you (and people you add) can sell at it. Its pin goes on the map, near the
         garden or the event's venue: drag it to the right spot any time.</p>
-      <button type="submit" class="btn btn-primary pos-wide">Open the till</button>
+      <button type="submit" class="btn btn-primary pos-wide">Open the register</button>
     </form>
   </details>
   <p class="muted tills-more">Payments by QR code (card, Bit, crypto) and members' wallets: see <a href="https://github.com/surgeon13/nevet/blob/main/docs/PAYMENTS.md">Payments</a>.</p>

@@ -1,9 +1,9 @@
-/* POS mode: the till of one point of sale (templates/pos.html, pos.py, /api/pos/<id>/*).
+/* POS mode: the register of one point of sale (templates/pos.html, pos.py, /api/pos/<id>/*).
  *
  * Tap the menu to build an order, then pay (cash, card, tokens, other) or keep it open as a tab. A member on the
- * order gets the place's member discount. Each device remembers which till (terminal) it is. The menu button holds
+ * order gets the place's member discount. Each device remembers which register (terminal) it is. The menu button holds
  * the day's sales (and voids), closing the shift with a cash count, the menu editor (with starter menus) and the
- * tills. Prices always come from the server: the device only says what and how many.
+ * registers. Prices always come from the server: the device only says what and how many.
  */
 (function () {
   'use strict';
@@ -65,7 +65,7 @@
     terminal = S.terminals.filter(function (t) { return t.id === saved; })[0] || null;
     if (!terminal && S.terminals.length === 1) { terminal = S.terminals[0]; store(TKEY, terminal.id); renderTop(); }
     if (!terminal && !S.terminals.length) {
-      return api('POST', API + '/terminals', { name: 'Till 1' }).then(function (r) {
+      return api('POST', API + '/terminals', { name: 'Register 1' }).then(function (r) {
         S.terminals = r.terminals; terminal = r.terminals[0]; store(TKEY, terminal.id); renderTop();
       }).catch(function (e) { toast(e.message); });
     }
@@ -77,7 +77,7 @@
   // ---------------------------------------------------------------- top bar, sections, menu grid
   function renderTop() {
     $('pos-place').textContent = S.place.name;
-    $('pos-terminal').textContent = (terminal ? terminal.name : 'Pick this till') + ' · ' + S.me.name;
+    $('pos-terminal').textContent = (terminal ? terminal.name : 'Pick this register') + ' · ' + S.me.name;
     var st = S.statuses.filter(function (x) { return x.id === S.place.status; })[0];
     var b = $('pos-status');
     b.textContent = st ? st.label : 'Status';
@@ -269,7 +269,7 @@
 
   $('pos-keep').addEventListener('click', function () {
     var name = order.label || (order.customer && order.customer.name) || '';
-    dialog('<h2>Keep it open as a tab</h2><p class="muted">Pay it later from <b>Tabs</b>, on any till here.</p>' +
+    dialog('<h2>Keep it open as a tab</h2><p class="muted">Pay it later from <b>Tabs</b>, on any register here.</p>' +
       '<label class="pos-field">Name of the tab<input id="tab-name" maxlength="30" value="' + esc(name) + '" placeholder="e.g. Table 4, or a name"></label>' +
       '<div class="pos-quick">' + ['Table 1', 'Table 2', 'Table 3', 'Table 4', 'Bar'].map(function (x) { return '<button type="button" class="pos-chip" data-q="' + x + '">' + x + '</button>'; }).join('') + '</div>' +
       '<button type="button" class="btn btn-primary pos-wide" id="tab-save">Keep the tab</button>');
@@ -306,7 +306,7 @@
              (c.sub ? '<small>' + esc(c.sub) + '</small>' : '') + '</button>';
     }).join('') + '</div><div id="pay-cash" hidden><label class="pos-field">Cash given<input id="pay-given" inputmode="decimal" placeholder="' + (total / 100) + '"></label>' +
       '<div class="pos-quick" id="pay-quick"></div><p class="pos-change" id="pay-change"></p></div>' +
-      '<p class="muted" id="pay-online-note" hidden>The customer scans a QR code and pays on their own phone. The till waits and finishes the sale by itself when the money is in.</p>' +
+      '<p class="muted" id="pay-online-note" hidden>The customer scans a QR code and pays on their own phone. The register waits and finishes the sale by itself when the money is in.</p>' +
       '<button type="button" class="btn btn-primary pos-wide" id="pay-ok" disabled>Pick how it’s paid</button>');
     var pick = null;
     var quick = [total], steps = [1000, 2000, 5000, 10000, 20000];
@@ -340,7 +340,7 @@
   }
   // Fast: 💵 Cash shows the change (one more tap: Exact, or the note they gave), 💳 Card is done in one tap, ⋯ More has
   // everything else (tokens, the member's wallet, a QR code, other). Every sale carries its own reference, so a double
-  // tap or a till catching up after being offline never sells twice.
+  // tap or a register catching up after being offline never sells twice.
   function ref() { return 't' + (terminal ? terminal.id : 0) + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7); }
   var paying = false;
   function sendPay(how) {
@@ -462,7 +462,7 @@
     });
   }
   $('pos-queue').addEventListener('click', function () {
-    dialog('<h2>⏳ Waiting to be sent</h2><p class="muted">Sales made while this till had no connection. They’re sent by themselves when it’s back' +
+    dialog('<h2>⏳ Waiting to be sent</h2><p class="muted">Sales made while this register had no connection. They’re sent by themselves when it’s back' +
       ' (keep this page open).</p><ul class="pos-list">' + queue.map(function (q, i) {
         return '<li><button type="button" disabled><b>' + money(q.total) + ' · ' + esc((q.body.method || '')) + '</b><small>' + esc(q.at.replace('T', ' ').slice(0, 16)) +
                (q.error ? ' · couldn’t send: ' + esc(q.error) : '') + '</small><span>' + (q.error ? '<a href="#" data-drop="' + i + '">Drop</a>' : '⏳') + '</span></button></li>';
@@ -630,7 +630,7 @@
     });
   });
 
-  // ---------------------------------------------------------------- the menu button: sales, menu, tills
+  // ---------------------------------------------------------------- the menu button: sales, menu, registers
   $('pos-menu-btn').addEventListener('click', function () {
     dialog('<h2>' + esc(S.place.name) + '</h2><div class="pos-menu">' +
       '<button type="button" data-go="sales"><span>📊</span><b>Sales</b><small>Today, voids, the CSV</small></button>' +
@@ -640,11 +640,11 @@
       '<button type="button" data-go="wallets"><span>👛</span><b>Wallets</b><small>Top up, pay with it, cash out</small></button>' +
       '<button type="button" data-go="payments"><span>📲</span><b>Payments</b><small>Card, Bit, crypto, payment link</small></button>' +
       '<a href="/kiosk/' + S.place.id + '"><span>📱</span><b>Self-service</b><small>Customers pick and pay by QR code</small></a>' +
-      '<button type="button" data-go="tills"><span>🖥️</span><b>Tills</b><small>Which till this device is</small></button>' +
+      '<button type="button" data-go="tills"><span>🖥️</span><b>Registers</b><small>Which register this device is</small></button>' +
       '<button type="button" data-go="screen"><span>⛶</span><b>Full screen</b><small>For a tablet on the counter</small></button>' +
       '<button type="button" data-go="help"><span>💡</span><b>How it works</b><small>Quick tips and shortcuts</small></button>' +
       '<a href="' + esc(S.mapUrl || root.dataset.back) + '"><span>🗺️</span><b>On the map</b><small>This place, its stock and supplies</small></a>' +
-      '<a href="' + esc(root.dataset.back) + '"><span>🧾</span><b>All tills</b><small>Every till, or a new one</small></a></div>');
+      '<a href="' + esc(root.dataset.back) + '"><span>🧾</span><b>All registers</b><small>Every register, or a new one</small></a></div>');
     $('pos-dialog-body').querySelectorAll('[data-go]').forEach(function (b) {
       b.addEventListener('click', function () {
         var go = b.dataset.go;
@@ -679,7 +679,7 @@
         h += '<h3>By hour</h3><div class="pos-hours">' + r.by_hour.map(function (x, i) { return '<div title="' + x.hour + ': ' + money(x.cents) + '"><span style="height:' + w[i] + '%"></span><small>' + x.hour.slice(0, 2) + '</small></div>'; }).join('') + '</div>';
       }
       if (r.by_item.length) h += '<h3>What sold</h3><table class="pos-table">' + r.by_item.map(function (i) { return '<tr><td>' + esc(i.name) + '</td><td>' + i.qty + '</td><td>' + money(i.cents) + '</td></tr>'; }).join('') + '</table>';
-      if (r.by_terminal.length > 1) h += '<h3>By till</h3><table class="pos-table">' + r.by_terminal.map(function (x) { return '<tr><td>' + esc(x.name) + '</td><td>' + x.orders + '</td><td>' + money(x.cents) + '</td></tr>'; }).join('') + '</table>';
+      if (r.by_terminal.length > 1) h += '<h3>By register</h3><table class="pos-table">' + r.by_terminal.map(function (x) { return '<tr><td>' + esc(x.name) + '</td><td>' + x.orders + '</td><td>' + money(x.cents) + '</td></tr>'; }).join('') + '</table>';
       if (r.by_seller.length) h += '<h3>Who sold</h3><table class="pos-table">' + r.by_seller.map(function (x) { return '<tr><td>' + esc(x.name) + '</td><td>' + x.orders + '</td><td>' + money(x.cents) + '</td></tr>'; }).join('') + '</table>';
       h += '<p class="muted">' + [r.discount_cents ? 'Discounts ' + money(r.discount_cents) : '', r.voids ? r.voids + ' voided (' + money(r.void_cents) + ')' : '', r.open_tabs ? r.open_tabs + ' open tabs (' + money(r.tabs_cents) + ')' : ''].filter(Boolean).join(' · ') + '</p>';
       if (r.recent.length) h += '<h3>Sales</h3><ul class="pos-list">' + r.recent.map(function (o) {
@@ -735,7 +735,7 @@
   function openClose() {
     dialog('<h2>Close the shift</h2><p class="muted">Loading…</p>');
     api('GET', API + '/report?shift=1' + (terminal ? '&terminal=' + terminal.id : '')).then(function (r) {
-      var h = '<h2>Close the shift</h2><p class="muted">' + esc(terminal ? terminal.name : 'All tills') + ' · since ' + esc(r.since.replace('T', ' ').slice(0, 16)) + '</p>' +
+      var h = '<h2>Close the shift</h2><p class="muted">' + esc(terminal ? terminal.name : 'All registers') + ' · since ' + esc(r.since.replace('T', ' ').slice(0, 16)) + '</p>' +
               '<div class="pos-kpis"><p><b>' + money(r.total_cents) + '</b><small>taken</small></p><p><b>' + r.orders + '</b><small>sales</small></p><p><b>' + money(r.cash_cents) + '</b><small>in cash</small></p></div>' +
               (r.open_tabs ? '<p class="pos-warn">' + r.open_tabs + ' tab' + (r.open_tabs === 1 ? ' is' : 's are') + ' still open (' + money(r.tabs_cents) + ').</p>' : '') +
               '<label class="pos-field">Float at the start (cash the drawer started with)<input id="c-float" inputmode="decimal" placeholder="0"></label>' +
@@ -767,7 +767,7 @@
 
   // ---------------------------------------------------------------- the menu and its stock
   function openMenu() {
-    var h = '<h2>Menu and stock</h2><p class="muted">Prices and stock are shared by every till here. Items without a price (ice, cups, volunteers) are stock only.</p>';
+    var h = '<h2>Menu and stock</h2><p class="muted">Prices and stock are shared by every register here. Items without a price (ice, cups, volunteers) are stock only.</p>';
     h += S.items.length ? '<ul class="pos-list">' + S.items.map(function (it) {
       return '<li><button type="button" data-edit="' + it.id + '"><b>' + esc(it.item) + '</b><small>' + esc([it.section, it.qty == null ? 'not counted' : qty(it.qty) + ' ' + (it.unit || '') + ' in stock', it.low != null ? 'low at ' + qty(it.low) : ''].filter(Boolean).join(' · ')) +
              '</small><span>' + (it.price_cents == null ? '—' : money(it.price_cents)) + '</span></button></li>';
@@ -856,8 +856,8 @@
             }).join('') + '</select></label>' +
             (accounts.length ? '' : '<p class="pos-warn">No online accounts are set up on this Nevet yet.</p>') +
             '<label class="pos-field">Your own payment link (Bit, PayBox or any payment page)<input id="p-link" value="' + esc(P.link) + '" placeholder="https://…  ({amount} puts the amount in)"></label>' +
-            '<p class="muted">With a link, the till shows its QR code and you tap “Money arrived” when you see the payment.</p>' +
-            (P.public_url ? '' : '<p class="muted">Payment companies can’t reach this Nevet directly yet (NEVET_PUBLIC_URL isn’t set), so the till asks them every few seconds instead. That works too.</p>') +
+            '<p class="muted">With a link, the register shows its QR code and you tap “Money arrived” when you see the payment.</p>' +
+            (P.public_url ? '' : '<p class="muted">Payment companies can’t reach this Nevet directly yet (NEVET_PUBLIC_URL isn’t set), so the register asks them every few seconds instead. That works too.</p>') +
             '<button type="button" class="btn btn-primary pos-wide" id="p-save">Save</button>';
     dialog(h);
     $('p-save').addEventListener('click', function () {
@@ -866,14 +866,14 @@
     });
   }
 
-  // ---------------------------------------------------------------- tills (terminals)
+  // ---------------------------------------------------------------- registers (terminals)
   function openTills(mustPick) {
-    var h = '<h2>' + (mustPick ? 'Which till is this device?' : 'Tills') + '</h2><p class="muted">Each phone, tablet or computer that sells here is a till, so every sale says where it was rung up. This device remembers its till.</p>' +
+    var h = '<h2>' + (mustPick ? 'Which register is this device?' : 'Registers') + '</h2><p class="muted">Each phone, tablet or computer that sells here is a register, so every sale says where it was rung up. This device remembers its register.</p>' +
       '<ul class="pos-list">' + S.terminals.map(function (t) {
         return '<li><button type="button" data-t="' + t.id + '"' + (terminal && terminal.id === t.id ? ' class="active"' : '') + '><b>' + esc(t.name) + '</b><small>' +
                (terminal && terminal.id === t.id ? 'This device' : t.last_seen ? 'Last sale ' + esc(t.last_seen.replace('T', ' ').slice(0, 16)) : 'No sales yet') + '</small><span>' + (terminal && terminal.id === t.id ? '✓' : 'Use') + '</span></button></li>';
-      }).join('') + '</ul><div class="pos-row"><label class="pos-field">A new till<input id="t-name" maxlength="30" placeholder="e.g. Bar 2, Door, Tablet"></label></div>' +
-      '<button type="button" class="btn btn-ghost pos-wide" id="t-add">+ Add the till</button>' +
+      }).join('') + '</ul><div class="pos-row"><label class="pos-field">A new register<input id="t-name" maxlength="30" placeholder="e.g. Bar 2, Door, Tablet"></label></div>' +
+      '<button type="button" class="btn btn-ghost pos-wide" id="t-add">+ Add the register</button>' +
       (terminal && S.terminals.length > 1 ? '<button type="button" class="link pos-danger" id="t-del">Remove “' + esc(terminal.name) + '”</button>' : '');
     dialog(h);
     $('pos-dialog-body').querySelectorAll('[data-t]').forEach(function (b) {
@@ -885,7 +885,7 @@
       }).catch(function (e) { toast(e.message); });
     });
     if ($('t-del')) $('t-del').addEventListener('click', function () {
-      if (!confirm('Remove this till? Its past sales stay.')) return;
+      if (!confirm('Remove this register? Its past sales stay.')) return;
       api('POST', API + '/terminals/' + terminal.id + '/delete', {}).then(function (r) { S.terminals = r.terminals; terminal = null; store(TKEY, ''); pickTerminal(); renderTop(); })
         .catch(function (e) { toast(e.message); });
     });
@@ -899,7 +899,7 @@
     $('pos-dialog').hidden = false; $('pos-dialog-back').hidden = false;
     $('pos-dialog').scrollTop = 0;
   }
-  var tipsLater = false;                               // the first-time tips wait for the till picker to close
+  var tipsLater = false;                               // the first-time tips wait for the register picker to close
   function closeDialog() {
     $('pos-dialog').hidden = true; $('pos-dialog-back').hidden = true; $('pos-dialog-body').innerHTML = '';
     if (tipsLater) { tipsLater = false; setTimeout(tips, 150); }
@@ -919,17 +919,17 @@
   function refresh() {
     return api('GET', API).then(function (st) { applyState(st); renderMenu(); renderOrder(); });
   }
-  setInterval(function () {               // stock, tabs and status from the other tills, while nobody's mid-order
+  setInterval(function () {               // stock, tabs and status from the other registers, while nobody's mid-order
     if (document.hidden || !$('pos-dialog').hidden || Object.keys(order.lines).length) return;
     refresh().catch(function () {});
   }, 30000);
 
-  // ---------------------------------------------------------------- tips, and the keyboard for a till on a computer
+  // ---------------------------------------------------------------- tips, and the keyboard for a register on a computer
   function tips() {
     dialog('<h2>💡 Selling in three taps</h2><ol class="pos-tips">' +
       '<li><b>Tap what they’re buying.</b> Tap again for another. <b>×</b> (or a number key) takes several at once; <b>↶ Undo</b> takes the last tap back.</li>' +
       '<li><b>💵 Cash</b>: tap <b>Exact</b> or the note they gave you, and the change shows big. <b>💳 Card</b> (on your own card machine): one tap, done.</li>' +
-      '<li>That’s it: the till is ready for the next customer by itself.</li></ol>' +
+      '<li>That’s it: the register is ready for the next customer by itself.</li></ol>' +
       '<p class="muted"><b>⋯ More</b> has tokens, a member’s wallet and pay-by-QR-code. <b>＋ Amount</b> sells anything not on the menu. ' +
       '<b>Keep as tab</b> holds an order for later. ☰ has the sales, closing the shift, the menu and prices, and payments.</p>' +
       '<p class="muted">On a computer: <kbd>Enter</kbd> cash · <kbd>K</kbd> card · <kbd>2</kbd>–<kbd>9</kbd> how many · <kbd>Backspace</kbd> undo · <kbd>/</kbd> find · <kbd>T</kbd> tabs.</p>' +

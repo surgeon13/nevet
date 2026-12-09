@@ -65,13 +65,13 @@ in one go.
 - 🏪 **Places that do things**: venues on the map that host events, and
   points of sale and service (bars, food stalls, the farm stand, shops,
   tokens, first aid, water, storage) with their status, crew and stock.
-  Each has a **till** (POS mode) for a bar, club, shop, restaurant or
+  Each has a **register** (POS mode) for a bar, club, shop, restaurant or
   members' venue: a menu, tabs, cash/card/tokens, receipts, members with a
   discount, voids, the day's sales and closing the shift. Supplies move
   between places, and a live **control room** follows a whole festival.
   Customers can pay by QR code (card, Bit, Apple Pay and Google Pay via
   PayPlus, Bitcoin via BTCPay, or your own payment link), and members can
-  keep a **wallet** to top up and spend at any till
+  keep a **wallet** to top up and spend at any register
   ([payments](docs/PAYMENTS.md)).
 - 🏷️ **Tags**: stickers and QR labels on plants. Tap one with a phone and
   the job is logged.

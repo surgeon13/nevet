@@ -101,7 +101,7 @@ change them (each is signed by the Nevet that made it).
 | Heroes who chose to share: name, class, look, the date they joined | Family, connections, groups |
 | Their passport: level, rank, XP, jobs, plants, kg harvested and fed to worms, events | Passwords, sign-ins, invite links |
 | Their "that's me" links to their heroes on other Nevets | Heroes who didn't choose to share, children's heroes |
-| | Tills, sales, payments, wallets |
+| | Registers, sales, payments, wallets |
 
 Visitors (without an account) don't see the Network page.
 

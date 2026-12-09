@@ -247,13 +247,13 @@ public address), and catches up then.
 
 ## Self-service on the phone
 
-The phone running Nevet can also be the stall's **self-service till**:
+The phone running Nevet can also be the stall's **self-service register**:
 customers tap what they want on it and pay by scanning a QR code with
 their own phone ([the guide](GUIDE.md#self-service-customers-buy-on-your-phone)).
 
 1. Turn on test payments: `nano ~/nevet/.env`, add a line `PAY_TEST=1`,
    save, then `nevet restart`.
-2. `nevet open`, sign in, open the till, then ☰ › **📱 Self-service** ›
+2. `nevet open`, sign in, open the register, then ☰ › **📱 Self-service** ›
    **Start self-service on this device**.
 3. **Pin the browser** so customers can't leave it. On the Note 10:
    Settings › Biometrics and security (or Security and privacy) › Other

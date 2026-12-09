@@ -1,4 +1,4 @@
-/* POS mode: the till (templates/pos.html, static/js/pos.js). Big targets, one hand on a phone, a counter tablet too. */
+/* POS mode: the register (templates/pos.html, static/js/pos.js). Big targets, one hand on a phone, a counter tablet too. */
 html.pos-mode .topnav, html.pos-mode .viewer-banner { display: none; }
 main.pos-main { padding: 0; max-width: none; margin: 0; }
 .mi { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
@@ -202,7 +202,7 @@ main.pos-main { padding: 0; max-width: none; margin: 0; }
 .pos-r-legal { font-size: 11px; }
 .pos-warn .btn { margin: 6px 6px 0 0; }
 
-/* the tills page (templates/tills.html) */
+/* the registers page (templates/tills.html) */
 .tills { max-width: 640px; margin: 0 auto; }
 .tills-head h2 { margin: 0 0 4px; }
 .tills-list { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 8px; }

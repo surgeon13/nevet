@@ -105,7 +105,7 @@ def test_a_customer_picks_scans_and_pays(app_module, guest, stand, monkeypatch):
     o = pos.get_order(fid, x["order"]["id"])
     assert o["status"] == "paid" and o["terminal_name"] == "Self-service" and o["seller_name"] == "Dana"
     assert "Dana" not in k.get(f"/api/kiosk/{fid}/payments/{p['id']}").get_data(as_text=True)   # no names on the screen
-    # a crew member's own till payments aren't the kiosk's business
+    # a crew member's own register payments aren't the kiosk's business
     crew = _client(app_module, SEED["ids"]["Dana"])
     r, y = post(crew, f"/api/pos/{fid}/orders", {"action": "pay", "method": "online", "account": "test",
                                                    "lines": [{"item_id": eggs, "qty": 1}]})
@@ -153,7 +153,7 @@ def test_closed_and_leaving_self_service(app_module, stand, monkeypatch):
     r = k.post("/kiosk/exit", data={"_csrf": "test-token"})                   # the crew take it back: sign in again
     assert r.status_code == 302 and "/login" in r.headers["Location"]
     assert k.get(f"/api/kiosk/{fid}").status_code == 401
-    # the kiosk ends by itself when whoever started it can't run the till any more
+    # the kiosk ends by itself when whoever started it can't run the register any more
     k2 = kiosk_device(app_module, fid)
     yoav = SEED["ids"]["Yoav"]
     post(crew, f"/api/places/{fid}/crew", {"join": True, "grower_id": yoav})

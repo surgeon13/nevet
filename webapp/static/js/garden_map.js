@@ -11,7 +11,7 @@
  *
  * Points and areas can also be places (places.py, /api/places/*): venues
  * that host events, and points of sale and service with a status, crew,
- * items and stock, a till (POS mode, /pos/<id>) and supplies that move
+ * items and stock, a register (POS mode, /pos/<id>) and supplies that move
  * between them, drawn as arrows (D.urls.board).
  */
 (function () {
@@ -805,7 +805,7 @@
     syncPlace(d);
     var h = '<h3 class="pl-title">Place</h3><div class="pl-toggles">';
     if (!EV) h += plToggle('hosts_events', d.hosts_events, '🎪 Hosts events', 'A venue: events can be planned here');
-    h += plToggle('pos', d.pos, '🏪 Point of sale or service', 'Its status, stock and till, and supplies from other places');
+    h += plToggle('pos', d.pos, '🏪 Point of sale or service', 'Its status, stock and register, and supplies from other places');
     h += '</div>';
     if (d.hosts_events) {
       h += '<div class="pl-block"><div class="pl-row"><label>Room for<input type="number" min="0" id="pl-capacity" value="' + (d.capacity == null ? '' : d.capacity) + '" placeholder="people"></label></div>';
@@ -823,12 +823,12 @@
            '<input class="pl-note" id="pl-note" maxlength="120" placeholder="' + (st ? 'Note: ' + esc(d.status_note || 'what’s up? (optional)') : 'A note with it (optional)') + '">';
       if (d.sales) h += '<p class="pl-stats"><b>' + money(d.sales.sales_cents, d.currency) + '</b> sold today · ' + d.sales.orders + ' sale' + (d.sales.orders === 1 ? '' : 's') +
                        (d.sales.open_tabs ? ' · ' + d.sales.open_tabs + ' open tab' + (d.sales.open_tabs === 1 ? '' : 's') : '') + '</p>';
-      h += '<div class="pl-btns"><a class="btn btn-primary btn-sm" href="' + esc(d.till) + '">' + svg('till') + ' Open the till</a>' +
+      h += '<div class="pl-btns"><a class="btn btn-primary btn-sm" href="' + esc(d.till) + '">' + svg('till') + ' Open the register</a>' +
            (D.urls.control ? '<a class="btn btn-ghost btn-sm" href="' + esc(D.urls.control) + '">🎛️ Control room</a>' : '') + '</div>';
-      h += '<p class="pl-sub">Crew</p><p class="pl-crew">' + (d.crew.length ? d.crew.map(function (c) { return esc(c.name); }).join(', ') : '<span class="muted">Nobody yet: anyone can use the till.</span>') +
+      h += '<p class="pl-sub">Crew</p><p class="pl-crew">' + (d.crew.length ? d.crew.map(function (c) { return esc(c.name); }).join(', ') : '<span class="muted">Nobody yet: anyone can use the register.</span>') +
            (d.is_crew ? ' <button type="button" class="link-btn pl-join" data-crew="0">Leave the crew</button>'
                       : !d.crew.length ? ' <button type="button" class="link-btn pl-join" data-crew="1">Join the crew</button>' : '') + '</p>';
-      if (d.crew.length && !d.can_run) h += '<p class="muted pl-none">Only the crew use its till. Ask one of them to add you.</p>';
+      if (d.crew.length && !d.can_run) h += '<p class="muted pl-none">Only the crew use its register. Ask one of them to add you.</p>';
       if (d.can_run && d.crew.length && (d.heroes || []).length) h += '<div class="pl-row pl-add-crew"><label>Add someone to the crew<select id="pl-add-crew"><option value="">Pick a hero…</option>' +
            d.heroes.map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + '</option>'; }).join('') + '</select></label></div>';
       h += '<p class="pl-sub">What it has</p>';
@@ -839,7 +839,7 @@
                  [it.price_cents == null ? '' : money(it.price_cents, d.currency), it.sold_today ? it.sold_today + ' today' : ''].filter(Boolean).join(' · ') + '</small></button>' + stock +
                  '<button type="button" class="pl-tap" data-tap="' + it.id + '" title="One more sold or served">+1</button></li>';
         }).join('') + '</ul>';
-      } else h += '<p class="muted pl-none">Nothing yet. Add what it sells or keeps (drinks, ice, tokens, volunteers…), or start from a menu in the till.</p>';
+      } else h += '<p class="muted pl-none">Nothing yet. Add what it sells or keeps (drinks, ice, tokens, volunteers…), or start from a menu in the register.</p>';
       h += '<div id="pl-item-slot"></div><button type="button" class="link-btn" data-item-add>+ Add an item</button>';
       h += '<p class="pl-sub">Supplies</p>';
       if ((d.flows || []).length) h += '<ul class="pl-flows">' + d.flows.map(function (f) { return flowLine(f, d); }).join('') + '</ul>';
@@ -1084,7 +1084,7 @@
 
   // ---------------------------------------------------------------- start
   goHome(false);
-  if (D.focusPlace && items[D.focusPlace]) {     // /map?place=ID: a venue or point of sale from an event or the till
+  if (D.focusPlace && items[D.focusPlace]) {     // /map?place=ID: a venue or point of sale from an event or the register
     setTimeout(function () { select(D.focusPlace, { show: true }); }, 50);
   } else if (D.focus) {                // /map?asset=ID from a plant page
     var pin = pinForAsset(D.focus);

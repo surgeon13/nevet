@@ -2,7 +2,7 @@
 
 The station is the dealer: it shuffles (with the operating system's random numbers), deals, keeps every player's two
 cards secret (a phone only ever gets its own; the table screen gets none until the showdown), runs the betting and
-works out who wins, side pots and all. Chips are pretend: never connected to wallets, payments or the tills, never
+works out who wins, side pots and all. Chips are pretend: never connected to wallets, payments or the registers, never
 bought, sold or cashed out. Playing for money would be gambling; this is a card game.
 
 The game: everyone starts with 1,000 chips; blinds 10 and 20, doubling every 12 hands so a game ends in good time.

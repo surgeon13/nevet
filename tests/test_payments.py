@@ -1,4 +1,4 @@
-"""Payments on the tills (payments.py, pos.py): the test checkout end to end, payment links confirmed by the crew,
+"""Payments on the registers (payments.py, pos.py): the test checkout end to end, payment links confirmed by the crew,
 PayPlus and BTCPay through their APIs (answered here by a pretend server), signed messages checked and never counted
 twice, refunds on voids, late payments, and members' wallets."""
 import base64
@@ -24,7 +24,7 @@ def post(client, url, body=None):
 
 @pytest.fixture(scope="module")
 def bar():
-    """A bar on the event's map with a menu (no crew: anyone can use its till)."""
+    """A bar on the event's map with a menu (no crew: anyone can use its register)."""
     c = _client(nevet_app.app, SEED["ids"]["Dana"])
     r, f = post(c, f"/api/events/{SEED['event']}/map/features", {"kind": "point", "category": "bar", "name": "Cocktail bar",
                                                                   "geometry": {"type": "Point", "coordinates": [34.95, 31.61]}})

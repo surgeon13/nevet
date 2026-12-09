@@ -20,7 +20,7 @@ page on a phone, you can play. Younger players: there's a
 7. [The 3D farm](#the-3d-farm)
 8. [Events: parties, festivals and gatherings](#events-parties-festivals-and-gatherings)
    - [Places: venues, points of sale and supplies](#places-venues-points-of-sale-and-supplies)
-   - [The till (POS mode)](#the-till-pos-mode)
+   - [The register (POS mode)](#the-register-pos-mode)
    - [The control room](#the-control-room)
 9. [Tags: tap a sticker to log](#tags-tap-a-sticker-to-log)
 10. [Family and groups](#family-and-groups)
@@ -573,10 +573,10 @@ its name and type, the **Place** part says what it does.
   - **what it has**: items with a price if it sells them, a stock count
     (leave it empty for things you don't count) and a "low" mark. The
     stock goes down with every sale, and **+1** counts one more sold or
-    served without the till (a first-aid visit, a water refill);
+    served without the register (a first-aid visit, a water refill);
   - **a crew**: the first person joins it, and after that the crew add
     people. Once a place has a crew, only the crew (and the admin) use its
-    till and see who bought what;
+    register and see who bought what;
   - **supplies**: **ask** for something ("6 bags of ice") from a place or
     from anyone, or **send** something to another place. Supplies go
     *asked for* → *on the way* → *arrived*: when they're sent the stock
@@ -585,22 +585,22 @@ its name and type, the **Place** part says what it does.
     volunteers, a cash bag to HQ, cups, power. On the map they're arrows
     (dotted: asked, dashed and moving: on the way, faded: arrived).
 
-### The till (POS mode)
+### The register (POS mode)
 
-**🧾 Tills** on the home page (or `/pos`) lists every till you can sell at,
+**🧾 Registers** on the home page (or `/pos`) lists every register you can sell at,
 with how each is doing and today's sales. Each point of sale on the map
-has one: **Open the till** in its map panel (or **Till** on the event
+has one: **Open the register** in its map panel (or **Register** on the event
 page or in the control room) opens it too. It's a simple, everyday point
 of sale for a bar, café, club, restaurant, clothes shop, farm stand,
 festival booth or any venue whose members come back. It works on a
 phone, a tablet on the counter or a computer.
 
-- **A new till in one step**: on the Tills page, **+ Set up a new till**:
+- **A new register in one step**: on the Registers page, **+ Set up a new register**:
   give it a name, pick a starter menu (farm stand, bar or café, club,
   restaurant, clothes shop, members' venue, festival booth, or your own
   items) and where it is (the farm, or an event). It's open and ready to
   sell at once, with you as its crew, and its pin goes on the map (drag
-  it to the right spot any time). The first time, the till shows how it
+  it to the right spot any time). The first time, the register shows how it
   works in three short steps (☰ › **How it works** shows them again).
 - **The menu**: change any price, add items, or count stock under ☰ ›
   **Menu and stock**. Sections (Drinks, Food, Tops...) become tabs along
@@ -611,7 +611,7 @@ phone, a tablet on the counter or a computer.
 - **Sell in three taps**: tap what they're buying (tap again for another),
   then **💵 Cash** or **💳 Card**. Cash shows **Exact** and the notes they
   might hand over: tap one and the change shows big. Card (on your own
-  card machine) is one tap. A green screen says it's paid and the till is
+  card machine) is one tap. A green screen says it's paid and the register is
   ready for the next customer by itself (**Receipt** shows the receipt,
   to print).
   - **×** (or a number key, 2-9) sells several of the next thing at once:
@@ -635,26 +635,26 @@ phone, a tablet on the counter or a computer.
   connection is back, with the time they were made. Tap ⏳ to see them.
   Pay by QR code and wallets need the connection.
 - **Tabs**: **Keep as tab** keeps the order open under a name (Table 4,
-  or a member) to add to and pay later, from any till here.
+  or a member) to add to and pay later, from any register here.
 - **Members**: put a hero on the order and the place's member discount
   applies (set it under the place's "Hours, what it offers, member
   discount" on the map). Each member's visits and spend here add up, for
   the crew only. A one-off discount is under **% Discount**.
-- **Several devices**: each device that sells at a place is a till ("Bar
-  till 1", "Door"), and remembers which one it is, so every sale says
-  where it was rung up and who sold it. Add more under ☰ › **Tills**.
+- **Several devices**: each device that sells at a place is a register ("Bar
+  register 1", "Door"), and remembers which one it is, so every sale says
+  where it was rung up and who sold it. Add more under ☰ › **Registers**.
 - **Sales**: ☰ › **Sales** adds up the day: takings, by payment, by hour,
-  what sold, by till and by who sold, with every receipt. Open a receipt
+  what sold, by register and by who sold, with every receipt. Open a receipt
   to **void** a sale (its stock comes back). Download every sale as a
   spreadsheet (CSV, without customers' names).
 - **Close the shift**: ☰ › **Close the shift** shows what was taken since
   the last close; type the float the drawer started with and the cash
   counted now, and it says if the drawer is spot on, over or short.
-- **Full screen** (☰) turns a tablet into a counter till.
+- **Full screen** (☰) turns a tablet into a counter register.
 - **Online payments and wallets**: customers can pay by scanning a QR
-  code on the till (card, Bit, Apple Pay or Google Pay through PayPlus,
+  code on the register (card, Bit, Apple Pay or Google Pay through PayPlus,
   Bitcoin through BTCPay, or your own Bit/PayBox payment link), and
-  members can keep a **wallet** to top up and pay from at any till. Card
+  members can keep a **wallet** to top up and pay from at any register. Card
   numbers never reach Nevet. Setting it up is in
   [Payments](PAYMENTS.md); your own wallet is under **Account › My
   wallet**.
@@ -665,7 +665,7 @@ A phone or tablet can stand at the stall on its own: customers tap what
 they want on it, then scan a QR code with **their own phone** and pay
 there. Nobody needs to be at the stand.
 
-1. On the till, ☰ › **📱 Self-service**. The page checks that there's a
+1. On the register, ☰ › **📱 Self-service**. The page checks that there's a
    way to pay by QR code (for now, **test payments**: add `PAY_TEST=1` to
    the settings file and restart Nevet), that the menu has prices, and
    that the place is open.
@@ -686,8 +686,8 @@ there. Nobody needs to be at the stand.
    **Leave self-service**, and sign in.
 
 Customers can't buy more than is in stock, and a place marked closed
-shows "Closed". Every sale is on the till's ☰ › Sales, on the
-"Self-service" till, in the name of whoever started it. On Android,
+shows "Closed". Every sale is on the register's ☰ › Sales, on the
+"Self-service" register, in the name of whoever started it. On Android,
 turn on **App pinning** so customers can't leave the browser
 ([Android guide](ANDROID.md#self-service-on-the-phone)). With test
 payments, customers' phones open Nevet itself to pay, so they need to be
@@ -886,7 +886,7 @@ work): they give wins, shown on the Games page.
 ### Texas Hold'em
 
 Two to eight players, with **play chips only**: they're never connected to
-wallets, payments or the tills, and can't be bought, sold or cashed out.
+wallets, payments or the registers, and can't be bought, sold or cashed out.
 (Playing for money would be gambling; this is a card game.)
 
 1. On **Games**, **Set up a table and sit** (or **Set up a table only**, on

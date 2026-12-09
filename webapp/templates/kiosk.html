@@ -12,7 +12,7 @@
 {% block content %}
 {% if mode == 'setup' %}
 <div class="ks-setup">
-  <a class="btn btn-ghost btn-sm" href="{{ till }}">‹ Back to the till</a>
+  <a class="btn btn-ghost btn-sm" href="{{ till }}">‹ Back to the register</a>
   <h2>📱 Self-service</h2>
   <p class="ks-lead">Customers use this phone themselves: they tap what they want, then scan a QR code with
     <b>their own phone</b> and pay there. You don't need to be at the stand.</p>
@@ -27,10 +27,10 @@
     </li>
     <li class="{{ 'ok' if data['items'] else 'no' }}">
       {% if data['items'] %}<b>Menu:</b> {{ data['items'] | length }} item{{ 's' if data['items'] | length != 1 }} with prices.
-      {% else %}<b>Nothing to sell yet.</b> Add items with prices on the till (☰ › Menu and stock).{% endif %}
+      {% else %}<b>Nothing to sell yet.</b> Add items with prices on the register (☰ › Menu and stock).{% endif %}
     </li>
     <li class="{{ 'ok' if data.place.open else 'no' }}">
-      {% if data.place.open %}<b>Open.</b>{% else %}<b>The place is marked closed,</b> so customers will see "Closed". Open it on the till.{% endif %}
+      {% if data.place.open %}<b>Open.</b>{% else %}<b>The place is marked closed,</b> so customers will see "Closed". Open it on the register.{% endif %}
     </li>
     {% if data.test %}
     <li class="info"><b>Customers' phones open {{ link }}</b> to pay, so they need to be on the same WiFi as this
@@ -46,8 +46,8 @@
       To unpin: hold Back and Recent apps.</li>
     <li>Keep it on a charger: the screen stays on while self-service is open.</li>
     <li>This device <b>signs out of your account</b> and can only show this menu and take payments. To use it as a
-      till again, press and hold <b>⋯</b> in the corner, then sign in.</li>
-    <li>Sales show on the till, under ☰ › Sales, on the "{{ 'Self-service' }}" till, and in your name.</li>
+      register again, press and hold <b>⋯</b> in the corner, then sign in.</li>
+    <li>Sales show on the register, under ☰ › Sales, on the "{{ 'Self-service' }}" register, and in your name.</li>
   </ul>
 
   <div class="ks-setup-actions">

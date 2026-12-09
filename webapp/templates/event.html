@@ -95,14 +95,14 @@
     <li><span class="ev-point-dot" style="--c: {{ (statuses.get(p.status) or {}).get('color', '#b9bfb9') }}"></span>
       <b>{{ p.name }}</b> <small class="muted">{{ p.category_label }}{% if p.status_label %} · {{ p.status_label }}{% endif %}{% if p.hours %} · {{ p.hours }}{% endif %}</small>
       {% if p.offer %}<br><small>{{ p.offer }}</small>{% endif %}
-      <a class="ev-point-till" href="{{ url_for('pos_page', fid=p.id) }}">Till</a></li>
+      <a class="ev-point-till" href="{{ url_for('pos_page', fid=p.id) }}">Register</a></li>
     {% endfor %}
   </ul>
   <p style="margin: 10px 0 0; display: flex; gap: 8px; flex-wrap: wrap;">
     <a class="btn btn-primary btn-small" href="{{ url_for('event_control', event_id=ev.id) }}">🎛️ Control room</a>
     <a class="btn btn-ghost btn-small" href="{{ url_for('event_map', event_id=ev.id) }}">Add one on the map</a></p>
   {% else %}
-  <p class="muted">Bars, food stalls, the shop, tokens, info, first aid, water and storage: pin them on the event map, and each one gets a till, its stock and its status, and can ask the others for supplies. The control room follows them all.</p>
+  <p class="muted">Bars, food stalls, the shop, tokens, info, first aid, water and storage: pin them on the event map, and each one gets a register, its stock and its status, and can ask the others for supplies. The control room follows them all.</p>
   <a class="btn btn-ghost btn-small" href="{{ url_for('event_map', event_id=ev.id) }}">Pin one on the map</a>
   {% endif %}
 </section>

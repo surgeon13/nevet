@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Nevet — Till · {{ place.name or 'Point of sale' }}{% endblock %}
+{% block title %}Nevet — Register · {{ place.name or 'Point of sale' }}{% endblock %}
 {% block head %}
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <meta name="theme-color" content="#16221a">
@@ -11,24 +11,24 @@
 {% block content %}
 {% if not data %}
 <div class="pos-locked">
-  <h2>🔒 {{ place.name or 'This till' }}</h2>
-  <p>Only the crew here use the till{% if crew %}: <b>{{ crew | map(attribute='name') | join(', ') }}</b>{% endif %}.</p>
+  <h2>🔒 {{ place.name or 'This register' }}</h2>
+  <p>Only the crew here use the register{% if crew %}: <b>{{ crew | map(attribute='name') | join(', ') }}</b>{% endif %}.</p>
   <p class="muted">Ask one of them to add you to the crew (on the map, in this place's panel).</p>
-  <a class="btn btn-primary" href="{{ back }}">All tills</a> <a class="btn btn-ghost" href="{{ map_url }}">On the map</a>
+  <a class="btn btn-primary" href="{{ back }}">All registers</a> <a class="btn btn-ghost" href="{{ map_url }}">On the map</a>
 </div>
 {% else %}
 <div class="pos" id="pos" data-api="{{ api }}" data-back="{{ back }}" data-csv="{{ url_for('pos_csv', fid=place.id) }}"
      data-place-api="/api/places/{{ place.id }}">
   <header class="pos-top">
-    <a class="pos-icon-btn" href="{{ back }}" title="All tills" aria-label="All tills">
+    <a class="pos-icon-btn" href="{{ back }}" title="All registers" aria-label="All registers">
       <svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
-    <button type="button" class="pos-where" id="pos-where" title="Which till is this?">
+    <button type="button" class="pos-where" id="pos-where" title="Which register is this?">
       <b id="pos-place"></b><small id="pos-terminal"></small></button>
     <button type="button" class="pos-queue" id="pos-queue" hidden title="Sales waiting to be sent">⏳ <span id="pos-queue-n">0</span></button>
     <button type="button" class="pos-status" id="pos-status"></button>
     <button type="button" class="pos-icon-btn" id="pos-tabs-btn" title="Open tabs (T)" aria-label="Open tabs">
       <svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><span class="pos-badge" id="pos-tabs-n" hidden></span></button>
-    <button type="button" class="pos-icon-btn" id="pos-menu-btn" title="Sales, menu, payments and tills" aria-label="Sales, menu, payments and tills">
+    <button type="button" class="pos-icon-btn" id="pos-menu-btn" title="Sales, menu, payments and registers" aria-label="Sales, menu, payments and registers">
       <svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </header>
 

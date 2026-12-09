@@ -6,13 +6,13 @@ Any point or area on a map (garden_map.py: the garden map, or an event's map) ca
   events there and plans a new one there.
 * a **point of sale or service** (a bar, food stall, farm stand, shop, token booth, info point, first aid, water,
   storage...) shares how it's doing (open, busy, closed, needs help, sold out), its opening hours and what it
-  offers, and what it has: items, with a price if it sells them (pos.py is its till), and a stock count that goes
+  offers, and what it has: items, with a price if it sells them (pos.py is its register), and a stock count that goes
   down with every sale and a "low" mark. Every change to the stock is kept with its time (place_moves).
 * **supplies** move between places (place_flows): a point asks for something ("2 kegs of beer"), another place sends
   it (its stock goes down) and it arrives (the stock at the other end goes up). Volunteers, tokens on a cash run,
   ice, water, power: anything with a name and an amount.
 
-Who runs a point: its crew (anyone can join). Once a place has a crew, only the crew (and the admin) use its till and
+Who runs a point: its crew (anyone can join). Once a place has a crew, only the crew (and the admin) use its register and
 see who bought what; everyone can still see how it's doing.
 
 board() puts a whole map together for the control room, alerts first; feed() shares it as GeoJSON with other
@@ -102,7 +102,7 @@ def currency_default():
 
 
 def settings(row, conn=None):
-    """Everything a place is set to: hosts events, capacity, point of sale, hours, offer, status, till settings."""
+    """Everything a place is set to: hosts events, capacity, point of sale, hours, offer, status, register settings."""
     own = conn is None
     conn = conn or _conn()
     out = (garden_map.place_props(row) or {}) | _extra(conn, row["id"])
@@ -215,7 +215,7 @@ def may_set_crew(fid, user, grower_id, on):
 
 
 def can_run(fid, user):
-    """May this person use the place's till and see its customers? The admin, its crew, or anyone while it has no crew."""
+    """May this person use the place's register and see its customers? The admin, its crew, or anyone while it has no crew."""
     if not user or user.get("guest"):
         return False
     if user.get("is_admin"):
@@ -237,7 +237,7 @@ def _item_row(r, sold=0, sold_today=0):
 
 def items(fid, conn=None, since=None):
     """A place's items: name, unit, stock (qty: None = not counted), low mark, price (cents: None = not for sale),
-    till section, how many sold (ever, and since `since`: today by default)."""
+    register section, how many sold (ever, and since `since`: today by default)."""
     own = conn is None
     conn = conn or _conn()
     since = since or datetime.now().strftime("%Y-%m-%dT00:00:00")

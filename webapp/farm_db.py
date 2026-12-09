@@ -450,7 +450,7 @@ def get_conn():
             done_at TEXT
         );
         CREATE INDEX IF NOT EXISTS idx_place_flows_event ON place_flows(event_id, status);
-        -- the till (pos.py): each point of sale's terminals, its orders (open tabs, paid, voided), their lines,
+        -- the register (pos.py): each point of sale's terminals, its orders (open tabs, paid, voided), their lines,
         -- and each closed shift with its cash count
         CREATE TABLE IF NOT EXISTS pos_terminals (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -508,7 +508,7 @@ def get_conn():
             note TEXT
         );
     """)
-    # Payments (payments.py, added later): every payment for a till order or a wallet top-up, through any provider
+    # Payments (payments.py, added later): every payment for a register order or a wallet top-up, through any provider
     # (the counter, a member's wallet, a payment link, PayPlus, BTCPay...), what providers told us, and members' wallets
     conn.executescript("""
         CREATE TABLE IF NOT EXISTS payments (
@@ -565,8 +565,13 @@ def get_conn():
     for col, decl in (("kind", "TEXT NOT NULL DEFAULT 'sale'"), ("pay_account", "TEXT"), ("payment_id", "INTEGER"), ("client_ref", "TEXT")):
         if col not in po_cols:
             conn.execute(f"ALTER TABLE pos_orders ADD COLUMN {col} {decl}")
-    # (a sale sent twice, by a double tap or a till catching up after being offline, is kept once)
+    # (a sale sent twice, by a double tap or a register catching up after being offline, is kept once)
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_pos_orders_client_ref ON pos_orders(feature_id, client_ref)")
+    # "Till" is now "Register": devices still called by the old default name ("Till 1") take the new one, once
+    if not conn.execute("SELECT 1 FROM app_settings WHERE key = 'registers_renamed'").fetchone():
+        conn.execute("UPDATE pos_terminals SET name = 'Register' || substr(name, 5) WHERE name GLOB 'Till [0-9]*'")
+        conn.execute("INSERT OR IGNORE INTO app_settings (key, value) VALUES ('registers_renamed', '1')")
+        conn.commit()
     pl_cols = {r[1] for r in conn.execute("PRAGMA table_info(places)")}
     for col in ("pay_account", "pay_link"):
         if col not in pl_cols:

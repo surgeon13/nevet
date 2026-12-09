@@ -175,8 +175,8 @@ def test_till_map_panel_and_control_room(server):
 
 
 def test_till_online_payment_and_wallet(server, monkeypatch):
-    """An online payment in a real browser: the till shows the QR code, the customer pays on their own phone (the
-    test checkout), and the till finishes the sale by itself. Then a wallet top-up and a sale paid from it."""
+    """An online payment in a real browser: the register shows the QR code, the customer pays on their own phone (the
+    test checkout), and the register finishes the sale by itself. Then a wallet top-up and a sale paid from it."""
     import garden_map
     import payments
     import pos
@@ -189,49 +189,49 @@ def test_till_online_payment_and_wallet(server, monkeypatch):
     pos.add_preset(fid, "shop", me)
     with playwright.sync_playwright() as p:
         browser = p.chromium.launch(args=GL)
-        till = browser.new_page(viewport={"width": 1000, "height": 760})
+        register = browser.new_page(viewport={"width": 1000, "height": 760})
         errors = []
-        till.on("pageerror", lambda e: errors.append(str(e)))
-        till.goto(server + "/login")
-        till.fill("input[name=name]", "Michael") if till.locator("input[name=name]").is_visible() else \
-            till.locator(".picker-hero[data-name='Michael']").first.click()
-        till.fill("input[name=password]", PASSWORD)
-        till.locator("button[type=submit]").first.click()
-        till.wait_for_url(lambda u: "/login" not in u)
-        till.add_init_script("try { localStorage.setItem('nevet-till-tips', '1') } catch (e) {}")   # seen the tips
-        till.goto(f"{server}/pos/{fid}")
-        till.locator(".pos-item", has_text="Hoodie").click()
-        till.click("#pos-pay")
-        till.locator(".pos-method", has_text="Test payment").click()
-        till.click("#pay-ok")
-        till.wait_for_selector(".pos-qr svg")
-        link = till.locator(".pos-link a").get_attribute("href")
+        register.on("pageerror", lambda e: errors.append(str(e)))
+        register.goto(server + "/login")
+        register.fill("input[name=name]", "Michael") if register.locator("input[name=name]").is_visible() else \
+            register.locator(".picker-hero[data-name='Michael']").first.click()
+        register.fill("input[name=password]", PASSWORD)
+        register.locator("button[type=submit]").first.click()
+        register.wait_for_url(lambda u: "/login" not in u)
+        register.add_init_script("try { localStorage.setItem('nevet-till-tips', '1') } catch (e) {}")   # seen the tips
+        register.goto(f"{server}/pos/{fid}")
+        register.locator(".pos-item", has_text="Hoodie").click()
+        register.click("#pos-pay")
+        register.locator(".pos-method", has_text="Test payment").click()
+        register.click("#pay-ok")
+        register.wait_for_selector(".pos-qr svg")
+        link = register.locator(".pos-link a").get_attribute("href")
         phone = browser.new_page(viewport={"width": 390, "height": 700})        # the customer's phone, not logged in
         phone.goto(link)
         phone.locator("button[value=pay]").click()
         phone.wait_for_selector(".pay-state.ok")
-        till.wait_for_selector("#pos-receipt", timeout=15000)                  # the till noticed by itself
-        assert "Test payment" in till.inner_text("#pos-receipt")
-        till.click("#r-new")
+        register.wait_for_selector("#pos-receipt", timeout=15000)                  # the register noticed by itself
+        assert "Test payment" in register.inner_text("#pos-receipt")
+        register.click("#r-new")
         # a wallet: top up Noa with cash, then pay from it
-        till.click("#pos-menu-btn")
-        till.click("[data-go=wallets]")
-        till.locator("#m-list [data-m]", has_text="Noa").click()
-        till.fill("#w-amount", "500")
-        till.click("#w-topup")
-        till.locator(".pos-method", has_text="Cash").click()
-        till.click("#pay-ok")
-        till.wait_for_function("document.getElementById('pos-toast').innerText.indexOf('Topped up') >= 0")
-        till.wait_for_selector("#w-topup")
-        till.click("#pos-dialog-close")
-        till.locator(".pos-item", has_text="Hat").click()
-        till.click("#pos-member")
-        till.locator("#m-list [data-m]", has_text="Noa").click()
-        till.click("#pos-pay")
-        till.locator(".pos-method", has_text="Wallet").click()
-        till.click("#pay-ok")
-        till.wait_for_selector("#pos-paid:not([hidden])")
-        assert "Wallet" in till.inner_text("#pos-paid")
+        register.click("#pos-menu-btn")
+        register.click("[data-go=wallets]")
+        register.locator("#m-list [data-m]", has_text="Noa").click()
+        register.fill("#w-amount", "500")
+        register.click("#w-topup")
+        register.locator(".pos-method", has_text="Cash").click()
+        register.click("#pay-ok")
+        register.wait_for_function("document.getElementById('pos-toast').innerText.indexOf('Topped up') >= 0")
+        register.wait_for_selector("#w-topup")
+        register.click("#pos-dialog-close")
+        register.locator(".pos-item", has_text="Hat").click()
+        register.click("#pos-member")
+        register.locator("#m-list [data-m]", has_text="Noa").click()
+        register.click("#pos-pay")
+        register.locator(".pos-method", has_text="Wallet").click()
+        register.click("#pay-ok")
+        register.wait_for_selector("#pos-paid:not([hidden])")
+        assert "Wallet" in register.inner_text("#pos-paid")
         assert not errors, errors
         browser.close()
 

@@ -61,7 +61,7 @@ nevet/                      <- this repo, cloned wherever you like
 │   ├── network.py             linked Nevets swap signed feeds (/api/net/sync): shared heroes, kept up to date
 │   ├── chess.py, tables.py    chess rules (two and four players) and the games corner's tables
 │   ├── holdem.py              Texas Hold'em: dealing, betting, side pots, hands; each phone sees only its own cards
-│   ├── places.py, pos.py      venues, points of sale and service, supplies, the control room; the till
+│   ├── places.py, pos.py      venues, points of sale and service, supplies, the control room; the register
 │   ├── payments.py            payment records, PayPlus / BTCPay / payment links / test checkout, wallets
 │   ├── templates/
 │   └── static/
@@ -347,7 +347,7 @@ A Flask app served by waitress on port 8000:
   is the read-only door for other programs and future Nevet nodes.
 - **Places** — `places.py` makes points and areas on any map into places:
   venues that host events (`events.venue_id`) and points of sale and
-  service with a status, crew, items (stock, price, till section) and a
+  service with a status, crew, items (stock, price, register section) and a
   log of every stock change (`places`, `place_crew`, `place_items`,
   `place_moves`). Supplies move between places on the same map
   (`place_flows`: asked → sent → arrived, the stock following each step).
@@ -356,13 +356,13 @@ A Flask app served by waitress on port 8000:
   first, and `feed()` shares it as GeoJSON (`/api/places.json`) without
   anyone's name. What a type is by default (a bar sells, a venue hosts) is
   `garden_map.HOSTS_BY_DEFAULT` and `POS_BY_DEFAULT`.
-- **The till** — `pos.py` is POS mode (`/pos/<id>`, `static/js/pos.js`):
+- **The register** — `pos.py` is POS mode (`/pos/<id>`, `static/js/pos.js`):
   terminals, orders (open tabs, paid, void) and their lines, shifts with a
   cash count (`pos_terminals`, `pos_orders`, `pos_lines`, `pos_shifts`).
   Prices are kept in cents and always taken from the menu on the server;
   saving an order moves the stock by the difference from what it held
   before, so tabs, payments and voids keep the stock right. Only the crew
-  (once a place has one) and the admin use a till and see customers.
+  (once a place has one) and the admin use a register and see customers.
 - **Payments** — `payments.py` keeps a record of every payment
   (`payments`), whatever it goes through: the counter, a member's wallet
   (`wallet_moves`), the place's own payment link, the test checkout, or a
@@ -372,7 +372,7 @@ A Flask app served by waitress on port 8000:
   open until `settle()`, which checks the amount, finishes the order
   (`pos.complete`) and can't happen twice; providers' messages
   (`/api/pay/webhook/<account>`, logged in `payment_events`) are verified,
-  then confirmed by asking the provider, and the till polls as a
+  then confirmed by asking the provider, and the register polls as a
   fallback. Card numbers never reach the Pi ([PAYMENTS.md](PAYMENTS.md)).
 - **Surprises on the 3D farm** — `farm3d.js` has a small registry,
   `surprise(id, {emoji, title, sub, weight, build})`. `build(S)` gets a

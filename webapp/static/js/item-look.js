@@ -1,4 +1,4 @@
-// How items look on the tills (pos.js) and the self-service screen (kiosk.js): an emoji picked by the item's name
+// How items look on the registers (pos.js) and the self-service screen (kiosk.js): an emoji picked by the item's name
 // (an item whose name starts with its own emoji keeps it), and a colour for each section.
 (function () {
   'use strict';

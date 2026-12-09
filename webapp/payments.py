@@ -1,5 +1,5 @@
-"""Payments for the tills (pos.py): every payment is a record here, whatever it goes through, and the money itself never
-touches Nevet. Card numbers never reach it: customers pay on the provider's own page (a QR code or a link on the till),
+"""Payments for the registers (pos.py): every payment is a record here, whatever it goes through, and the money itself never
+touches Nevet. Card numbers never reach it: customers pay on the provider's own page (a QR code or a link on the register),
 and Nevet only learns that they paid.
 
 Accounts (who gets the money) are set in the .env file, one block per account, so the keys stay out of the database
@@ -10,18 +10,18 @@ and the web pages:
     PAY_MAIN_API_KEY=...  PAY_MAIN_SECRET_KEY=...  PAY_MAIN_PAGE_UID=...  PAY_MAIN_SANDBOX=1
 
 Each point of sale picks one (places.pay_account), so every vendor at a festival can use their own account. Two more
-are always there: **link** (the place's own payment link, e.g. a Bit or PayBox business link: the till shows its QR
+are always there: **link** (the place's own payment link, e.g. a Bit or PayBox business link: the register shows its QR
 code and the crew confirm when they see the money), and **test** (PAY_TEST=1: a pretend checkout inside Nevet, to
 try everything without money).
 
 A payment goes pending -> paid (or failed / cancelled / expired), and paid -> refunded. Providers confirm in two ways,
 either is enough: a signed message to /api/pay/webhook/<account> (needs NEVET_PUBLIC_URL, a public https address such
-as Tailscale Funnel's), and the till asking every few seconds while it waits (check()). A message is never trusted
+as Tailscale Funnel's), and the register asking every few seconds while it waits (check()). A message is never trusted
 on its own: its signature is checked, then the payment is looked up with the provider and its amount compared, and
 the same message twice changes nothing (payment_events).
 
-Members' wallets (wallet_moves): money paid in at a till (a top-up), spent at any till here, given back on a void,
-cashed out at the end. Only the member, the crew of a till serving them and the admin see a wallet.
+Members' wallets (wallet_moves): money paid in at a register (a top-up), spent at any register here, given back on a void,
+cashed out at the end. Only the member, the crew of a register serving them and the admin see a wallet.
 """
 import base64
 import hashlib
@@ -147,7 +147,7 @@ class TestProvider(Provider):
 
 
 class LinkProvider(Provider):
-    """The place's own payment link (a Bit, PayBox or any payment page): the till shows its QR code, and the crew
+    """The place's own payment link (a Bit, PayBox or any payment page): the register shows its QR code, and the crew
     confirm when they see the money arrive. Refunds happen in their payment app."""
     kind, methods, manual = "link", "Your payment link (Bit, PayBox...)", True
 
@@ -504,7 +504,7 @@ def refund(pid, user_id, done_by_hand=False):
         raise ProviderError("Only a paid payment can be refunded.")
     out = {}
     if p["provider"] in ("counter", "wallet"):
-        pass                                               # the till gives cash back / the wallet is credited by the void
+        pass                                               # the register gives cash back / the wallet is credited by the void
     elif p["provider"] == "link" or done_by_hand:
         if not done_by_hand:
             raise ProviderError("Refund it in your payment app first, then confirm here.")

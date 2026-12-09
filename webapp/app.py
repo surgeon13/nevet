@@ -79,7 +79,7 @@ PUBLIC_ENDPOINTS = {"login", "register", "join", "invite_link", "event_join", "h
                     "cards_import", "api_site", "api_places_feed", "api_pay_webhook", "pay_test", "pay_done", "api_net_sync"}
 # their own API key (or the Pi itself), a provider's signature, another Nevet's signature:
 CSRF_EXEMPT = {"api_add_stats", "api_tag_scan", "api_pay_webhook", "api_net_sync"}
-# A device turned into a self-service till (kiosk.py) is signed out and can only open these (and the static files):
+# A device turned into a self-service register (kiosk.py) is signed out and can only open these (and the static files):
 KIOSK_ENDPOINTS = {"kiosk_page", "kiosk_exit", "api_kiosk", "api_kiosk_order", "api_kiosk_payment"}
 KIOSK_ALSO = {"static", "healthz", "api_pay_webhook", "pay_test", "pay_done", "api_net_sync"}
 
@@ -150,8 +150,8 @@ def load_user_and_guard():
     g.viewer = False
     g.kiosk = _kiosk_session() if g.user is None and session.get("kiosk") else None
     if g.kiosk and request.endpoint not in KIOSK_ENDPOINTS | KIOSK_ALSO:
-        if request.path.startswith("/api/"):                       # a self-service till reaches nothing else
-            return jsonify({"error": "This device is a self-service till."}), 403
+        if request.path.startswith("/api/"):                       # a self-service register reaches nothing else
+            return jsonify({"error": "This device is a self-service register."}), 403
         return redirect(url_for("kiosk_page", fid=g.kiosk["fid"]))
     if g.user is None and request.endpoint not in PUBLIC_ENDPOINTS and not (g.kiosk and request.endpoint in KIOSK_ENDPOINTS):
         looking = viewers.allowed(request.remote_addr)
@@ -178,8 +178,8 @@ def load_user_and_guard():
 
 
 def _kiosk_session():
-    """The self-service till this signed-out device is, checked on every request: the place must still be there, and
-    the crew member who started it must still be able to run its till. Otherwise the device stops being a kiosk."""
+    """The self-service register this signed-out device is, checked on every request: the place must still be there, and
+    the crew member who started it must still be able to run its register. Otherwise the device stops being a kiosk."""
     k = session.get("kiosk") or {}
     try:
         fid, by = int(k["fid"]), int(k["by"])
@@ -2108,12 +2108,12 @@ def api_places_feed():
     return jsonify(places.feed(event_id))
 
 
-# ---------- the till: POS mode for each point of sale (pos.py) ----------
+# ---------- the register: POS mode for each point of sale (pos.py) ----------
 def _till_or_403(fid):
     row = _place_or_404(fid)
     if not places.can_run(fid, g.user):
         names = ", ".join(c["name"] for c in places.crew(fid))
-        return row, _json_error(f"Only the crew here use the till ({names}). Ask one of them to add you.", 403)
+        return row, _json_error(f"Only the crew here use the register ({names}). Ask one of them to add you.", 403)
     return row, None
 
 
@@ -2121,7 +2121,7 @@ def _till_state(row):
     fid = row["id"]
     s = places.settings(row)
     cat = garden_map.category(row["kind"], row["category"], bool(row["event_id"])) or {}
-    return {"place": {"id": fid, "name": row["name"] or cat.get("label", "Till"), "category_label": cat.get("label", ""),
+    return {"place": {"id": fid, "name": row["name"] or cat.get("label", "Register"), "category_label": cat.get("label", ""),
                       "event_id": row["event_id"], "status": s.get("status"), "currency": s["currency"],
                       "member_discount": s["member_discount"], "receipt_note": s["receipt_note"], "hours": s["hours"]},
             "items": places.items(fid), "terminals": pos.terminals(fid), "tabs": pos.open_tabs(fid),
@@ -2134,7 +2134,7 @@ def _till_state(row):
 
 
 def _pay_options(fid, s):
-    """How this till can take money besides the counter: its online account, its payment link, the test account."""
+    """How this register can take money besides the counter: its online account, its payment link, the test account."""
     accs = payments.accounts()
     online = []
     for acc_id in [s.get("pay_account"), "link" if s.get("pay_link") else None, "test"]:
@@ -2167,7 +2167,7 @@ def _pay_ctx():
 
 @app.route("/pos", methods=["GET", "POST"])
 def tills_page():
-    """Every till you can sell at, and a new one in one go (pos.new_till: a pin, a starter menu, open, you as its crew)."""
+    """Every register you can sell at, and a new one in one go (pos.new_till: a pin, a starter menu, open, you as its crew)."""
     if g.viewer:
         return redirect(url_for("login", why="members", next=url_for("tills_page")))
     error = None
@@ -2181,7 +2181,7 @@ def tills_page():
         except ValueError as e:
             error = str(e)
         else:
-            logger.info("%s set up a new till: %s", g.user["name"], request.form.get("name"))
+            logger.info("%s set up a new register: %s", g.user["name"], request.form.get("name"))
             return redirect(url_for("pos_page", fid=fid, new=1))
     evs = [e for e in events.list_events() if e["phase"] in ("now", "upcoming") and e["status"] != "cancelled"]
     every = pos.tills(g.user)
@@ -2192,7 +2192,7 @@ def tills_page():
 
 @app.route("/pos/<int:fid>")
 def pos_page(fid):
-    """POS mode: the till for one point of sale, full screen on a phone, tablet or computer."""
+    """POS mode: the register for one point of sale, full screen on a phone, tablet or computer."""
     row = _place_or_404(fid)
     allowed = places.can_run(fid, g.user)
     data = _till_state(row) if allowed else None
@@ -2276,7 +2276,7 @@ def _payment_of(fid, pid):
 @app.route("/api/pos/<int:fid>/payments/<int:pid>", methods=["GET"])
 @app.route("/api/pos/<int:fid>/payments/<int:pid>/<action>", methods=["POST"])
 def api_pos_payment(fid, pid, action=None):
-    """A payment the till is waiting for: how it's doing (asking the provider every few seconds), and cancel,
+    """A payment the register is waiting for: how it's doing (asking the provider every few seconds), and cancel,
     confirm (a payment link: the crew saw the money) or refund (one that came in late)."""
     row, err = _till_or_403(fid)
     if err:
@@ -2593,18 +2593,18 @@ def network_page():
                            guess=kiosk.reachable_root(request.url_root))
 
 
-# ---------- self-service: a till customers use themselves, paying by QR code (kiosk.py) ----------
+# ---------- self-service: a register customers use themselves, paying by QR code (kiosk.py) ----------
 def _kiosk_or_403(fid):
-    """(place row, the user its sales are made under, the self-service till's id, error): the kiosk device for this
+    """(place row, the user its sales are made under, the self-service register's id, error): the kiosk device for this
     place, or a crew member trying it out."""
     row = _place_or_404(fid)
     if g.kiosk:
         if g.kiosk["fid"] != fid:
-            return row, None, None, _json_error("This device is the self-service till of another place.", 403)
+            return row, None, None, _json_error("This device is the self-service register of another place.", 403)
         by = g.kiosk["by"]
     else:
         if g.viewer or not places.can_run(fid, g.user):
-            return row, None, None, _json_error("Only the crew here can try the self-service till.", 403)
+            return row, None, None, _json_error("Only the crew here can try the self-service register.", 403)
         by = g.user["id"]
     return row, by, kiosk.terminal(fid, by), None
 
@@ -2621,7 +2621,7 @@ def kiosk_page(fid):
     if g.viewer:
         return redirect(url_for("login", why="members", next=url_for("kiosk_page", fid=fid)))
     if not places.can_run(fid, g.user):
-        return render_template("message.html", title="Self-service", message="Only the crew here can set up its self-service till."), 403
+        return render_template("message.html", title="Self-service", message="Only the crew here can set up its self-service register."), 403
     data = kiosk.state(row)
     if request.method == "POST":
         if not data["ready"]:
@@ -2631,7 +2631,7 @@ def kiosk_page(fid):
         session.clear()
         session.permanent = True
         session["kiosk"] = {"fid": fid, "by": by["id"]}
-        logger.info("%s turned this device into the self-service till of %s", by["name"], row["name"] or f"place #{fid}")
+        logger.info("%s turned this device into the self-service register of %s", by["name"], row["name"] or f"place #{fid}")
         return redirect(url_for("kiosk_page", fid=fid))
     mode = "try" if request.args.get("try") and data["ready"] else "setup"
     return render_template("kiosk.html", place=row, data=data, mode=mode, api=f"/api/kiosk/{fid}",
@@ -2643,7 +2643,7 @@ def kiosk_exit():
     """A crew member takes the device back: it stops being a kiosk, and they sign in."""
     fid = (g.kiosk or {}).get("fid")
     if g.kiosk:
-        logger.info("The self-service till of place #%s was closed on this device", fid)
+        logger.info("The self-service register of place #%s was closed on this device", fid)
         session.clear()
     return redirect(url_for("login", next=url_for("pos_page", fid=fid)) if fid else url_for("login"))
 
@@ -2834,7 +2834,7 @@ def pos_csv(fid):
     if not places.can_run(fid, g.user):
         abort(403)
     body = pos.orders_csv(fid, since=request.args.get("since"))
-    name = f"nevet-sales-{re.sub(r'[^a-z0-9]+', '-', (row['name'] or 'till').lower()).strip('-')}-{datetime.now():%Y-%m-%d}.csv"
+    name = f"nevet-sales-{re.sub(r'[^a-z0-9]+', '-', (row['name'] or 'register').lower()).strip('-')}-{datetime.now():%Y-%m-%d}.csv"
     return app.response_class(body, mimetype="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 

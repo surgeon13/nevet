@@ -1,19 +1,19 @@
-# Payments on the tills
+# Payments on the registers
 
-Every point of sale on the map has a till ([the guide](GUIDE.md#the-till-pos-mode)).
+Every point of sale on the map has a register ([the guide](GUIDE.md#the-register-pos-mode)).
 Besides cash, a card on your own card machine, tokens and "other", which
-the till only records, it can take money in three more ways:
+the register only records, it can take money in three more ways:
 
-- **Online, by QR code:** the customer scans the QR code on the till and
+- **Online, by QR code:** the customer scans the QR code on the register and
   pays on the payment company's own page, on their own phone: card, Bit,
   Apple Pay or Google Pay through **PayPlus**, or Bitcoin and Lightning
-  through **BTCPay Server**. The till finishes the sale by itself when the
+  through **BTCPay Server**. The register finishes the sale by itself when the
   money is in.
 - **Your own payment link:** a Bit, PayBox or any other payment page you
-  already have. The till shows its QR code, and you tap **Money arrived**
+  already have. The register shows its QR code, and you tap **Money arrived**
   when you see it in your app.
-- **Wallets:** members top up a wallet at any till (in cash, by card or
-  online), pay from it at any till by giving their name, and get what's
+- **Wallets:** members top up a wallet at any register (in cash, by card or
+  online), pay from it at any register by giving their name, and get what's
   left back in cash at the end. Wallets work like digital tokens for a
   festival, a club or a members' venue.
 
@@ -31,7 +31,7 @@ how much, through whom, its reference, and what happened to it.
 5. [BTCPay Server: Bitcoin and Lightning](#btcpay-server-bitcoin-and-lightning)
 6. [Your own payment link](#your-own-payment-link)
 7. [Instant confirmations: NEVET_PUBLIC_URL](#instant-confirmations-nevet_public_url)
-8. [On the till](#on-the-till)
+8. [On the register](#on-the-register)
 9. [Self-service](#self-service)
 10. [Refunds and voids](#refunds-and-voids)
 11. [Wallets](#wallets)
@@ -46,7 +46,7 @@ isn't legal or financial advice):
 
 - **Official receipts and tax invoices.** In Israel, software that keeps
   a business's books or issues its receipts must be registered with the
-  Tax Authority. Nevet's till receipt is a record, marked "Not a tax
+  Tax Authority. Nevet's register receipt is a record, marked "Not a tax
   invoice". Let the payment company issue the official document (PayPlus:
   `PAY_<X>_INVOICE=1` with Invoice+), or use an invoicing service, and
   check how cash and counter sales get their documents.
@@ -73,9 +73,9 @@ restart Nevet (`sudo systemctl restart nevet-webapp` on the Pi,
 PAY_TEST=1
 ```
 
-Every till now offers **🧪 Test payment**. It goes through every step a
+Every register now offers **🧪 Test payment**. It goes through every step a
 real payment does: the QR code, the customer's page on their phone (with
-**Pay (test)** and **Decline (test)** buttons), the till finishing by
+**Pay (test)** and **Decline (test)** buttons), the register finishing by
 itself, the receipt, voids and refunds. No money moves. Turn it off
 (delete the line) before real use.
 
@@ -93,7 +93,7 @@ PAY_MAIN_API_KEY=...
 
 Make as many as you need: `PAY_BAR_...` for the bar's own account,
 `PAY_FOOD_...` for the food stall's, `PAY_COIN_...` for crypto. Restart
-Nevet, then on each till open ☰ › **Payments** and pick the account for
+Nevet, then on each register open ☰ › **Payments** and pick the account for
 that point of sale (only its crew can). An account with a key missing is
 listed with what's missing and can't be picked.
 
@@ -115,7 +115,7 @@ listed with what's missing and can't be picked.
 
 3. Set `NEVET_PUBLIC_URL` (below) so PayPlus can confirm payments at once.
 4. **The sandbox checklist**, on a phone that isn't on the garden WiFi:
-   - a sale: the QR code, paying on PayPlus's page, the till finishing
+   - a sale: the QR code, paying on PayPlus's page, the register finishing
      by itself, the receipt;
    - a declined card: the order stays as a tab;
    - a cancelled payment, then the customer paying anyway: it shows under
@@ -158,15 +158,15 @@ Pi 3B is too small); use your own server or a BTCPay host.
 
 Prices stay in shekels: BTCPay works out the amount of bitcoin at the
 moment of paying, and keeps the rate. A refund is a link (QR code on the
-till) that the customer opens to claim the money with their own wallet.
+register) that the customer opens to claim the money with their own wallet.
 
 ## Your own payment link
 
-No account needed. On a till, ☰ › **Payments**, paste your payment link
+No account needed. On a register, ☰ › **Payments**, paste your payment link
 (it must start with `https://`). `{amount}` in the link is replaced by the
-amount (like `64.00`), and `{ref}` by the payment's number. The till shows
+amount (like `64.00`), and `{ref}` by the payment's number. The register shows
 the link as a QR code, waits, and you tap **Money arrived** when you see
-the money in your app. Refunds happen in your app; the till asks you to
+the money in your app. Refunds happen in your app; the register asks you to
 confirm you did it.
 
 ## Instant confirmations: NEVET_PUBLIC_URL
@@ -180,18 +180,18 @@ NEVET_PUBLIC_URL=https://raspi03b.your-tailnet.ts.net
 ```
 
 The messages go to `/api/pay/webhook/<account>`. Without the address, the
-till asks the payment company every few seconds while it waits, which
+register asks the payment company every few seconds while it waits, which
 works too: confirmations are just a little slower. Customers' phones also
 come back to a "Paid, thank you" page there after paying.
 
-## On the till
+## On the register
 
 - **💵 Cash** and **💳 Card** take the money in one tap. **⋯ More** shows
-  every way this till takes money: Cash, Card, Tokens and Other
+  every way this register takes money: Cash, Card, Tokens and Other
   (recorded), the member's **Wallet** (when a member is on the order,
   with their balance), and the online ways (the place's account, its
   payment link, and Test payment when it's on).
-- An online payment shows a **QR code** and a link. The till checks every
+- An online payment shows a **QR code** and a link. The register checks every
   few seconds and shows the receipt by itself. **Cancel** stops waiting.
   The order stays as a tab, to pay another way or try again.
 - A declined or expired payment leaves the order as a tab too.
@@ -225,7 +225,7 @@ back and sends the money back the way it came:
 | Wallet | Back into the member's wallet at once |
 | PayPlus | Refunded through PayPlus at once |
 | BTCPay | A refund link (QR code) the customer claims with their wallet |
-| Payment link | You refund it in your app, then confirm on the till |
+| Payment link | You refund it in your app, then confirm on the register |
 | A wallet top-up | Taken back out of the wallet (only if it hasn't been spent), then refunded the way it was paid |
 
 A payment that comes in after it was cancelled (the customer paid anyway)
@@ -233,19 +233,19 @@ is never lost: ☰ › **Sales** lists it with a **Refund** button.
 
 ## Wallets
 
-- **Top up** at any till: ☰ › Wallets › the member › an amount › how they
+- **Top up** at any register: ☰ › Wallets › the member › an amount › how they
   pay. Online top-ups reach the wallet when the money is in.
-- **Pay** at any till: put the member on the order (👤 Member), then
+- **Pay** at any register: put the member on the order (👤 Member), then
   ⋯ More › **Wallet**. It can't go below zero.
 - **Cash out** at the end: ☰ › Wallets › the member › **Give back**. The
   cash leaves the drawer, and closing the shift counts it.
 - Members see their own wallet (balance and every move) under
-  **Account › My wallet** (`/wallet`). The crew of a till serving them and
+  **Account › My wallet** (`/wallet`). The crew of a register serving them and
   the admin see it too; nobody else does.
 
 ## The numbers
 
-The till's ☰ › Sales and the control room keep three amounts apart, so
+The register's ☰ › Sales and the control room keep three amounts apart, so
 wallets and tokens aren't counted twice:
 
 - **Sold**: what the point of sale sold, however it was paid.
@@ -264,14 +264,14 @@ every sale line.
   page, on their own phone.
 - Account keys live only in the settings file. Pages list accounts by
   name, never their keys.
-- Prices always come from the till's menu on the server, never from the
+- Prices always come from the register's menu on the server, never from the
   device. A payment's amount is fixed when it starts.
 - Every message from a payment company must carry its signature (PayPlus:
   the `hash` header; BTCPay: `BTCPay-Sig`). Then Nevet asks the company
   again, and compares the amount and currency before anything counts as
   paid. A message that has already been acted on changes nothing the
   second time. One that couldn't be acted on yet is tried again.
-- Only a place's crew (and the admin) use its till, start or refund
+- Only a place's crew (and the admin) use its register, start or refund
   payments, see wallets, and change how the place is paid.
 - Every payment is kept: when it started, who started it, its reference
   at the payment company, when it was paid or refunded, and by whom.

@@ -259,7 +259,7 @@
     holdTimer = setTimeout(function () {
       $('ks-staff').classList.remove('holding');
       if (MODE === 'try') { location.href = root.dataset.back; return; }
-      show('staff', '<div class="ks-card"><h2>For the crew</h2><p>Leave self-service? This device stops being the self-service till, and a crew member signs in to use it as a till again.</p>' +
+      show('staff', '<div class="ks-card"><h2>For the crew</h2><p>Leave self-service? This device stops being the self-service register, and a crew member signs in to use it as a register again.</p>' +
         '<button type="button" class="ks-pay ks-wide" id="ks-leave">Leave self-service</button><button type="button" class="ks-ghost" id="ks-stay">Stay</button></div>');
       $('ks-leave').addEventListener('click', function () { if (payment) cancelPayment(true); $('ks-exit').submit(); });
       $('ks-stay').addEventListener('click', hideScreen);

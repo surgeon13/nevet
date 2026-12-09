@@ -1,7 +1,7 @@
-"""Self-service: a till that customers use themselves (a kiosk). A phone or tablet stands at the point of sale;
+"""Self-service: a register that customers use themselves (a kiosk). A phone or tablet stands at the point of sale;
 customers tap what they want and pay by scanning a QR code with their own phone. The device is signed out of the
 crew member's account while it's a kiosk: it can only show this place's menu and take payments by QR code, so a
-customer who leaves the page finds nothing else. A crew member signs in again to use it as a till.
+customer who leaves the page finds nothing else. A crew member signs in again to use it as a register.
 
 Payments are online only, and must confirm themselves (no one is at the kiosk to tap "Money arrived"): the place's
 own payment account when it has one, otherwise the test checkout (PAY_TEST=1). One customer at a time: a new order
@@ -30,7 +30,7 @@ def account(row):
 
 
 def terminal(fid, user_id):
-    """The place's self-service till (made the first time)."""
+    """The place's self-service register (made the first time)."""
     for t in pos.terminals(fid):
         if t["name"] == TERMINAL:
             return t["id"]
@@ -105,7 +105,7 @@ def order(row, tid, user_id, data, ctx):
             return pos.get_order(row["id"], seen["id"]), (payments.get(pays[-1]["id"]) if pays else None)
     tidy(row["id"], tid, user_id)
     have = {i["id"]: i for i in places.items(row["id"]) if i["for_sale"]}
-    for iid, q in fields["lines"].items():           # customers can't take more than there is (the crew's till can)
+    for iid, q in fields["lines"].items():           # customers can't take more than there is (the crew's register can)
         it = have.get(iid)
         if not it:
             raise ValueError("Something in your basket isn't sold any more. Please start over.")
