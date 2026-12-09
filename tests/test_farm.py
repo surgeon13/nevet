@@ -713,6 +713,61 @@ def test_music_on_the_farm_in_every_activity(server, monkeypatch):
     conn.close()
 
 
+def test_zoom_out_to_space_and_back(server):
+    """Zoom out far enough and the farm gives way to the clouds, then space: the Earth with the farm on it, the Moon,
+    the planets, the Solar System, the nearest stars and the Milky Way. 🚀 goes a level further, ⤓ Farm comes home,
+    and the Space tool flies straight out to the Earth. Guests can go too."""
+    errors = []
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(args=GL)
+        pg = browser.new_context(viewport={"width": 390, "height": 800}).new_page()
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        pg.goto(server + "/login")
+        pg.fill("input[name=name]", "Dana") if pg.locator("input[name=name]").is_visible() else \
+            pg.locator(".picker-hero[data-name='Dana']").first.click()
+        pg.fill("input[name=password]", PASSWORD)
+        pg.locator("button[type=submit]").first.click()
+        pg.wait_for_url(lambda u: "/login" not in u)
+        pg.goto(server + "/farm")
+        pg.wait_for_function("window.NevetFarm && NevetFarm.heroes && window.NevetSpace", timeout=60000)
+        pg.evaluate("NevetFarm.setActivity('harvest'); NevetFarm.controls.autoRotate = false")
+        assert pg.evaluate("NevetFarm.controls.maxDistance") == pg.evaluate("NevetSpace.MAX")
+        assert pg.locator("#farm-space-hud").is_hidden() and pg.locator("#farm-veil").is_hidden()
+        # into the clouds: still the farm, getting misty
+        s = pg.evaluate("NevetFarm.space(320)")
+        assert not s["on"] and s["veil"] > 0.3
+        assert pg.locator("#farm-space-hud").is_visible() and "Up, up and away" in pg.inner_text("#farm-space-hud")
+        # every level, in order
+        for lv in pg.evaluate("NevetSpace.levels.slice(1)"):
+            s = pg.evaluate(f"NevetFarm.space(NevetSpace.distFor('{lv}'))")
+            assert s["on"] and s["level"] == lv, (lv, s)
+            pg.wait_for_timeout(50)
+            assert s["label"] in pg.inner_text("#farm-space-hud .fsh-words b")
+        assert pg.locator(".fsh-out").is_hidden()                           # the Milky Way: as far as it goes
+        s = pg.evaluate("NevetFarm.space(NevetSpace.distFor('earth'))")
+        assert "Nevet" in pg.inner_text("#farm-space-hud small") or "farm" in pg.inner_text("#farm-space-hud small").lower()
+        # 🚀: one level further
+        pg.click(".fsh-out")
+        pg.wait_for_function("NevetFarm.space().level === 'moon' && !NevetFarm.space().gliding", timeout=30000)
+        # ⤓ Farm: all the way home
+        pg.click(".fsh-home")
+        pg.wait_for_function("!NevetFarm.space().on && NevetFarm.space().dist < 250 && !NevetFarm.space().gliding", timeout=30000)
+        pg.wait_for_function("document.getElementById('farm-space-hud').hidden && document.getElementById('farm-veil').hidden", timeout=10000)
+        # the Space tool: straight out to the Earth
+        if pg.locator(".farm-tools-btn").is_visible():                      # (on a phone it's in the ⋯ menu)
+            pg.click(".farm-tools-btn")
+        pg.click("#farm-space")
+        pg.wait_for_function("NevetFarm.space().level === 'earth' && !NevetFarm.space().gliding", timeout=30000)
+        # a guest can fly out too
+        guest = browser.new_context(viewport={"width": 390, "height": 800}).new_page()
+        guest.on("pageerror", lambda e: errors.append(str(e)))
+        guest.goto(server + "/farm")
+        guest.wait_for_function("window.NevetFarm && NevetFarm.heroes && window.NevetSpace", timeout=60000)
+        assert guest.evaluate("NevetFarm.space(NevetSpace.distFor('galaxy')).level") == "galaxy"
+        assert not errors, errors
+        browser.close()
+
+
 def SEED_ID(name):
     from conftest import SEED
     return SEED["ids"][name]

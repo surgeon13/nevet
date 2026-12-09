@@ -2,6 +2,28 @@
 html, body.farm-body { height: 100%; margin: 0; overflow: hidden; background: #6fb8ec; }
 .farm-wrap { position: fixed; inset: 0; }
 #farm-canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+/* zooming far out (farm-space.js): the clouds between the farm and space, and where you are */
+.farm-veil { position: absolute; inset: -10%; pointer-events: none;   /* (no z-index: the bars, drawn after it, stay above) */
+   will-change: opacity, transform;
+  background: radial-gradient(38% 28% at 18% 28%, #fff 0%, rgba(255, 255, 255, 0.85) 35%, rgba(255, 255, 255, 0) 70%),
+    radial-gradient(42% 30% at 78% 22%, #fff 0%, rgba(255, 255, 255, 0.8) 40%, rgba(255, 255, 255, 0) 72%),
+    radial-gradient(48% 34% at 50% 55%, #fff 0%, rgba(250, 252, 255, 0.9) 40%, rgba(255, 255, 255, 0) 75%),
+    radial-gradient(40% 30% at 12% 82%, #fff 0%, rgba(255, 255, 255, 0.8) 38%, rgba(255, 255, 255, 0) 70%),
+    radial-gradient(36% 28% at 88% 78%, #fff 0%, rgba(255, 255, 255, 0.82) 40%, rgba(255, 255, 255, 0) 72%),
+    rgba(232, 242, 255, 0.78); }
+.farm-veil[hidden] { display: none; }
+.farm-space-hud { position: absolute; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 7;
+  width: min(94vw, 460px); display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 16px;
+  background: rgba(8, 14, 34, 0.78); color: #fff; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); backdrop-filter: blur(6px);
+  font: 500 13px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+.farm-space-hud[hidden] { display: none; }
+.fsh-words { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.fsh-words b { font-size: 15px; }
+.fsh-words small { font-size: 12px; color: #c9d6f2; }
+.fsh-btn { flex: none; height: 38px; min-width: 42px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.16);
+  color: #fff; font: 700 14px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; cursor: pointer; }
+.fsh-btn[hidden] { display: none; }
+.fsh-home { background: #4c9a5b; }
 
 .farm-btn { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 999px; border: 0;
   background: rgba(255, 255, 255, 0.9); color: #1e2a20; font: 700 14px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;

@@ -130,12 +130,16 @@
   controls.dampingFactor = 0.08;
   controls.enablePan = false;
   controls.minDistance = 5;
-  controls.maxDistance = 165;                          // (far enough to see the whole farm and its water)
+  // Zooming out: the farm and the land round it up to FAR_FARM, then up through the clouds, then space from
+  // NevetSpace.AT (farm-space.js: the Earth with the farm on it, the Moon, the planets, the Milky Way).
+  var FAR_FARM = 250, SPACE_ON = !!(window.NevetSpace && D.space && !D.tv);
+  controls.maxDistance = SPACE_ON ? NevetSpace.MAX : FAR_FARM;
   controls.maxPolarAngle = 1.36;
   controls.autoRotate = !calm;
   controls.autoRotateSpeed = 0.35;
   var userTouched = 0;
-  controls.addEventListener('start', function () { controls.autoRotate = false; userTouched = clockNow(); focusTarget = null; focusDist = null; });   // (you look where you like)
+  controls.addEventListener('start', function () { controls.autoRotate = false; userTouched = clockNow(); focusTarget = null; focusDist = null; glideTo = null; });   // (you look where you like)
+  var glideTo = null;                                  // a distance the camera glides to (out to space, back to the farm)
 
   var viewShift = 0;                                   // px the picture is lifted (the party synth is open below)
   function resize() {
@@ -337,10 +341,37 @@
     var g1 = new THREE.Color(WD.ground[0]), g2 = new THREE.Color(WD.ground[1]), g3 = new THREE.Color(WD.ground[2]);
     var sand = new THREE.Color('#f0dcaa'), wet = new THREE.Color('#c9ad78'), dune = new THREE.Color('#e6b878'), sea1 = new THREE.Color('#e9dcae'),
         sea2 = new THREE.Color('#2a6d96'), soil = new THREE.Color('#c98f5a'), rockC = new THREE.Color('#8d97a3');
+    // the wide land beyond it, out to the horizon (zoomed far out, before the clouds): a ring under the farm's land
+    // that follows the same hills and colours, calming to a steady height far out
+    (function () {
+      var RADII = [150, 175, 200, 225, 250, 280, 320, 370, 440, 540, 680, 880, 1200, 1700, 2500, 3800, 6000], SEG = 128;
+      var cz = FIRE.z, mean = 0, k, a;
+      for (k = 0; k < 48; k++) { a = k / 48 * TAU; mean += hillH(Math.cos(a) * 300, cz + Math.sin(a) * 300) / 48; }
+      var pts = [], cc = [], idx = [];
+      for (var ri = 0; ri < RADII.length; ri++) {
+        for (var si = 0; si < SEG; si++) {
+          a = si / SEG * TAU;
+          var rx = Math.cos(a) * RADII[ri], rz = cz + Math.sin(a) * RADII[ri], wgt = Math.min(1, Math.max(0, (700 - RADII[ri]) / 400));
+          var yy = hillH(rx, rz) * wgt + mean * (1 - wgt);
+          pts.push(rx, yy - 0.35, rz);
+          paint(rx, rz, yy, Math.max(0, 1 - wgt) * 0.5); cc.push(c.r, c.g, c.b);
+          if (ri) { var p0 = (ri - 1) * SEG + si, p1 = (ri - 1) * SEG + (si + 1) % SEG; idx.push(p0, p1, p0 + SEG, p1, p1 + SEG, p0 + SEG); }
+        }
+      }
+      var rg = new THREE.BufferGeometry();
+      rg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); rg.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3));
+      rg.setIndex(idx); rg.computeVertexNormals();
+      scene.add(new THREE.Mesh(rg, new THREE.MeshToonMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+    })();
     for (var i = 0; i < pos.count; i++) {
       var x = pos.getX(i), z = pos.getZ(i), y = hillH(x, z);
       pos.setY(i, y - 0.02);
+      paint(x, z, y, 0);
+      cols.push(c.r, c.g, c.b);
+    }
+    function paint(x, z, y, calm) {                    // the land's colour at x, z (height y) into c
       var n = Math.sin(x * 0.21) * Math.cos(z * 0.17) * 0.5 + 0.5;
+      n = n * (1 - calm) + 0.5 * calm;
       c.copy(g1).lerp(n > 0.5 ? g3 : g2, Math.abs(n - 0.5) * 1.2);
       if (WORLD === 'seaside' && z < BOX.z0 + 1) { c.lerp(sand, Math.min(1, (BOX.z0 + 1 - z) / 2.5)); if (y < SEA_Y + 0.2) c.lerp(wet, 0.7); }
       if (WORLD === 'desert' && y > 1) c.lerp(dune, Math.min(0.55, (y - 1) / 9));
@@ -353,7 +384,6 @@
       if (WORLD === 'city' && boxDist(x, z, 0.3) > 0) c.set('#b9b5ad');
       if (WORLD === 'savanna') c.lerp(soil, Math.max(0, Math.sin(x * 0.13 + 1) * Math.sin(z * 0.11) - 0.4) * 0.8);
       if (WORLD === 'snow' && y > 4) c.lerp(rockC, Math.min(0.35, (y - 4) / 20) * (Math.sin(x * 0.3) * Math.cos(z * 0.27) > 0.2 ? 1 : 0));
-      cols.push(c.r, c.g, c.b);
     }
     geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
     geo.computeVertexNormals();
@@ -4339,6 +4369,7 @@
   var nightTarget = 0, night = 0;
   function setActivity(name, now, byUser) {
     if (!ACTS[name]) return;
+    if (byUser && typeof camDist === 'function' && camDist() > FAR_FARM) glide(viewDistance());   // (from up in space: back down)
     current = name;
     actStarted = now;
     nightTarget = lightTarget(name);
@@ -5783,10 +5814,17 @@
   var focusTarget = null, focusUntil = 0, follow = null, focusDist = null;
   function viewDistance() { return (camera.aspect < 0.8 ? 27 : camera.aspect < 1.2 ? 22 : 17) * ((ACTS && ACTS[current] && ACTS[current].view) || 1); }   // (the arena and the stage need a wider look)
   function stepCamera(now, dt) {
-    if (VIEW && !follow) { stepView(now, dt); return; }
+    if (glideTo) {                                     // the long glides go evenly through every power of ten
+      var go = camera.position.clone().sub(controls.target), gd = go.length();
+      var nd = Math.exp(Math.log(gd) + (Math.log(glideTo) - Math.log(gd)) * Math.min(1, dt * 2.2));
+      if (Math.abs(Math.log(nd / glideTo)) < 0.015) { nd = glideTo; glideTo = null; }
+      camera.position.copy(controls.target).add(go.multiplyScalar(nd / gd));
+    }
+    var high = camDist() > FAR_FARM;                   // (up in the clouds or in space: the farm doesn't pull the camera back)
+    if (VIEW && !follow) { if (!high || glideTo) stepView(now, dt); else controls.update(); return; }
     var want = follow ? follow.root.position.clone().setY(1.2) : (focusTarget && now < focusUntil + 3 ? focusTarget : null);
     if (want) controls.target.lerp(want, Math.min(1, dt * (follow ? 3 : 1.6)));
-    if (!follow && focusTarget && now < focusUntil + 3 && now - userTouched > 3) {     // glide to a comfortable distance
+    if (!follow && !high && !glideTo && focusTarget && now < focusUntil + 3 && now - userTouched > 3) {     // glide to a comfortable distance
       var off = camera.position.clone().sub(controls.target), d = off.length();
       var goal = focusDist || viewDistance();
       off.multiplyScalar(1 + (goal / d - 1) * Math.min(1, dt * 1.4));
@@ -5864,7 +5902,7 @@
     if (Math.abs(camera.fov - VIEW_FOV) > 0.05) { camera.fov += (VIEW_FOV - camera.fov) * k; camera.updateProjectionMatrix(); }
     controls.maxDistance = Math.max(BASE_MAXD, pose.dist * 1.6);
     scene.fog.near += (pose.dist * 0.9 - scene.fog.near) * k; scene.fog.far += (pose.dist * 2.6 - scene.fog.far) * k;
-    if (viewGlide || now - userTouched > 20) {          // (glide there; after a look round of your own, glide back)
+    if (!glideTo && (viewGlide || now - userTouched > 20)) {          // (glide there; after a look round of your own, glide back)
       controls.target.lerp(pose.target, k); camera.position.lerp(pose.pos, k);
       if (camera.position.distanceTo(pose.pos) < 0.5) viewGlide = 0;
     }
@@ -5975,7 +6013,7 @@
     userTouched = -99; lookAtSurprise(SUR.active);
   });
   if (ui.photo) ui.photo.addEventListener('click', function () {
-    renderer.render(scene, camera);
+    drawFrame();
     var a = document.createElement('a');
     a.href = canvas.toDataURL('image/png');
     a.download = 'nevet-farm-' + new Date().toISOString().slice(0, 10) + '.png';
@@ -6008,6 +6046,7 @@
   canvas.addEventListener('pointerup', function (e) {
     if (!down || Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y) > 8) { down = null; return; }
     down = null;
+    if (camDist() > FAR_FARM) return;                  // (up in the clouds or in space: nothing of the farm to tap)
     var lv = pickBubble(e);
     if (lv) { showLevel(lv); return; }
     if (CHESS3D.root.length && Nevet3D.pick(e, canvas, camera, CHESS3D.root, 'chessTable')) {   // the chess table: play
@@ -6127,6 +6166,48 @@
     }
     renderer.setClearColor(scene.fog.color, 1);       // (never a black gap, whatever happens)
   }
+  // Far out: the farm hands over to space (farm-space.js), with the clouds in between (farm-veil), and a label says
+  // where you are, with a way back down and a way further out.
+  var SPACE = null, spaceInfo = null, spaceDir = new THREE.Vector3();
+  var veil = document.getElementById('farm-veil'), hud = document.getElementById('farm-space-hud'), hudLv = null;
+  function camDist() { return camera.position.distanceTo(controls.target); }
+  function glide(dist) { glideTo = Math.max(controls.minDistance, Math.min(controls.maxDistance, dist)); controls.autoRotate = false; setFollow(null); focusTarget = null; }
+  function drawFrame() {
+    var d = camDist(), AT = SPACE_ON ? NevetSpace.AT : 1e9;
+    if (d >= AT) {
+      if (!SPACE) SPACE = NevetSpace.create(renderer, D.space);
+      spaceDir.copy(camera.position).sub(controls.target).normalize();
+      spaceInfo = SPACE.frame(d, spaceDir, camera.aspect, new Date());
+    } else {
+      spaceInfo = null;
+      renderer.render(scene, camera);
+    }
+    if (veil) {                                        // the clouds: thicker on the way up, thinning out above them
+      var v = d < FAR_FARM ? 0 : d < AT ? (d - FAR_FARM) / (AT - FAR_FARM) : Math.max(0, 1 - (d - AT) / (AT * 0.5));
+      v = v * v * (3 - 2 * v);
+      veil.hidden = v < 0.01;
+      if (!veil.hidden) { veil.style.opacity = v.toFixed(3); veil.style.transform = 'scale(' + (1 + (d < AT ? v : 2 - v) * 0.35).toFixed(3) + ')'; }
+    }
+    if (hud) {
+      var lv = spaceInfo ? spaceInfo.level : d > FAR_FARM * 0.9 && SPACE_ON ? 'up' : null;
+      hud.hidden = !lv;
+      if (lv && (lv !== hudLv || (spaceInfo && hud.dataset.sub !== spaceInfo.sub))) {
+        hud.querySelector('b').textContent = spaceInfo ? spaceInfo.label : 'Up, up and away';
+        hud.querySelector('small').textContent = hud.dataset.sub = spaceInfo ? spaceInfo.sub : 'Keep zooming out: through the clouds and into space';
+        hud.querySelector('.fsh-out').hidden = lv === 'galaxy';
+      }
+      hudLv = lv;
+    }
+  }
+  if (hud) {
+    hud.querySelector('.fsh-home').addEventListener('click', function () { glide(viewDistance() * 1.6); });
+    hud.querySelector('.fsh-out').addEventListener('click', function () {
+      var order = NevetSpace.levels, at = spaceInfo ? order.indexOf(spaceInfo.level) : -1, next = order[Math.max(1, at + 1)];
+      if (next) glide(NevetSpace.distFor(next));
+    });
+  }
+  var spaceBtn = document.getElementById('farm-space');
+  if (spaceBtn) { spaceBtn.hidden = !SPACE_ON; spaceBtn.addEventListener('click', function () { if (VIEW) setView(null, true); glide(NevetSpace.distFor('earth')); }); }
   var lastDraw = 0;
   function loop() {
     if (!running) return;
@@ -6142,7 +6223,7 @@
     stepBubbles();
     stepCamera(simNow, dt);
     stepSky();
-    renderer.render(scene, camera);
+    drawFrame();
     if (ui.loading && !ui.loading.hidden && simNow > 0.3) ui.loading.hidden = true;
   }
   loop();
@@ -6154,6 +6235,11 @@
     tvPoll: function () { tvPoll(); },
     acid: function () { return { playing: acid.playing, bpm: BPM, step: acid.step, cut: acid.cut, beats: beatsAt(clockNow()), engine: !!(acidPanel && acidPanel.engine) }; },
     synth: function () { return acidPanel && acidPanel.engine; },
+    space: function (dist) {                           // NevetFarm.space(1e5) puts the camera that far out; () says where it is
+      if (dist) { glideTo = null; var o = camera.position.clone().sub(controls.target); camera.position.copy(controls.target).add(o.setLength(dist)); controls.update(); drawFrame(); }
+      return { dist: camDist(), on: !!spaceInfo, level: spaceInfo && spaceInfo.level, label: spaceInfo ? spaceInfo.label : null, gliding: !!glideTo,
+               veil: veil && !veil.hidden ? +veil.style.opacity : 0 };
+    },
     simulate: function (sec) { for (var t = 0; t < sec; t += 0.05) step(0.05); },
     surprise: function (id) {                          // NevetFarm.surprise('aliens') starts one; NevetFarm.surprise() says what's on
       if (id) return startSurprise(id, clockNow());

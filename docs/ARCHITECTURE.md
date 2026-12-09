@@ -434,6 +434,25 @@ party queue or one song in the services' slim players (`src_mini`), kept across 
 localStorage and started by the first pointerdown/keydown (the browsers' autoplay rule). The farm polls `?part=party` while the
 party is on and shows what's playing.
 
+### Zooming out to space
+
+`static/js/farm-space.js` (`NevetSpace`) is a second three.js scene drawn with the farm's renderer. farm3d.js lets
+OrbitControls go out to `NevetSpace.MAX` (7.2 million farm metres) when the page has `data.space` (not in the TV
+view); past `FAR_FARM` (250 m) the farm's focus and view glides stop, a ring of land (`RADII` 150-6000 m) stretches
+the ground to the horizon and the `#farm-veil` clouds thicken, and from `NevetSpace.AT` (360) on `drawFrame()`
+renders `space.frame(dist, dir, aspect, now)` instead of the farm. `spaceD()` maps the farm distance onto space
+units (the Earth's radius is 1) by a power law, so every level is a similar pinch away, and `glideTo` (🚀, ⤓ Farm,
+the Space tool) glides evenly in log distance. The camera's focus moves from the farm's pin to the Earth, the Sun,
+then the galaxy's centre, and its direction from the farm's local frame (east, up, north) to the ecliptic, so turning
+the farm view turns space. Positions are computed for the current time: the planets from JPL's approximate Keplerian
+elements, the Moon from a short series (so its phase is right), the Earth's turn from the Earth Rotation Angle,
+tilted 23.44°; the nearest stars and the galaxy's pole and centre are set in their real directions. Orbits are drawn
+at `400·√AU` and bodies far bigger than life; the HUD (`#farm-space-hud`) gives the real numbers. The Earth's map
+`static/img/earth.png` is drawn from Natural Earth's public-domain coastlines (the `world-atlas` 50m land shapes),
+its clouds and the planets are painted on canvases. `data.space` is `_space_data()`: the map home's lat/lng rounded
+to 0.1° (whole degrees for a viewer), or nothing, and then the page guesses the longitude from its time zone.
+`NevetSpace.astro` and `NevetFarm.space(dist)` are what the tests check.
+
 ## Public access
 
 `webapp/netaccess.py`: `LocalProxyFix` (WSGI) trusts `X-Forwarded-For/-Proto/-Host` only on

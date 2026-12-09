@@ -2449,6 +2449,19 @@ def api_synth():
     return jsonify(out)
 
 
+def _space_data():
+    """Where the farm is on the Earth (the map's home, set by an admin on the Map) and what to call it. Only roughly:
+    seen from space a town is plenty (about 10 km for the family, about 100 km for a guest). No home yet: the page
+    guesses from its time zone."""
+    home = garden_map.get_home() or {}
+    places = 0 if g.viewer else 1
+
+    def rough(v):
+        return round(float(v), places) if isinstance(v, (int, float)) else None
+    return {"earth": url_for("static", filename="img/earth.png"), "lat": rough(home.get("lat")), "lng": rough(home.get("lng")),
+            "here": cards.site_name() or "Our farm"}
+
+
 # ---------- Nevet Music (music.py): Bandcamp, SoundCloud and Mixcloud, and the party's speaker ----------
 @app.route("/music")
 def music_page():
@@ -3087,6 +3100,7 @@ def farm_page():
         "acidEngine": url_for("extra_file", name="acid", filepath="engine/acid-engine.js") if extras.available("acid", "engine/acid-engine.js") else None,
         "synth": {"url": url_for("api_synth"), "member": not g.viewer, "admin": bool(g.user.get("is_admin")) and not g.viewer},   # its patterns (synth.py)
         "music": None if g.viewer else {"url": url_for("api_music", part="party"), "api": url_for("api_music"), "page": url_for("music_page")},   # what the party's speaker plays
+        "space": _space_data(),                                          # zoomed all the way out (farm-space.js)
         "map": garden_map.farm_layout(),          # the garden map in metres (None: nothing drawn yet)
         "week": numbers["week"],                  # for the chalkboard
         "monthFeedings": numbers["month_feedings"],

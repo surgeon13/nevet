@@ -1,5 +1,21 @@
 # Changelog
 
+## Zoom out to space
+
+- Keep zooming out of the 3D farm and you leave it: up through the
+  clouds, then the Earth with the farm on it, the Moon, the planets, the
+  whole Solar System, the nearest stars and, last, the Milky Way, with
+  the Sun marked "You are here".
+- Everything is where it really is right now: the Earth turns (the
+  farm's side is dark at night), the Moon has tonight's phase, and the
+  planets sit at today's places. Sizes and distances are squeezed so you
+  can see them; the label at the bottom gives the real numbers.
+- 🚀 goes one step further out, **⤓ Farm** brings you home, and the new
+  **Space** tool in the farm's tools flies straight out to the Earth.
+- The farm is pinned where the Map's home is (only roughly: a town for
+  the family, a region for guests); with no map yet it guesses from the
+  time zone.
+
 ## Music on the farm, in every activity
 
 - The farm's **🔊** picks what plays: our synth (or the farm's beat), the

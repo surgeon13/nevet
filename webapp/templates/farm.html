@@ -15,6 +15,12 @@
 <body class="farm-body{% if data.tv %} farm-tv{% endif %}">
 <div class="farm-wrap" id="farm-wrap">
   <canvas id="farm-canvas" aria-label="The farm: all heroes together, drag to look around"></canvas>
+  <div class="farm-veil" id="farm-veil" hidden aria-hidden="true"></div>
+  <div class="farm-space-hud" id="farm-space-hud" hidden role="status">
+    <div class="fsh-words"><b></b><small></small></div>
+    <button type="button" class="fsh-btn fsh-out" title="Further out" aria-label="Further out">🚀</button>
+    <button type="button" class="fsh-btn fsh-home" title="Back to the farm">⤓ Farm</button>
+  </div>
 
   <div class="farm-loading" id="farm-loading" role="status">
     <span class="farm-loading-sprout" aria-hidden="true">
@@ -42,6 +48,10 @@
         <button type="button" class="farm-btn farm-icon active" id="farm-names" aria-pressed="true" title="Show names">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="5"/><path d="M8 12h8"/></svg>
           <span class="farm-tool-label">Names</span>
+        </button>
+        <button type="button" class="farm-btn farm-icon" id="farm-space" title="Fly out to space: the Earth, the Moon, the planets, the Milky Way" hidden>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M3 15.5c-1.6 2.2-1.6 3.6.2 3.9 2.6.4 8.3-1.9 12.8-5.2 4.5-3.3 6.8-6.6 5.6-7.6-.8-.7-2.6-.1-4.8 1.2"/></svg>
+          <span class="farm-tool-label">Space</span>
         </button>
         <button type="button" class="farm-btn farm-icon farm-light" id="farm-light" title="Day or night on the farm" aria-pressed="false">
           <svg class="i-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
@@ -211,6 +221,7 @@
   })();
 </script>
 <script src="{{ url_for('static', filename='js/farm-worlds.js') }}"></script>
+<script src="{{ url_for('static', filename='js/farm-space.js') }}"></script>
 <script src="{{ url_for('static', filename='js/farm3d.js') }}"></script>
 </body>
 </html>
