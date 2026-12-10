@@ -2450,16 +2450,17 @@ def api_synth():
 
 
 def _space_data():
-    """Where the farm is on the Earth (the map's home, set by an admin on the Map) and what to call it. Only roughly:
+    """Where the farm is on Planet Nevet (the map's home, set by an admin on the Map) and what to call it. Only roughly:
     seen from space a town is plenty (about 10 km for the family, about 100 km for a guest). No home yet: the page
-    guesses from its time zone."""
+    guesses from its time zone. `nodes`: the other Nevets to show on the planet, each joined to this one by a line
+    (none yet: the network doesn't share where a Nevet is; when it does, linked Nevets go here, just as roughly)."""
     home = garden_map.get_home() or {}
     places = 0 if g.viewer else 1
 
     def rough(v):
         return round(float(v), places) if isinstance(v, (int, float)) else None
-    return {"earth": url_for("static", filename="img/earth.png"), "lat": rough(home.get("lat")), "lng": rough(home.get("lng")),
-            "here": cards.site_name() or "Our farm"}
+    return {"planet": url_for("static", filename="img/planet-nevet.png"), "lat": rough(home.get("lat")), "lng": rough(home.get("lng")),
+            "here": cards.site_name() or "Our farm", "nodes": []}
 
 
 # ---------- Nevet Music (music.py): Bandcamp, SoundCloud and Mixcloud, and the party's speaker ----------

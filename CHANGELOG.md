@@ -1,5 +1,23 @@
 # Changelog
 
+## The climb to space, and Planet Nevet
+
+- Zooming out of the farm is now one smooth climb. You rise **over the
+  farm** (birds, a hot-air balloon, a little plane), see the land all
+  round it, fly **into the clouds**, come out **above the clouds** (an
+  airliner going over), watch **the sky turn dark** and the horizon
+  curve, reach **the edge of space** and **where the space station
+  flies**, then see the whole planet. Up to the clouds everything is its
+  real size, so there's no jump.
+- The land round the farm, 12 km out each way, is new: the neighbours'
+  fields, woods, rivers, lakes, roads and villages. Other worlds get
+  dunes, snow, jungle, a city or islands instead. Each Nevet gets its own
+  neighbourhood, and it's the same land from the farm and from space.
+- The Earth is now **Planet Nevet**: the real coastlines in Nevet's own
+  greens and pinks, with your Nevet's pin. It's ready to show the other
+  Nevets, joined to yours by glowing lines, once the network shares where
+  they are. The Space tool now flies to Planet Nevet.
+
 ## Mixcloud plays on at the party
 
 - On the party speaker (and the farm's 🔊 party queue), a Mixcloud or

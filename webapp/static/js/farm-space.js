@@ -1,15 +1,20 @@
-/* farm-space.js - zoom out of the farm far enough and you leave it: through the clouds, above the Earth with the farm
- * on it, the Moon, the Sun and the planets where they really are right now, the whole Solar System, the nearest stars
- * and the Milky Way. The farm (farm3d.js) hands over when its camera is far enough out, and takes back on the way in.
+/* farm-space.js - zoom out of the farm and keep going: up through the clouds, where planes fly, where the sky turns
+ * dark, the edge of space and the space station's height, then the whole of Planet Nevet (our Earth, home of every
+ * Nevet) with the Nevets on it, the Moon, the Sun and the planets where they really are right now, the whole Solar
+ * System, the nearest stars and the Milky Way. The farm (farm3d.js) hands over inside the clouds, and takes back on
+ * the way in.
  *
- * Everything is drawn here; the only picture is the Earth's map (static/img/earth.png, drawn from Natural Earth's
- * public-domain coastlines). The Sun lights the Earth as it does right now, so the night side is where it's night.
- * Sizes and distances are squeezed so everything can be seen (the planets are drawn far bigger and closer than they
- * are); the labels give the real numbers.
+ * Up to the clouds everything is at its real size (a metre of the farm is a metre here), so the climb carries on
+ * smoothly; further out each step of zoom goes further, and sizes and distances are squeezed so everything can be
+ * seen (the labels give the real numbers). The planet's map is static/img/planet-nevet.png, drawn from Natural Earth's
+ * public-domain coastlines in Nevet's colours; the land round the farm is farm-land.js's picture, the same one the
+ * farm lays round itself. The Sun lights the planet as it does right now, so the night side is where it's night.
  *
- *   var space = NevetSpace.create(renderer, { earth, lat, lng, here })   (no lat/lng: guessed from the time zone)
+ *   var space = NevetSpace.create(renderer, { planet, lat, lng, here, nodes, land, ground, inner })
+ *       (no lat/lng: guessed from the time zone; nodes: other Nevets [{ name, lat, lng }], linked to this one)
  *   space.frame(dist, dir, aspect, date) draws, for the farm camera's distance `dist` (farm metres, AT and beyond) and
- *       its direction from its target `dir` (farm axes: x east, y up, z south); returns { level, label, sub }
+ *       its direction from its target `dir` (farm axes: x east, y up, z south); returns { level, label, sub, D, alt }
+ *   NevetSpace.below(dist, height, here)   the label while the farm itself is still drawn (over the farm, the clouds)
  *   NevetSpace.AT, NevetSpace.MAX, NevetSpace.distFor(level)   the farm distances where space starts, ends, and each level
  *   NevetSpace.astro                                          the sky's arithmetic (the tests check it)
  */
@@ -17,19 +22,36 @@
   'use strict';
   var THREE = root.THREE;
   var PI = Math.PI, TAU = PI * 2, RAD = PI / 180;
-  var AT = 360;                         // the farm camera's distance where space begins (farm3d.js puts the clouds round it)
-  var D0 = 0.14, DMAX = 6e6, SPAN = 2e4;
-  var ALPHA = Math.log(DMAX / D0) / Math.log(SPAN);
-  var MAX = AT * SPAN;
-  function spaceD(dist) { return D0 * Math.pow(Math.max(1, dist / AT), ALPHA); }          // farm metres -> space units
-  function farmDist(D) { return AT * Math.pow(D / D0, 1 / ALPHA); }
+  var R_M = 6371000;                    // the planet's radius in metres (in space units it's 1)
+  var AT = 2600;                        // the farm camera's distance where space takes over (inside the clouds)
+  var DA = AT / R_M, DMAX = 6e6, MAX = 7.2e6;
+  var XM = Math.log(MAX / AT), BETA = (Math.log(DMAX / DA) - XM) / (XM * XM);
+  function spaceD(dist) {               // farm metres -> space units: the real size up to AT, then each step goes further
+    if (dist <= AT) return dist / R_M;
+    var x = Math.log(dist / AT);
+    return DA * Math.exp(x + BETA * x * x);
+  }
+  function farmDist(D) {
+    if (D <= DA) return D * R_M;
+    return AT * Math.exp((-1 + Math.sqrt(1 + 4 * BETA * Math.log(D / DA))) / (2 * BETA));
+  }
   var AU = 400;                         // the Earth's orbit, in space units (Earth radius 1); the other orbits ~ sqrt(a)
   function orbitR(au) { return AU * Math.sqrt(au); }
-  var LEVELS = [                        // [from D, id, label]
-    [0, 'clouds', 'Above the clouds'], [1.6, 'earth', 'Planet Earth'], [12, 'moon', 'The Earth and the Moon'],
-    [250, 'inner', 'The inner planets'], [2500, 'solar', 'The Solar System'], [2.4e4, 'stars', 'Among the stars'],
-    [8e5, 'galaxy', 'The Milky Way']];
-  var GO = { earth: 4.2, moon: 95, inner: 1000, solar: 9000, stars: 9e4, galaxy: 5.4e6 };
+  var LEVELS = [                        // [from D, id, label]; the first two are still the farm's own scene
+    [250 / R_M, 'over', 'Over the farm'], [1600 / R_M, 'clouds', 'Into the clouds'], [7.06e-4, 'high', 'Above the clouds'],
+    [7.6e-3, 'dark', 'The sky turns dark'], [0.035, 'edge', 'The edge of space'], [0.12, 'orbit', 'Where the space station flies'],
+    [0.45, 'planet', 'Planet Nevet'], [12, 'moon', 'Planet Nevet and the Moon'], [250, 'inner', 'The inner planets'],
+    [2500, 'solar', 'The Solar System'], [2.4e4, 'stars', 'Among the stars'], [8e5, 'galaxy', 'The Milky Way']];
+  var GO = { over: 1e-4, clouds: 3.6e-4, high: 4.5e-3, dark: 0.016, edge: 0.05, orbit: 0.15, planet: 4.2, moon: 95, inner: 1000,
+             solar: 9000, stars: 9e4, galaxy: 5.4e6 };
+  function levelAt(D) { var lv = null; for (var i = 0; i < LEVELS.length; i++) if (D >= LEVELS[i][0]) lv = LEVELS[i]; return lv; }
+  function height(km) { return km < 1 ? Math.round(km * 100) * 10 + ' m' : km < 20 ? km.toFixed(1) + ' km' : fmt(km) + ' km'; }
+  function below(dist, h, here) {       // the label while the farm is still drawn: h is the camera's height in metres
+    var lv = levelAt(dist / R_M);
+    if (!lv) return null;
+    var up = 'About ' + height(Math.max(0, h) / 1000) + ' up';
+    return { level: lv[1], label: lv[2], sub: lv[1] === 'over' ? up + ' · ' + (here || 'the farm') + ' and the land all round' : up + ' · low clouds float 1 to 3 km up' };
+  }
 
   // ---------------------------------------------------------------- the arithmetic of the sky
   function jd(date) { return date.getTime() / 86400000 + 2440587.5; }
@@ -145,14 +167,129 @@
   function smooth(a, b, x) { var t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
   function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
 
+  // ---------------------------------------------------------------- pictures for the low sky
+  function coarseTex(seed) {            // the country round about, 600 km across: woods darker, fields and towns lighter
+    var R = rnd(seed || 9);
+    var t = new THREE.CanvasTexture(canvas(1024, 1024, function (g, W) {
+      function spot(x, y, r, v, a) { g.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + a + ')'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+      for (var i = 0; i < 320; i++) {                  // woods
+        var x = R() * W, y = R() * W, sz = 10 + R() * 40;
+        for (var k = 0; k < 26; k++) spot(x + (R() - 0.5) * sz * 2, y + (R() - 0.5) * sz, 1 + R() * 3, 80, 0.1);
+      }
+      for (var j = 0; j < 220; j++) {                  // fields, in patches
+        var fx = R() * W, fy = R() * W;
+        for (var q = 0; q < 26; q++) { g.fillStyle = 'rgba(' + (150 + Math.floor(R() * 50)) + ',' + (150 + Math.floor(R() * 50)) + ',150,0.28)'; g.fillRect(fx + (R() - 0.5) * 60, fy + (R() - 0.5) * 60, 2 + R() * 4, 2 + R() * 4); }
+      }
+      var towns = [];
+      for (var n = 0; n < 90; n++) { var tx = R() * W, ty = R() * W; towns.push([tx, ty]); spot(tx, ty, 1 + Math.pow(R(), 3) * 6, 215, 0.55); }
+      g.strokeStyle = 'rgba(200,200,200,0.3)'; g.lineWidth = 1;
+      towns.forEach(function (a, i) { var b = towns[(i * 7 + 3) % towns.length]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 260) { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); } });
+      for (var l = 0; l < 40; l++) spot(R() * W, R() * W, 1.5 + R() * 5, 40, 0.5);   // lakes
+    }));
+    return t;
+  }
+  function deckTex(seed) {              // the low clouds, 340 km across, with a clear sky over the farm
+    var R = rnd(seed || 13);
+    return new THREE.CanvasTexture(canvas(1024, 1024, function (g, W) {
+      var mid = W / 2, kmPx = W / 340;
+      for (var i = 0; i < 520; i++) {                 // fields of cloud, each made of many small puffs
+        var x = R() * W, y = R() * W, d = Math.hypot(x - mid, y - mid) / kmPx, spread = (3 + R() * 9) * kmPx;
+        if (d < 2.5) continue;
+        var n = 6 + Math.floor(R() * 14), a = 0.18 + R() * 0.3, ang = R() * PI;
+        for (var k = 0; k < n; k++) {
+          var r = (0.5 + Math.pow(R(), 2) * 2.2) * kmPx, u = (R() - 0.5) * spread, v = (R() - 0.5) * spread * 0.45;
+          var cx = x + u * Math.cos(ang) - v * Math.sin(ang), cy = y + u * Math.sin(ang) + v * Math.cos(ang);
+          if (Math.hypot(cx - mid, cy - mid) / kmPx < 2) continue;
+          var gr = g.createRadialGradient(cx, cy, 0, cx, cy, r);
+          gr.addColorStop(0, 'rgba(255,255,255,' + a + ')'); gr.addColorStop(0.6, 'rgba(255,255,255,' + a * 0.6 + ')'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+          g.fillStyle = gr; g.fillRect(cx - r, cy - r, r * 2, r * 2);
+        }
+      }
+      g.globalCompositeOperation = 'destination-out';       // (fading out at its edge)
+      var eg = g.createRadialGradient(mid, mid, W * 0.36, mid, mid, W * 0.5);
+      eg.addColorStop(0, 'rgba(0,0,0,0)'); eg.addColorStop(1, 'rgba(0,0,0,1)');
+      g.fillStyle = eg; g.fillRect(0, 0, W, W);
+    }));
+  }
+  function trailTex() {
+    return new THREE.CanvasTexture(canvas(16, 256, function (g, W, H) {
+      var gr = g.createLinearGradient(0, 0, 0, H);
+      gr.addColorStop(0, 'rgba(255,255,255,0.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      var sg = g.createLinearGradient(0, 0, W, 0);
+      g.globalCompositeOperation = 'destination-in';
+      sg.addColorStop(0, 'rgba(0,0,0,0)'); sg.addColorStop(0.5, 'rgba(0,0,0,1)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = sg; g.fillRect(0, 0, W, H);
+    }));
+  }
+  function airliner() {                 // in metres, nose towards +z
+    var g = new THREE.Group(), white = new THREE.MeshLambertMaterial({ color: 0xf4f6fa }), blue = new THREE.MeshLambertMaterial({ color: 0x3a6fd0 });
+    var body = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 2.9, 64, 10), white); body.rotation.x = PI / 2; g.add(body);
+    var nose = new THREE.Mesh(new THREE.SphereGeometry(2.9, 10, 8), white); nose.position.z = 32; g.add(nose);
+    var wing = new THREE.Mesh(new THREE.BoxGeometry(60, 0.8, 9), white); wing.position.z = 2; g.add(wing);
+    var tail = new THREE.Mesh(new THREE.BoxGeometry(20, 0.6, 5), white); tail.position.z = -28; g.add(tail);
+    var fin = new THREE.Mesh(new THREE.BoxGeometry(0.6, 11, 7), blue); fin.position.set(0, 6, -28); g.add(fin);
+    return g;
+  }
+  function station() {                  // the space station, in metres: the truss, its solar wings and its modules
+    var g = new THREE.Group(), grey = new THREE.MeshLambertMaterial({ color: 0xd9dde3 });
+    var wingM = new THREE.MeshLambertMaterial({ color: 0x2b4a9a, emissive: 0x0a1530 }), gold = new THREE.MeshLambertMaterial({ color: 0xd8b25a });
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(109, 3, 3), grey));
+    var mod = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 52, 10), grey); mod.rotation.x = PI / 2; g.add(mod);
+    var mod2 = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 22, 10), grey); mod2.rotation.z = PI / 2; mod2.position.z = 14; g.add(mod2);
+    [-50, -38, 38, 50].forEach(function (x) {
+      [-1, 1].forEach(function (s) {
+        var w = new THREE.Mesh(new THREE.BoxGeometry(11, 0.3, 34), wingM); w.position.set(x, 0, s * 20); g.add(w);
+        var edge = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.2, 0.8), gold); edge.position.set(x, 0, s * 37); g.add(edge);
+      });
+    });
+    var rad = new THREE.Mesh(new THREE.BoxGeometry(14, 0.3, 9), new THREE.MeshLambertMaterial({ color: 0xf2f2f2 })); rad.position.set(-14, 0, -8); g.add(rad);
+    return g;
+  }
+  // a patch of the planet's surface round the farm, curved like the planet: rings (km) out from it, each point on the
+  // sphere of radius 1 + lift (km); its position is from the farm's point (so the numbers stay small and exact)
+  function capGeo(here, east, north, rings, seg, liftKm) {
+    var pos = [], nor = [], uv = [], loc = [], idx = [], P = new THREE.Vector3(), T = new THREE.Vector3();
+    var k = 1 + liftKm / 6371, lng0 = Math.atan2(-here.z, here.x) / RAD;
+    function add(s, a) {
+      var th = s / 6371;
+      T.copy(east).multiplyScalar(Math.cos(a)).addScaledVector(north, Math.sin(a));
+      P.copy(here).multiplyScalar(Math.cos(th)).addScaledVector(T, Math.sin(th)).normalize();
+      pos.push(P.x * k - here.x, P.y * k - here.y, P.z * k - here.z);
+      nor.push(P.x, P.y, P.z);
+      var lat = Math.asin(Math.max(-1, Math.min(1, P.y))) / RAD, lng = Math.atan2(-P.z, P.x) / RAD, dl = ((lng - lng0 + 540) % 360) - 180;
+      uv.push((lng0 + dl + 180) / 360, (lat + 90) / 180);
+      loc.push(s * Math.cos(a), s * Math.sin(a));
+    }
+    function at(i, j) { return i === 0 ? 0 : 1 + (i - 1) * seg + (j % seg); }
+    add(0, 0);
+    var i, j;
+    for (i = 1; i < rings.length; i++) for (j = 0; j < seg; j++) add(rings[i], j / seg * TAU);
+    for (i = 1; i < rings.length; i++) {
+      for (j = 0; j < seg; j++) {
+        if (i === 1) idx.push(0, at(1, j), at(1, j + 1));
+        else idx.push(at(i - 1, j), at(i, j), at(i - 1, j + 1), at(i - 1, j + 1), at(i, j), at(i, j + 1));
+      }
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('loc', new THREE.Float32BufferAttribute(loc, 2));
+    geo.setIndex(idx);
+    return geo;
+  }
+
   // ---------------------------------------------------------------- the scene
   function create(renderer, o) {
     var scene = new THREE.Scene();
     scene.background = new THREE.Color(0x02040b);
     var cam = new THREE.PerspectiveCamera(42, 1, 0.001, 10);
-    scene.add(new THREE.AmbientLight(0x6070a0, 0.22));
-    var sunLight = new THREE.PointLight(0xffffff, 1.6, 0, 0);
+    var amb = new THREE.AmbientLight(0x6070a0, 0.22); amb.layers.enableAll(); scene.add(amb);
+    var sunLight = new THREE.PointLight(0xffffff, 1.0, 0, 0); sunLight.layers.enableAll();
     scene.add(sunLight);
+    var CLOSE = 1;                                     // the layer drawn in the second pass, close up (see frame)
+    function nearLayer(o3) { o3.traverse(function (c) { c.layers.set(CLOSE); }); }
 
     // the stars all round, far away (they follow the camera)
     var starG = new THREE.BufferGeometry(), sp = [], sc = [], R = rnd(11), col = new THREE.Color();
@@ -167,6 +304,35 @@
     stars.renderOrder = -5; stars.frustumCulled = false;
     scene.add(stars);
 
+    // the sky seen from inside the air: blue by day, darker and darker higher up, with the bright band on the horizon
+    var skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide, transparent: true, depthWrite: false, depthTest: false,
+      uniforms: { up: { value: new THREE.Vector3(0, 1, 0) }, sun: { value: new THREE.Vector3(1, 0, 0) }, thin: { value: 0 } },
+      vertexShader: 'varying vec3 vD; void main(){ vD = (modelMatrix * vec4(position, 0.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: [
+        'uniform vec3 up; uniform vec3 sun; uniform float thin; varying vec3 vD;',
+        'void main(){',
+        '  vec3 d = normalize(vD); float e = dot(d, up), s = dot(sun, up);',
+        '  float day = smoothstep(-0.2, 0.1, s);',
+        '  vec3 zen = mix(vec3(0.23, 0.5, 0.92), vec3(0.01, 0.02, 0.07), thin);',
+        '  vec3 hor = mix(vec3(0.74, 0.86, 1.0), vec3(0.32, 0.58, 1.0), thin);',
+        '  float band = exp(-max(e + 0.03 * thin, 0.0) * mix(3.5, 45.0, thin));',
+        '  vec3 c = mix(zen, hor, band);',
+        '  float sd = max(dot(d, sun), 0.0);',
+        '  c += vec3(1.0, 0.92, 0.75) * pow(sd, 18.0) * 0.45 * day * (1.0 - thin * 0.6);',
+        '  vec3 hs = normalize(sun - up * s + up * 0.0001), hd = normalize(d - up * e + up * 0.0001);',
+        '  float dusk = smoothstep(-0.22, 0.0, s) * (1.0 - smoothstep(0.0, 0.22, s)) * band * pow(max(dot(hd, hs), 0.0), 2.0);',
+        '  c = c * mix(0.05, 1.0, day) + vec3(1.0, 0.5, 0.25) * dusk * 0.7;',
+        '  float a = (1.0 - thin) * mix(0.6, 0.97, day);',
+        '  gl_FragColor = vec4(c, clamp(a, 0.0, 1.0));',
+        '}'].join('\n')
+    });
+    var skyDome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), skyMat);
+    skyDome.frustumCulled = false; skyDome.renderOrder = 5;
+    scene.add(skyDome);
+    var skySun = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex('rgba(255,250,225,1)', 'rgba(255,200,120,0)'), blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true, sizeAttenuation: false }));
+    skySun.scale.setScalar(0.16); skySun.renderOrder = 9; scene.add(skySun);
+
     // the Sun
     var sun = new THREE.Group();
     sun.add(new THREE.Mesh(new THREE.SphereGeometry(22, 32, 20), new THREE.MeshBasicMaterial({ color: 0xfff1a8 })));
@@ -176,44 +342,162 @@
     var sunDot = dot(0xfff1a8, 7); sun.add(sunDot);
     scene.add(sun);
 
-    // the Earth: tilted, turning, lit from where the Sun really is
+    // Planet Nevet (our Earth): tilted, turning, lit from where the Sun really is
     var earth = new THREE.Group(), tilt = new THREE.Group(), spin = new THREE.Group();
     tilt.rotation.x = 23.44 * RAD; earth.add(tilt); tilt.add(spin);
-    var earthMat = new THREE.MeshPhongMaterial({ color: 0x2a8fd6, shininess: 10, specular: 0x223344 });
-    if (o.earth) new THREE.TextureLoader().load(o.earth, function (tx) { earthMat.map = tx; earthMat.color.set(0xffffff); earthMat.needsUpdate = true; });
-    spin.add(new THREE.Mesh(new THREE.SphereGeometry(1, 72, 48), earthMat));
-    var cloudLayer = new THREE.Mesh(new THREE.SphereGeometry(1.012, 64, 40), new THREE.MeshLambertMaterial({ map: cloudsTex(), transparent: true, depthWrite: false, opacity: 0.7 }));
+    var planetTex = null, waiting = [];
+    var earthMat = new THREE.MeshLambertMaterial({ color: 0x1d5c96 });
+    var url = o.planet || o.earth;
+    if (url) new THREE.TextureLoader().load(url, function (tx) {
+      tx.wrapS = THREE.RepeatWrapping; planetTex = tx;
+      earthMat.map = tx; earthMat.color.set(0xffffff); earthMat.needsUpdate = true;
+      waiting.forEach(function (f) { f(tx); });
+    });
+    var globe = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), earthMat);
+    spin.add(globe);
+    var cloudLayer = new THREE.Mesh(new THREE.SphereGeometry(1.0016, 96, 64), new THREE.MeshLambertMaterial({ map: cloudsTex(), transparent: true, depthWrite: false, opacity: 0.7 }));
     spin.add(cloudLayer);
-    var atmo = new THREE.Mesh(new THREE.SphereGeometry(1.07, 48, 32), new THREE.ShaderMaterial({
-      side: THREE.BackSide, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+    var atmoMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, uniforms: { k: { value: 1 } },
       vertexShader: 'varying vec3 vN; void main(){ vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'varying vec3 vN; void main(){ float k = pow(max(0.0, 0.78 - dot(vN, vec3(0.0, 0.0, 1.0))), 3.0); gl_FragColor = vec4(0.35, 0.66, 1.0, 1.0) * k * 1.6; }'
-    }));
+      fragmentShader: 'uniform float k; varying vec3 vN; void main(){ float a = pow(max(0.0, 0.78 - dot(vN, vec3(0.0, 0.0, 1.0))), 3.0); gl_FragColor = vec4(0.35, 0.66, 1.0, 1.0) * a * 1.6 * k; }'
+    });
+    var atmo = new THREE.Mesh(new THREE.SphereGeometry(1.06, 64, 40), atmoMat);
     earth.add(atmo);
-    // the farm on it
+
+    // where the farm is
     var lat = o.lat, lng = o.lng, guessed = o.guessed;
     if (typeof lat !== 'number' || typeof lng !== 'number' || !isFinite(lat) || !isFinite(lng)) {
       // no place on the map yet: guess from the clock (15 degrees of longitude to an hour), halfway up to the pole
       lng = Math.max(-180, Math.min(180, -new Date().getTimezoneOffset() / 4)); lat = 30; guessed = true;
     }
-    var here = new THREE.Vector3(Math.cos(lat * RAD) * Math.cos(lng * RAD), Math.sin(lat * RAD), -Math.cos(lat * RAD) * Math.sin(lng * RAD));
-    var pin = new THREE.Group(); pin.position.copy(here).multiplyScalar(1.004); spin.add(pin);
-    pin.add(new THREE.Mesh(new THREE.SphereGeometry(0.0016, 10, 6), new THREE.MeshBasicMaterial({ color: 0xff4f9a })));
-    var pinGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex('rgba(255,90,160,1)', 'rgba(255,90,160,0)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, sizeAttenuation: false }));
+    function onPlanet(la, ln) { return new THREE.Vector3(Math.cos(la * RAD) * Math.cos(ln * RAD), Math.sin(la * RAD), -Math.cos(la * RAD) * Math.sin(ln * RAD)); }
+    var here = onPlanet(lat, lng);
+    var hEast = new THREE.Vector3(here.z, 0, -here.x);
+    if (hEast.lengthSq() < 1e-9) hEast.set(1, 0, 0);
+    hEast.normalize();
+    var hNorth = new THREE.Vector3().crossVectors(here, hEast).normalize();
+
+    // the ground round the farm, curved like the planet: the farm's own land picture in the middle (the same as the
+    // farm draws round itself), the country round about, then the planet's map
+    var landKm = o.landKm || 24, groundCol = new THREE.Color(o.ground || '#79b85a');
+    var capMat = new THREE.ShaderMaterial({
+      transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+      uniforms: { planet: { value: null }, land: { value: o.land || null }, coarse: { value: coarseTex(7) }, sunL: { value: new THREE.Vector3(1, 0, 0) },
+                  fade: { value: 1 }, hasLand: { value: o.land ? 1 : 0 }, landKm: { value: landKm }, ground: { value: groundCol }, inner: { value: o.inner || 0.45 },
+                  hasPlanet: { value: 0 } },
+      vertexShader: [
+        'attribute vec2 loc; varying vec2 vUv; varying vec2 vLoc; varying vec3 vN;',
+        'void main(){ vUv = uv; vLoc = loc; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }'].join('\n'),
+      fragmentShader: [
+        'uniform sampler2D planet; uniform sampler2D land; uniform sampler2D coarse; uniform vec3 sunL; uniform float fade;',
+        'uniform float hasLand; uniform float landKm; uniform vec3 ground; uniform float inner; uniform float hasPlanet;',
+        'varying vec2 vUv; varying vec2 vLoc; varying vec3 vN;',
+        'void main(){',
+        '  vec3 c = hasPlanet > 0.5 ? texture2D(planet, vUv).rgb : vec3(0.11, 0.36, 0.59);',
+        '  float r = length(vLoc);',
+        '  float pink = smoothstep(0.0, 0.25, c.r - c.g) * smoothstep(-0.12, 0.05, c.b - c.g);',
+        '  c = mix(c, vec3(0.88, 0.84, 0.66), pink);',
+        '  float sea = smoothstep(0.03, 0.12, c.b - max(c.r, c.g));',
+        '  vec4 cs = texture2D(coarse, vLoc / 600.0 + 0.5);',
+        '  c *= mix(1.0, cs.r * 2.0, cs.a * (1.0 - sea) * (1.0 - smoothstep(200.0, 290.0, r)) * smoothstep(landKm * 0.3, landKm * 0.5, r));',
+        '  if (hasLand > 0.5) {',
+        '    vec4 ln = texture2D(land, vLoc / landKm + 0.5);',
+        '    float k = 1.0 - smoothstep(landKm * 0.34, landKm * 0.5, r);',
+        '    c = mix(c, ln.rgb, ln.a * k);',
+        '    c = mix(c, ground, (1.0 - smoothstep(inner, inner * 1.3, r)) * (1.0 - ln.a));',
+        '  }',
+        '  float l = dot(normalize(vN), sunL);',
+        '  c *= mix(0.06, 1.05, smoothstep(-0.12, 0.3, l));',
+        '  gl_FragColor = vec4(c, fade);',
+        '}'].join('\n')
+    });
+    waiting.push(function (tx) { capMat.uniforms.planet.value = tx; capMat.uniforms.hasPlanet.value = 1; });
+    var RINGS = [0, 0.25, 0.5, 0.8, 1.2, 1.7, 2.4, 3.3, 4.5, 6, 8, 11, 15, 20, 27, 36, 48, 64, 85, 115, 155, 210, 280, 380, 520, 700, 950, 1300, 1700];
+    var cap = new THREE.Mesh(capGeo(here, hEast, hNorth, RINGS, 96, 0), capMat);
+    cap.position.copy(here); cap.renderOrder = 1; cap.frustumCulled = false;
+    spin.add(cap);
+    // the low clouds, 2.3 km up, with a clear sky over the farm
+    var deckMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { map: { value: deckTex(13) }, sunL: { value: new THREE.Vector3(1, 0, 0) }, fade: { value: 1 } },
+      vertexShader: 'attribute vec2 loc; varying vec2 vLoc; varying vec3 vN; void main(){ vLoc = loc; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: [
+        'uniform sampler2D map; uniform vec3 sunL; uniform float fade; varying vec2 vLoc; varying vec3 vN;',
+        'void main(){ vec4 t = texture2D(map, vLoc / 340.0 + 0.5); float l = dot(normalize(vN), sunL);',
+        '  vec3 c = vec3(1.0) * mix(0.08, 1.0, smoothstep(-0.12, 0.3, l)) + vec3(0.05, 0.06, 0.1);',
+        '  gl_FragColor = vec4(c, t.a * fade); }'].join('\n')
+    });
+    var deck = new THREE.Mesh(capGeo(here, hEast, hNorth, [0, 2, 4, 6, 9, 13, 18, 25, 34, 46, 62, 82, 108, 140, 172], 64, 2.3), deckMat);
+    deck.position.copy(here); deck.renderOrder = 3; deck.frustumCulled = false;
+    spin.add(deck);
+
+    // an airliner going over, 10.6 km up, with its trail (drawn 4 times bigger)
+    var plane = airliner(), trail = new THREE.Mesh(new THREE.PlaneGeometry(22, 3500), new THREE.MeshBasicMaterial({ map: trailTex(), transparent: true, depthWrite: false, opacity: 0.85 }));
+    trail.geometry.rotateX(-PI / 2); trail.geometry.translate(0, 0, -1760);
+    plane.add(trail);
+    var planeG = new THREE.Group(); planeG.add(plane); plane.scale.setScalar(4 / R_M);
+    spin.add(planeG);
+    var planeFrom = new THREE.Vector3(), planeTo = new THREE.Vector3(), planeDir = new THREE.Vector3();
+    (function () {
+      var a = 0.6, ca = Math.cos(a), sa = Math.sin(a);
+      planeFrom.copy(hEast).multiplyScalar(-36 * ca).addScaledVector(hNorth, -36 * sa + 7).multiplyScalar(1 / 6371);
+      planeTo.copy(hEast).multiplyScalar(36 * ca).addScaledVector(hNorth, 36 * sa + 7).multiplyScalar(1 / 6371);
+      planeDir.copy(planeTo).sub(planeFrom).normalize();
+    })();
+    // the space station, 400 km up (drawn 200 times bigger), coming over the farm
+    var iss = station(), issG = new THREE.Group(); issG.add(iss); iss.scale.setScalar(200 / R_M);
+    var issName = label('🛰️ The space station (drawn bigger)', { small: true }); issName.center.set(0.5, -0.6); issG.add(issName);
+    spin.add(issG);
+    var issV = new THREE.Vector3().copy(hEast).multiplyScalar(Math.cos(0.7)).addScaledVector(hNorth, Math.sin(0.7)).normalize();
+    var issPhase = -0.15, issSeen = -1e9;
+
+    // this Nevet on the planet, and the other Nevets with a line to each (when the network shares where they are)
+    var pin = new THREE.Group(); pin.position.copy(here); spin.add(pin);
+    var pinBall = new THREE.Mesh(new THREE.SphereGeometry(0.0016, 10, 6), new THREE.MeshBasicMaterial({ color: 0xff4f9a }));
+    pinBall.position.copy(here).multiplyScalar(0.004); pin.add(pinBall);
+    var pinGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex('rgba(255,90,160,1)', 'rgba(255,90,160,0)'), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, sizeAttenuation: false }));
     pinGlow.scale.setScalar(0.05); pin.add(pinGlow);
     var pinName = label('🌱 ' + (o.here || 'Our farm') + (guessed ? ' (about here)' : '')); pin.add(pinName);
-    var earthName = label('🌍 Earth'); earthName.position.set(0, 1.2, 0); earth.add(earthName);
+    var nodes = new THREE.Group(), pulses = [], others = (o.nodes || []).filter(function (n) { return n && typeof n.lat === 'number' && typeof n.lng === 'number'; });
+    others.forEach(function (n) {
+      var p = onPlanet(n.lat, n.lng), g = new THREE.Group(); g.position.copy(p).multiplyScalar(1.002);
+      var gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex('rgba(120,255,170,1)', 'rgba(120,255,170,0)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, sizeAttenuation: false }));
+      gl.scale.setScalar(0.03); g.add(gl);
+      var nm = label('🌱 ' + String(n.name || 'Nevet').slice(0, 40), { small: true }); g.add(nm);
+      nodes.add(g);
+      var ang = here.angleTo(p), pts = [];                // the line: up over the planet and down again
+      for (var k = 0; k <= 48; k++) {
+        var tt = k / 48, v = new THREE.Vector3().copy(here).multiplyScalar(Math.sin((1 - tt) * ang)).addScaledVector(p, Math.sin(tt * ang));
+        if (ang > 1e-6) v.divideScalar(Math.sin(ang)); else v.copy(here);
+        pts.push(v.normalize().multiplyScalar(1.002 + Math.sin(PI * tt) * (0.03 + 0.25 * ang / PI)));
+      }
+      var line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xff6fae, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+      nodes.add(line);
+      var pulse = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex('rgba(255,160,210,1)', 'rgba(255,160,210,0)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, sizeAttenuation: false }));
+      pulse.scale.setScalar(0.018); nodes.add(pulse); pulses.push({ s: pulse, pts: pts, ph: pulses.length * 0.37 });
+    });
+    spin.add(nodes);
+    var earthName = label('🌱 Planet Nevet'); earthName.position.set(0, 1.25, 0); earth.add(earthName);
     var earthDot = dot(0x6fb7ff, 6); earth.add(earthDot);
+    // the TV satellites' ring, 36,000 km up over the equator
+    var geoPts = [];
+    for (var gk = 0; gk < 28; gk++) { var ga = gk / 28 * TAU; geoPts.push(Math.cos(ga) * 6.62, 0, Math.sin(ga) * 6.62); }
+    var geoG = new THREE.BufferGeometry(); geoG.setAttribute('position', new THREE.Float32BufferAttribute(geoPts, 3));
+    var geoRing = new THREE.Points(geoG, new THREE.PointsMaterial({ color: 0xbfe0ff, size: 2.6, sizeAttenuation: false, transparent: true, opacity: 0.8, depthWrite: false }));
+    var geoName = label('📡 TV satellites · 36,000 km up', { small: true }); geoName.position.set(6.62, 0, 0); geoRing.add(geoName);
+    tilt.add(geoRing);
     scene.add(earth);
+    nearLayer(earth);                                  // (all of it is drawn close up, in the second pass)
 
-    // the Moon, at its real place round the Earth (so its phase is the real one)
+    // the Moon, at its real place round the planet (so its phase is the real one)
     var MOON_R = 30;
-    var moonM = new THREE.Mesh(new THREE.SphereGeometry(0.27, 40, 24), new THREE.MeshLambertMaterial({ map: moonTex() }));
+    var moonM = new THREE.Mesh(new THREE.SphereGeometry(0.27, 40, 24), new THREE.MeshLambertMaterial({ map: moonTex(), transparent: true }));
+    moonM.renderOrder = 6;                             // (over the daytime sky: you can see the Moon by day)
     var moonName = label('🌙 The Moon'); moonName.position.set(0, 0.35, 0); moonM.add(moonName);
     var moonDot = dot(0xdddddd, 4); moonM.add(moonDot);
     scene.add(moonM);
     var moonOrbit = ringLine(MOON_R, 0x9fb3d9, 128); scene.add(moonOrbit);
-
     // the planets
     var PL = {
       mercury: { r: 0.56, c: 0xa9a29a, n: 'Mercury' }, venus: { r: 0.97, c: 0xe8cf91, n: 'Venus' },
@@ -282,10 +566,16 @@
     scene.add(youName);
     var youDot = dot(0xff4f9a, 7); scene.add(youDot);
 
+
     var tmp = new THREE.Vector3(), farmW = new THREE.Vector3(), up = new THREE.Vector3(), north = new THREE.Vector3(), east = new THREE.Vector3();
     var axis = new THREE.Vector3(0, Math.cos(23.44 * RAD), Math.sin(23.44 * RAD)), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
-    var focus = new THREE.Vector3(), dirW = new THREE.Vector3(), dirL = new THREE.Vector3(), dirE = new THREE.Vector3();
-    var info = { level: null, label: '', sub: '' };
+    var focus = new THREE.Vector3(), dirW = new THREE.Vector3(), dirL = new THREE.Vector3(), dirE = new THREE.Vector3(), sunW = new THREE.Vector3();
+    var spinQ = new THREE.Quaternion(), basis = new THREE.Matrix4(), bx = new THREE.Vector3(), by = new THREE.Vector3(), bz = new THREE.Vector3();
+    var info = { level: null, label: '', sub: '' }, lastMs = 0;
+    (function () {                                     // the airliner's heading along its way
+      by.copy(here).normalize(); bz.copy(planeDir); bx.crossVectors(by, bz).normalize(); bz.crossVectors(bx, by).normalize();
+      planeG.quaternion.setFromRotationMatrix(basis.makeBasis(bx, by, bz));
+    })();
 
     function show(o3, on, op) {
       o3.visible = on;
@@ -293,7 +583,8 @@
     }
 
     function frame(dist, dir, aspect, date) {
-      var D = spaceD(dist), J = jd(date || new Date());
+      var D = spaceD(dist), J = jd(date || new Date()), nowMs = Date.now(), dt = lastMs ? Math.min(1, (nowMs - lastMs) / 1000) : 0;
+      lastMs = nowMs;
       // where everything is right now
       var E = helio('earth', J), Ew = w(E).normalize().multiplyScalar(orbitR(Math.hypot(E[0], E[1], E[2])));
       earth.position.copy(Ew);
@@ -307,16 +598,37 @@
         var h = helio(k, J), rAU = Math.hypot(h[0], h[1], h[2]);
         PL[k].g.position.copy(w(h).normalize().multiplyScalar(orbitR(rAU)));
       });
+      // the airliner on its way over (240 m a second, like a real one) and the space station on its orbit
+      var pt = (nowMs / 1000 % 300) / 300;
+      planeG.position.copy(here).multiplyScalar(1 + 10.6 / 6371).addScaledVector(planeFrom, 1 - pt).addScaledVector(planeTo, pt);
+      var issOn = D > 0.03 && D < 1.6;
+      if (issOn) {
+        if (nowMs - issSeen > 60000) issPhase = -0.15;     // (back after a while: it comes over again)
+        issSeen = nowMs; issPhase += dt * TAU / 5560;
+        var cp = Math.cos(issPhase), sp2 = Math.sin(issPhase);
+        issG.position.copy(here).multiplyScalar(cp).addScaledVector(issV, sp2).multiplyScalar(1 + 400 / 6371);
+        by.copy(issG.position).normalize(); bz.copy(here).multiplyScalar(-sp2).addScaledVector(issV, cp).normalize();
+        bx.crossVectors(by, bz).normalize();
+        iss.quaternion.setFromRotationMatrix(basis.makeBasis(bx, by, bz));
+      }
       earth.updateMatrixWorld(true);
       pin.getWorldPosition(farmW);
+      sunW.copy(Ew).negate().normalize();              // (towards the Sun, from the planet)
+      spin.getWorldQuaternion(spinQ).invert();
+      capMat.uniforms.sunL.value.copy(sunW).applyQuaternion(spinQ);
+      deckMat.uniforms.sunL.value.copy(capMat.uniforms.sunL.value);
 
-      // the camera: over the farm, then the Earth, then the Sun, then the middle of the galaxy
+      // the camera: over the farm, then the planet, then the Sun, then the middle of the galaxy
       up.copy(farmW).sub(Ew).normalize();
       north.copy(axis).sub(tmp.copy(up).multiplyScalar(axis.dot(up))).normalize();
       east.crossVectors(north, up).normalize();
       var lnD = Math.log(D), kw = smooth(Math.log(4), Math.log(70), lnD);
-      dirL.copy(east).multiplyScalar(dir.x).addScaledVector(up, dir.y).addScaledVector(north, -dir.z).normalize();
-      dirL.lerp(up, smooth(Math.log(0.25), Math.log(2.5), lnD) * 0.85).normalize();    // (higher up: more from straight above the farm)
+      // the tilt: the farm's own at first, then over towards the horizon (to see it curve and the sky darken), then
+      // from straight above as the whole planet comes into view; turning the farm view turns it all
+      var tiltU = Math.acos(Math.max(-1, Math.min(1, dir.y))), az = Math.atan2(dir.x, dir.z);
+      var phi = tiltU + (1.2 - tiltU) * smooth(Math.log(DA), Math.log(DA * 10), lnD);
+      phi += (0.12 - phi) * smooth(Math.log(0.15), Math.log(2.5), lnD);
+      dirL.copy(east).multiplyScalar(Math.sin(phi) * Math.sin(az)).addScaledVector(up, Math.cos(phi)).addScaledVector(north, -Math.sin(phi) * Math.cos(az)).normalize();
       dirE.set(dir.x, dir.y, dir.z).normalize();
       dirW.copy(dirL).lerp(dirE, kw);
       if (dirW.lengthSq() < 0.01) dirW.copy(dirE);
@@ -329,24 +641,39 @@
       focus.copy(farmW).lerp(Ew, a).multiplyScalar(1 - b);
       focus.lerp(tmp.copy(toward).multiplyScalar(GR * 0.55), c);
       var kA = Math.min(2.2, Math.max(1, 0.8 / aspect));          // (a phone held upright sees less side to side: stand further back)
+      kA = 1 + (kA - 1) * smooth(Math.log(0.1), Math.log(0.8), lnD);     // (but not low down, where it's the farm's own view)
       cam.position.copy(focus).addScaledVector(dirW, D * kA);
       cam.up.copy(kw < 0.5 ? up : Y);
       if (Math.abs(cam.up.dot(dirW)) > 0.97) cam.up.copy(kw < 0.5 ? north : X);
       cam.lookAt(focus);
-      cam.aspect = aspect; cam.near = Math.max(0.0004, D * 0.004); cam.far = Math.max(D * 60, 2400 + D * 3, 9e4);
+      cam.aspect = aspect;
+      var hE = Math.max(0, cam.position.distanceTo(Ew) - 1), km = hE * 6371;    // how high up we are
+      var two = D < 0.35;                              // (low down: the far things first, then the planet close up)
+      cam.near = two ? 0.01 : Math.max(0.0004, D * 0.004); cam.far = Math.max(D * 60, 2400 + D * 3, 9e4);
       if (c > 0) cam.far = Math.max(cam.far, GR * 3);
       cam.updateProjectionMatrix();
       stars.position.copy(cam.position); stars.scale.setScalar(cam.far * 0.8);
       sunLight.position.set(0, 0, 0);
 
+      // the sky from inside the air: blue, then darker and darker, then black
+      var thin = smooth(Math.log(9), Math.log(110), Math.log(Math.max(0.01, km)));
+      skyDome.visible = two && thin < 0.999;
+      if (skyDome.visible) {
+        skyDome.position.copy(cam.position); skyDome.scale.setScalar(cam.far * 0.5);
+        skyMat.uniforms.up.value.copy(cam.position).sub(Ew).normalize(); skyMat.uniforms.sun.value.copy(sunW); skyMat.uniforms.thin.value = thin;
+      }
+      skySun.visible = two;
+      if (two) skySun.position.copy(cam.position).addScaledVector(sunW, cam.far * 0.4);
+      sun.children[0].visible = halo.visible = !two;
+
       // what shows at this distance
-      var nearEarth = D < 40, far = D > 300;
-      show(pinName, D < 8); show(pinGlow, D < 30);
-      pinGlow.scale.setScalar(0.022 + 0.006 * Math.sin(Date.now() / 300));
+      var far = D > 300;
+      show(pinName, D < 8); show(pinGlow, D > 0.02 && D < 30); pinBall.visible = km > 1500;
+      pinGlow.scale.setScalar(0.022 + 0.006 * Math.sin(nowMs / 300));
       show(earthName, D > 8 && D < 3500); show(earthDot, D > 25 && D < 8e4);
       show(moonM, D < 3500); show(moonName, D > 6 && D < 700); show(moonDot, D > 60 && D < 3000);
       show(moonOrbit, D > 6 && D < 1500, 0.4 * (1 - smooth(400, 1500, D)));
-      show(sunName, D > 300 && D < 6e4); show(moonM, D < 3500); show(sunDot, D > 2000 && D < 6e5);
+      show(sunName, D > 300 && D < 6e4); show(sunDot, D > 2000 && D < 6e5);
       halo.scale.setScalar(Math.max(150, D * 0.02));
       orbits.forEach(function (ob) { show(ob, D > 300 && D < 3e5, 0.4 * smooth(300, 1200, D) * (1 - smooth(4e4, 3e5, D))); });
       Object.keys(PL).forEach(function (k) { show(PL[k].label, PL[k].outer ? D > 1500 && D < 1.1e4 : D > 300 && D < 3500); });
@@ -356,23 +683,51 @@
       neighbours.visible = D > 5000 && D < 1e6;
       neighbours.children.forEach(function (g) { g.children[1].visible = D > 1.4e4 && D < 1.6e5; });
       stars.material.opacity = 1 - smooth(4e5, 2e6, D) * 0.85;
-      atmo.visible = !far; cloudLayer.visible = D < 200;
-      if (nearEarth) halo.visible = true;
+      cap.visible = km < 3200; capMat.uniforms.fade.value = 1 - smooth(1000, 3200, km);
+      globe.scale.setScalar(cap.visible ? 0.9994 : 1);
+      deck.visible = km < 140; deckMat.uniforms.fade.value = 1 - smooth(35, 140, km);
+      show(cloudLayer, D < 200 && km > 20, 0.7 * smooth(20, 110, km));
+      atmo.visible = !far && km > 120; atmoMat.uniforms.k.value = smooth(120, 600, km);
+      planeG.visible = km > 3 && km < 70;
+      issG.visible = issOn; issName.visible = D > 0.05 && D < 1.2;
+      nodes.visible = D > 0.3 && D < 60;
+      nodes.children.forEach(function (n) { if (n.isGroup) n.children[1].visible = D > 0.6 && D < 15; });
+      pulses.forEach(function (p) {
+        var f = ((nowMs / 1000) * 0.22 + p.ph) % 1, k2 = Math.min(p.pts.length - 2, Math.floor(f * (p.pts.length - 1)));
+        p.s.position.copy(p.pts[k2]).lerp(p.pts[k2 + 1], f * (p.pts.length - 1) - k2);
+      });
+      geoRing.visible = D > 1.5 && D < 60; geoName.visible = D > 3 && D < 30;
 
-      renderer.render(scene, cam);
+      if (two) {                                       // the far things, then the planet close up (each with depth to spare)
+        cam.layers.set(0);
+        renderer.render(scene, cam);
+        var bg = scene.background, ac = renderer.autoClear;
+        scene.background = null; renderer.autoClear = false; renderer.clearDepth();
+        cam.layers.set(CLOSE);
+        cam.near = Math.max(2e-7, hE * 0.03); cam.far = Math.sqrt(hE * (2 + hE)) * 2.4 + 0.02;
+        cam.updateProjectionMatrix();
+        renderer.render(scene, cam);
+        scene.background = bg; renderer.autoClear = ac;
+        cam.layers.enableAll();
+      } else {
+        cam.layers.enableAll();
+        renderer.render(scene, cam);
+      }
 
       // the label
-      var lv = LEVELS[0];
-      for (var i = 0; i < LEVELS.length; i++) if (D >= LEVELS[i][0]) lv = LEVELS[i];
-      var sub = '';
-      if (lv[1] === 'clouds') sub = 'About ' + fmt((cam.position.distanceTo(Ew) - 1) * 6371) + ' km above ' + (o.here || 'the farm');
-      else if (lv[1] === 'earth') sub = '12,742 km across · it’s ' + (up.dot(tmp.copy(Ew).negate().normalize()) > 0 ? 'day' : 'night') + ' at ' + (o.here || 'the farm');
-      else if (lv[1] === 'moon') sub = 'The Moon is 384,400 km away · ' + phaseName(J).toLowerCase() + ' tonight';
-      else if (lv[1] === 'inner') sub = 'The Sun is 150 million km away: its light takes 8 minutes to reach us';
-      else if (lv[1] === 'solar') sub = 'Neptune is 4.5 billion km from the Sun · drawn much closer here';
-      else if (lv[1] === 'stars') sub = 'The nearest stars are 4 to 40 light years away (drawn much closer here)';
+      var lv = levelAt(D) || LEVELS[0], id = lv[1], sub, upTxt = 'About ' + height(km) + ' up';
+      if (id === 'over' || id === 'clouds') sub = upTxt + ' · low clouds float 1 to 3 km up';
+      else if (id === 'high') sub = upTxt + ' · planes fly about 10 km up';
+      else if (id === 'dark') sub = upTxt + ' · the air thins out and the sky turns black';
+      else if (id === 'edge') sub = upTxt + ' · space begins 100 km up (the Kármán line)';
+      else if (id === 'orbit') sub = upTxt + ' · the space station goes round every 90 minutes, 400 km up';
+      else if (id === 'planet') sub = 'Home of every Nevet · 12,742 km across · it’s ' + (up.dot(sunW) > 0 ? 'day' : 'night') + ' at ' + (o.here || 'the farm');
+      else if (id === 'moon') sub = 'The Moon is 384,400 km away · ' + phaseName(J).toLowerCase() + ' tonight';
+      else if (id === 'inner') sub = 'The Sun is 150 million km away: its light takes 8 minutes to reach us';
+      else if (id === 'solar') sub = 'Neptune is 4.5 billion km from the Sun · drawn much closer here';
+      else if (id === 'stars') sub = 'The nearest stars are 4 to 40 light years away (drawn much closer here)';
       else sub = 'Our galaxy: about 100,000 light years across, with 100 to 400 billion stars';
-      info.level = lv[1]; info.label = lv[2]; info.sub = sub; info.D = D;
+      info.level = id; info.label = lv[2]; info.sub = sub; info.D = D; info.alt = km; info.nodes = others.length + 1;
       return info;
     }
     return { frame: frame, scene: scene, camera: cam };
@@ -380,7 +735,7 @@
   function gauss(R) { return Math.sqrt(-2 * Math.log(R() + 1e-9)) * Math.cos(TAU * R()); }
 
   root.NevetSpace = {
-    create: create, AT: AT, MAX: MAX, spaceD: spaceD,
+    create: create, below: below, AT: AT, MAX: MAX, spaceD: spaceD,
     distFor: function (level) { return farmDist(GO[level]); },
     levels: LEVELS.map(function (l) { return l[1]; }),
     astro: { jd: jd, helio: helio, moon: moon, sunLon: sunLon, phaseName: phaseName, era: era }

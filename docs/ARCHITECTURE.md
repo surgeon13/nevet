@@ -436,22 +436,47 @@ party is on and shows what's playing.
 
 ### Zooming out to space
 
-`static/js/farm-space.js` (`NevetSpace`) is a second three.js scene drawn with the farm's renderer. farm3d.js lets
-OrbitControls go out to `NevetSpace.MAX` (7.2 million farm metres) when the page has `data.space` (not in the TV
-view); past `FAR_FARM` (250 m) the farm's focus and view glides stop, a ring of land (`RADII` 150-6000 m) stretches
-the ground to the horizon and the `#farm-veil` clouds thicken, and from `NevetSpace.AT` (360) on `drawFrame()`
-renders `space.frame(dist, dir, aspect, now)` instead of the farm. `spaceD()` maps the farm distance onto space
-units (the Earth's radius is 1) by a power law, so every level is a similar pinch away, and `glideTo` (🚀, ⤓ Farm,
-the Space tool) glides evenly in log distance. The camera's focus moves from the farm's pin to the Earth, the Sun,
-then the galaxy's centre, and its direction from the farm's local frame (east, up, north) to the ecliptic, so turning
-the farm view turns space. Positions are computed for the current time: the planets from JPL's approximate Keplerian
-elements, the Moon from a short series (so its phase is right), the Earth's turn from the Earth Rotation Angle,
-tilted 23.44°; the nearest stars and the galaxy's pole and centre are set in their real directions. Orbits are drawn
-at `400·√AU` and bodies far bigger than life; the HUD (`#farm-space-hud`) gives the real numbers. The Earth's map
-`static/img/earth.png` is drawn from Natural Earth's public-domain coastlines (the `world-atlas` 50m land shapes),
-its clouds and the planets are painted on canvases. `data.space` is `_space_data()`: the map home's lat/lng rounded
-to 0.1° (whole degrees for a viewer), or nothing, and then the page guesses the longitude from its time zone.
-`NevetSpace.astro` and `NevetFarm.space(dist)` are what the tests check.
+Three scripts. `static/js/farm-land.js` (`NevetLand`) draws the land round the farm, 24 km across, on one 2048 px
+canvas: the neighbours close in, then fields, woods, rivers, lakes, roads and villages (or dunes and round fields,
+snow and pine woods, jungle, a city, the open sea and islands, by the world), seeded by the site's name, so each
+Nevet has its own neighbourhood. `NevetLand.sea(o)` says where its sea is without drawing (the farm's ground dips
+under the water there). `static/js/farm-space.js` (`NevetSpace`) is a second three.js scene drawn with the farm's
+renderer, and `farm3d.js` joins them up.
+
+- **Over the farm (farm3d.js).** OrbitControls go out to `NevetSpace.MAX` (7.2 million farm metres) when the page has
+  `data.space` (not in the TV view). Past `FAR_FARM` (250 m) the farm's own glides stop, `limitTilt()` tips the view
+  down towards the farm as you rise, the haze thins, the ground ring (`LANDR.radii`, out to 28 km) carries the land
+  picture on a copy of its own mesh, and `makeAir()` adds birds, a hot-air balloon, a little plane and the low clouds
+  (sprites 1.4 to 2.3 km up). These are made the first time someone zooms out that far. The label comes from
+  `NevetSpace.below()`.
+- **The hand-over.** At `NevetSpace.AT` (2,600 m, inside the clouds, behind the `#farm-veil`) `drawFrame()` renders
+  `space.frame(dist, dir, aspect, now)` instead of the farm.
+- **The real size, low down.** `spaceD()` maps the farm distance onto space units (the planet's radius is 1) at the real
+  size up to AT, then `x + β·x²` in log distance beyond it. The climb carries straight on and each step goes further.
+  `glideTo` (🚀, ⤓ Farm, the Space tool) glides evenly in log distance.
+- **Two passes for depth.** Low down (`D < 0.35`) space draws in two passes: first the far layer (stars, the sky dome,
+  the Sun, the Moon, the planets), then, with the depth buffer cleared and near/far fitted to the height, the close
+  layer (`CLOSE`: the planet and everything on it). This keeps metres and astronomical units sharp in one view.
+- **The ground and the sky.** Round the farm lies a curved patch of the planet (`capGeo`, 1,700 km out). Its shader lays
+  the farm's land picture in the middle, a fainter picture of the country round about, then the planet's map. Above
+  it is a deck of low clouds 2.3 km up. The sky dome darkens with height (`thin`) and lights with the Sun's height
+  where you are, with a dusk glow. An airliner with its trail crosses 10.6 km up, and the space station (drawn 200
+  times bigger) comes over 400 km up at its real speed.
+- **The camera and the sky's arithmetic.** The camera's focus moves from the farm's pin to the planet, the Sun, then the
+  galaxy's centre. Its tilt goes from the farm's own, over towards the horizon (to see it curve), then from straight
+  above. Turning the farm view turns space. Positions are computed for the current time: the planets from JPL's
+  approximate Keplerian elements, the Moon from a short series (so its phase is right), the planet's turn from the
+  Earth Rotation Angle, tilted 23.44°. The nearest stars and the galaxy's pole and centre are set in their real
+  directions. Orbits are drawn at `400·√AU` and bodies far bigger than life; the HUD (`#farm-space-hud`) gives the
+  real numbers.
+- **Planet Nevet.** The map `static/img/planet-nevet.png` is drawn from Natural Earth's public-domain coastlines (the
+  `world-atlas` 50m land shapes) in Nevet's colours. Close up, the cap's shader turns its pink coastline into a
+  beach. `data.space.nodes` (other Nevets: `name`, `lat`, `lng`) are drawn as pins joined to this one by arcs with a
+  pulse running along them. The list is empty until the network shares where Nevets are.
+- **What the page is told.** `data.space` is `_space_data()`: the map home's lat/lng rounded to 0.1° (whole degrees for a
+  viewer), or nothing, and then the page guesses the longitude from its time zone.
+- **Tests.** `NevetSpace.astro`, `NevetSpace.below`, `NevetLand.sea` and `NevetFarm.space(dist)` are what the tests
+  check.
 
 ## Public access
 

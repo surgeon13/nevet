@@ -435,9 +435,9 @@
   }
   function island() {
     INNER_TREES.forEach(function (t, i) { palmTree(t[0], t[1], 1, 0.6 + i * 0.3); });
-    var sea = mesh(new THREE.PlaneGeometry(12000, 12000), new THREE.MeshToonMaterial({ color: 0x22b3d6, transparent: true, opacity: 0.62, depthWrite: false }));
+    var sea = mesh(new THREE.PlaneGeometry(60000, 60000), new THREE.MeshToonMaterial({ color: 0x22b3d6, transparent: true, opacity: 0.62, depthWrite: false }));
     sea.rotation.x = -PI / 2; sea.position.y = SEA_Y; scene.add(sea);
-    var deep = mesh(new THREE.PlaneGeometry(12000, 12000), '#1d5a85'); deep.rotation.x = -PI / 2; deep.position.y = -14; scene.add(deep);
+    var deep = mesh(new THREE.PlaneGeometry(60000, 60000), '#1d5a85'); deep.rotation.x = -PI / 2; deep.position.y = -14; scene.add(deep);
     var dry = function (x, z) { return hillH(x, z) > SEA_Y + 0.25; };
     outsideSpots(34, 0.2, 6, 3.2, 91, dry).forEach(function (s) { palmTree(s[0], s[1], rr(0.9, 1.2), rr(0.6, 1.6)); });
     // the reef: surf breaking all round
@@ -627,8 +627,8 @@
       outsideSpots(14, 1.5, 14, 3.5, 41, dry).forEach(function (s2) { palmTree(s2[0], s2[1]); });
       outsideSpots(22, 4, 38, 4.5, 42, dry).forEach(function (s2) { pine(s2[0], s2[1], rr(0.9, 1.3), s2[2] < 14); });
       // the sea, with waves rolling onto the beach
-      var sea = mesh(new THREE.PlaneGeometry(12000, 5800), new THREE.MeshToonMaterial({ color: 0x3f9bd8 }));
-      sea.rotation.x = -PI / 2; sea.position.set(0, SEA_Y, -26 - 2900 + NORTH); scene.add(sea);
+      var sea = mesh(new THREE.PlaneGeometry(60000, 30000), new THREE.MeshToonMaterial({ color: 0x3f9bd8 }));
+      sea.rotation.x = -PI / 2; sea.position.set(0, SEA_Y, -26 - 15000 + NORTH); scene.add(sea);
       var shallow = mesh(new THREE.PlaneGeometry(900, 7), new THREE.MeshBasicMaterial({ color: 0x8fd6ee, transparent: true, opacity: 0.55, depthWrite: false }));
       shallow.rotation.x = -PI / 2; shallow.position.set(0, SEA_Y + 0.01, -31.5 + NORTH); scene.add(shallow);
       for (var wv = 0; wv < 6; wv++) {

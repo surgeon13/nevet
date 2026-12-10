@@ -334,6 +334,44 @@
     if (WORLD === 'seaside' && sz > 0) { var b = Math.min(1, sz / 4); h = h * (1 - b) - Math.min(3.2, sz * 0.075); }
     return h;
   }
+  // The land all round, out to the horizon (farm-land.js draws it the first time someone zooms out; space lays the
+  // same picture on the planet). The farm's own seed, so each Nevet has its own neighbourhood.
+  var LANDR = { mean: 0, cz: FIRE.z, seg: 128,                    // (the ring of land round the farm: its rings, its height, its middle)
+                radii: [150, 175, 200, 225, 250, 280, 320, 370, 440, 540, 680, 880, 1050, 1200, 1450, 1700, 2100, 2500, 3100, 3800, 4800, 6000, 7500, 9000, 11000, 13000, 19000, 28000] }, LANDPIC = null;
+  function landOpts() {
+    var isle = Math.max(Math.abs(BOX.x0), Math.abs(BOX.x1), Math.abs(BOX.z0 - FIRE.z), Math.abs(BOX.z1 - FIRE.z)) + 20;
+    return { world: WORLD, ground: WD.ground, seed: (D.space && D.space.here) || 'Nevet', isle: isle, clear: WORLD === 'island' ? isle : 300,
+             coast: WORLD === 'seaside' ? BOX.z0 - 5 - FIRE.z : undefined };
+  }
+  var SEA_AT = window.NevetLand && (WORLD === 'island' || WORLD === 'seaside') ? null : false;
+  function seaAtRing(x, zr, rad) {                     // the island's and the seaside's open sea, past the farm's own shore
+    if (SEA_AT === false || rad < 700) return false;
+    if (!SEA_AT) SEA_AT = NevetLand.sea(landOpts());
+    return SEA_AT(x, zr);
+  }
+  function makeLand() {
+    if (LANDPIC || !window.NevetLand) return;
+    var o = landOpts(), land = NevetLand.make(o), tex = new THREE.CanvasTexture(land.canvas), half = land.km * 500;
+    tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    // (the same rings as the land under it, a little higher, so the two never cross)
+    var radii = LANDR.radii.filter(function (r) { return r >= o.clear * 0.9 && r <= half * 1.09; }), SEG = LANDR.seg, pts = [], uvs = [], idx = [];
+    radii.forEach(function (rad, ri) {
+      for (var si = 0; si < SEG; si++) {
+        var a = si / SEG * TAU, x = Math.cos(a) * rad, zr = Math.sin(a) * rad, z = LANDR.cz + zr;
+        var wgt = Math.min(1, Math.max(0, (700 - rad) / 400)), y = hillH(x, z) * wgt + LANDR.mean * (1 - wgt) - 0.05;
+        if (seaAtRing(x, zr, rad)) y = -16.2;
+        pts.push(x, y, z); uvs.push(x / (half * 2) + 0.5, 0.5 - zr / (half * 2));
+        if (ri) { var p0 = (ri - 1) * SEG + si, p1 = (ri - 1) * SEG + (si + 1) % SEG; idx.push(p0, p1, p0 + SEG, p1, p1 + SEG, p0 + SEG); }
+      }
+    });
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    var m = new THREE.Mesh(g, new THREE.MeshToonMaterial({ map: tex, transparent: true, alphaTest: 0.02, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    m.renderOrder = -1;
+    scene.add(m);
+    LANDPIC = { mesh: m, tex: tex, km: land.km, inner: o.clear * 1.5 / 1000 };
+  }
   (function () {
     var geo = new THREE.PlaneGeometry(440, 440, 110, 110);
     geo.rotateX(-PI / 2); geo.translate(0, 0, FIRE.z);   // (centred on the mud pit, like the farm)
@@ -344,15 +382,17 @@
     // the wide land beyond it, out to the horizon (zoomed far out, before the clouds): a ring under the farm's land
     // that follows the same hills and colours, calming to a steady height far out
     (function () {
-      var RADII = [150, 175, 200, 225, 250, 280, 320, 370, 440, 540, 680, 880, 1200, 1700, 2500, 3800, 6000], SEG = 128;
+      var RADII = LANDR.radii, SEG = LANDR.seg;
       var cz = FIRE.z, mean = 0, k, a;
       for (k = 0; k < 48; k++) { a = k / 48 * TAU; mean += hillH(Math.cos(a) * 300, cz + Math.sin(a) * 300) / 48; }
+      LANDR.mean = mean; LANDR.cz = cz;
       var pts = [], cc = [], idx = [];
       for (var ri = 0; ri < RADII.length; ri++) {
         for (var si = 0; si < SEG; si++) {
           a = si / SEG * TAU;
           var rx = Math.cos(a) * RADII[ri], rz = cz + Math.sin(a) * RADII[ri], wgt = Math.min(1, Math.max(0, (700 - RADII[ri]) / 400));
           var yy = hillH(rx, rz) * wgt + mean * (1 - wgt);
+          if (seaAtRing(rx, rz - cz, RADII[ri])) yy = -15.6;   // (the open sea: under the water)
           pts.push(rx, yy - 0.35, rz);
           paint(rx, rz, yy, Math.max(0, 1 - wgt) * 0.5); cc.push(c.r, c.g, c.b);
           if (ri) { var p0 = (ri - 1) * SEG + si, p1 = (ri - 1) * SEG + (si + 1) % SEG; idx.push(p0, p1, p0 + SEG, p1, p1 + SEG, p0 + SEG); }
@@ -2962,7 +3002,7 @@
         pp.needsUpdate = true; BLOOMFX.petals.material.opacity = 0.9 * day;
       }
     }
-    if (BLOOMFX.rainbow) { BLOOMFX.rainbow.material.uniforms.uOp.value = 0.42 * Math.max(0, day - 0.15); BLOOMFX.rainbow.visible = day > 0.2; }
+    if (BLOOMFX.rainbow) { BLOOMFX.rainbow.material.uniforms.uOp.value = 0.42 * Math.max(0, day - 0.15); BLOOMFX.rainbow.visible = day > 0.2 && camera.position.y < 260; }   // (from high up: no rainbow)
     BLOOMFX.flocks.forEach(function (f) {
       f.g.visible = n < 0.7;
       var a = now * f.sp + f.ph;
@@ -5813,7 +5853,13 @@
   // ---------------------------------------------------------------- camera
   var focusTarget = null, focusUntil = 0, follow = null, focusDist = null;
   function viewDistance() { return (camera.aspect < 0.8 ? 27 : camera.aspect < 1.2 ? 22 : 17) * ((ACTS && ACTS[current] && ACTS[current].view) || 1); }   // (the arena and the stage need a wider look)
+  function limitTilt() {                               // rising over the farm, you look down on it more and more (into the clouds)
+    if (!SPACE_ON) return;
+    var t = Math.min(1, Math.max(0, (camDist() - FAR_FARM) / (NevetSpace.AT - FAR_FARM)));
+    controls.maxPolarAngle = 1.36 - 0.76 * t * t * (3 - 2 * t);
+  }
   function stepCamera(now, dt) {
+    limitTilt();
     if (glideTo) {                                     // the long glides go evenly through every power of ten
       var go = camera.position.clone().sub(controls.target), gd = go.length();
       var nd = Math.exp(Math.log(gd) + (Math.log(glideTo) - Math.log(gd)) * Math.min(1, dt * 2.2));
@@ -6154,11 +6200,15 @@
   // whole farm stays clear and the sky stays whole from any distance (the village view sets its own haze).
   var FAR = camera.far;
   function stepSky() {
-    skyRig.position.set(camera.position.x, 0, camera.position.z);    // (along the ground: the horizon, the sun and the rainbow keep their heights)
+    skyRig.position.set(camera.position.x, Math.max(0, camera.position.y - 150), camera.position.z);    // (along the ground: the horizon, the sun and the rainbow keep their heights; far up, it rises with you)
     var d = camera.position.distanceTo(controls.target);
     if (!VIEW) {
-      var extra = Math.max(0, d - 40);
-      scene.fog.near = BASE_FOG[0] + extra * 0.9; scene.fog.far = BASE_FOG[1] + extra * 1.9;
+      var extra = Math.max(0, d - 40), fn = BASE_FOG[0] + extra * 0.9, ff = BASE_FOG[1] + extra * 1.9;
+      if (d > FAR_FARM) {                              // (up over the farm: a thinner haze, so the land round about shows)
+        var th = Math.min(1, (d - FAR_FARM) / 400);
+        fn += (d * 1.2 - fn) * th; ff += (d * 4.5 - ff) * th;
+      }
+      scene.fog.near = fn; scene.fog.far = ff;
     }
     var far = Math.max(FAR, d + 420, scene.fog.far + 40), near = Math.min(1, Math.max(0.1, d * 0.004));
     if (Math.abs(far - camera.far) > camera.far * 0.03 || Math.abs(near - camera.near) > 0.02) {
@@ -6166,6 +6216,86 @@
     }
     renderer.setClearColor(scene.fog.color, 1);       // (never a black gap, whatever happens)
   }
+  // Up over the farm: birds circling, a hot-air balloon drifting round, a little plane going over, and the low clouds
+  // (1.4 to 2.3 km up) that the farm hands over to space inside. Made the first time someone zooms out that far.
+  var AIR = null;
+  function makeAir() {
+    if (AIR) return;
+    AIR = { birds: [], group: new THREE.Group(), clouds: new THREE.Group(), cloudMat: null };
+    scene.add(AIR.group); scene.add(AIR.clouds);
+    var dark = new THREE.MeshBasicMaterial({ color: 0x2b2f38, side: THREE.DoubleSide });
+    var wingG = new THREE.BufferGeometry(); wingG.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.35, 0, 0, 0.45, 2.3, 0, 0.05], 3));
+    for (var i = 0; i < 18; i++) {                     // birds, in a few loose flocks
+      var b = new THREE.Group(), l = new THREE.Mesh(wingG, dark), r = new THREE.Mesh(wingG, dark);
+      r.scale.x = -1; b.add(l); b.add(r); b.scale.setScalar(1.8);
+      var flock = i % 3;
+      b.userData = { c: V([-120, 140, 30][flock] + rr(-25, 25), [70, 120, 170][flock] + rr(-12, 12), FIRE.z + [-90, 40, 160][flock] + rr(-25, 25)),
+                     r: [90, 130, 70][flock] + rr(-15, 15), sp: [0.11, -0.08, 0.14][flock] * rr(0.9, 1.1), ph: rr(0, TAU), l: l, rw: r };
+      AIR.group.add(b); AIR.birds.push(b);
+    }
+    // the balloon: stripes of Nevet pink, green and gold
+    var gores = document.createElement('canvas'); gores.width = 256; gores.height = 8;
+    var gg = gores.getContext('2d'), stripe = ['#ff5fa2', '#ffffff', '#5cc46a', '#ffd34d'];
+    for (var s = 0; s < 16; s++) { gg.fillStyle = stripe[s % 4]; gg.fillRect(s * 16, 0, 16, 8); }
+    var bal = new THREE.Group(), env = new THREE.Mesh(new THREE.SphereGeometry(9, 18, 14), new THREE.MeshToonMaterial({ map: new THREE.CanvasTexture(gores) }));
+    env.scale.set(1, 1.2, 1); bal.add(env);
+    var skirt = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 2, 3.5, 12, 1, true), new THREE.MeshToonMaterial({ color: 0xff5fa2, side: THREE.DoubleSide }));
+    skirt.position.y = -11.6; bal.add(skirt);
+    var basket = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.8, 2.4), new THREE.MeshToonMaterial({ color: 0x8a5a34 })); basket.position.y = -17; bal.add(basket);
+    var rope = new THREE.MeshBasicMaterial({ color: 0x5a4a3a });
+    [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function (q) {
+      var rp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 4.4, 4), rope); rp.position.set(q[0] * 1.5, -14.3, q[1] * 1.5); bal.add(rp);
+    });
+    bal.scale.setScalar(2.2); AIR.group.add(bal); AIR.balloon = bal;
+    // a little plane
+    var wht = new THREE.MeshToonMaterial({ color: 0xf2f4f8 }), red = new THREE.MeshToonMaterial({ color: 0xe0464e });
+    var pl = new THREE.Group(), body = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.45, 8, 8), wht);
+    body.rotation.x = PI / 2; pl.add(body);
+    var wing = new THREE.Mesh(new THREE.BoxGeometry(11, 0.2, 1.6), red); wing.position.set(0, 0.6, 0.6); pl.add(wing);
+    var tail = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.15, 1), red); tail.position.z = -3.6; pl.add(tail);
+    var fin = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.6, 1.1), red); fin.position.set(0, 0.8, -3.6); pl.add(fin);
+    pl.scale.setScalar(3); AIR.group.add(pl); AIR.plane = pl;
+    // the low clouds: soft puffs in heaps, fading into the haze far off
+    var puff = document.createElement('canvas'); puff.width = puff.height = 128;
+    var pg2 = puff.getContext('2d');
+    [[64, 74, 46], [40, 80, 30], [88, 80, 32], [56, 54, 30], [80, 58, 26]].forEach(function (c) {
+      var gr = pg2.createRadialGradient(c[0], c[1], 0, c[0], c[1], c[2]);
+      gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.65, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      pg2.fillStyle = gr; pg2.fillRect(0, 0, 128, 128);
+    });
+    AIR.cloudMat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(puff), transparent: true, depthWrite: false, fog: true, opacity: 0.95 });
+    for (var k = 0; k < 90; k++) {
+      var an = rr(0, TAU), dd = 500 + Math.pow(R(), 0.85) * 9500, cx = Math.cos(an) * dd, cz = FIRE.z + Math.sin(an) * dd, cy = rr(1450, 1950);
+      var n = 3 + Math.floor(R() * 5);
+      for (var q = 0; q < n; q++) {
+        var sp = new THREE.Sprite(AIR.cloudMat), size = rr(280, 650);
+        sp.scale.set(size * 1.7, size, 1); sp.position.set(cx + rr(-340, 340), cy + rr(-60, 260), cz + rr(-340, 340));
+        AIR.clouds.add(sp);
+      }
+    }
+  }
+  function stepAir(d) {
+    var t = clock.getElapsedTime();
+    AIR.group.visible = d > 110;
+    AIR.clouds.visible = d > 300;
+    if (AIR.group.visible) {
+      AIR.birds.forEach(function (b) {
+        var u = b.userData, th = u.ph + t * u.sp;
+        b.position.set(u.c.x + Math.cos(th) * u.r, u.c.y + Math.sin(th * 2) * 6, u.c.z + Math.sin(th) * u.r);
+        b.lookAt(u.c.x + Math.cos(th + 0.05 * Math.sign(u.sp)) * u.r, b.position.y, u.c.z + Math.sin(th + 0.05 * Math.sign(u.sp)) * u.r);
+        var f = Math.sin(t * 9 + u.ph * 3) * 0.55;
+        u.l.rotation.z = f; u.rw.rotation.z = -f;
+      });
+      var bt = t * 0.012;
+      AIR.balloon.position.set(Math.cos(bt) * 650, 430 + Math.sin(t * 0.07) * 25, FIRE.z + Math.sin(bt) * 650);
+      AIR.balloon.rotation.y = t * 0.05;
+      var pt = (t % 80) / 80;                            // (over every 80 seconds, at 900 m)
+      AIR.plane.position.set(-7000 + pt * 14000, 900, FIRE.z - 1800 + pt * 900);
+      AIR.plane.lookAt(AIR.plane.position.x + 14000, 900, AIR.plane.position.z + 900);
+    }
+    if (AIR.clouds.visible) AIR.cloudMat.color.setScalar(1 - night * 0.65);
+  }
+
   // Far out: the farm hands over to space (farm-space.js), with the clouds in between (farm-veil), and a label says
   // where you are, with a way back down and a way further out.
   var SPACE = null, spaceInfo = null, spaceDir = new THREE.Vector3();
@@ -6174,26 +6304,30 @@
   function glide(dist) { glideTo = Math.max(controls.minDistance, Math.min(controls.maxDistance, dist)); controls.autoRotate = false; setFollow(null); focusTarget = null; }
   function drawFrame() {
     var d = camDist(), AT = SPACE_ON ? NevetSpace.AT : 1e9;
+    if (SPACE_ON && d > 180) { makeLand(); makeAir(); }
+    if (AIR) stepAir(d);
     if (d >= AT) {
-      if (!SPACE) SPACE = NevetSpace.create(renderer, D.space);
+      if (!SPACE) SPACE = NevetSpace.create(renderer, Object.assign({}, D.space, LANDPIC ? { land: LANDPIC.tex, landKm: LANDPIC.km, inner: LANDPIC.inner } : {}, { ground: WD.ground[1] }));
       spaceDir.copy(camera.position).sub(controls.target).normalize();
       spaceInfo = SPACE.frame(d, spaceDir, camera.aspect, new Date());
     } else {
       spaceInfo = null;
       renderer.render(scene, camera);
     }
-    if (veil) {                                        // the clouds: thicker on the way up, thinning out above them
-      var v = d < FAR_FARM ? 0 : d < AT ? (d - FAR_FARM) / (AT - FAR_FARM) : Math.max(0, 1 - (d - AT) / (AT * 0.5));
+    if (veil) {                                        // inside the clouds: thicker on the way up, thinning out above them
+      var v = d < AT * 0.62 ? 0 : d < AT ? (d - AT * 0.62) / (AT * 0.38) : Math.max(0, 1 - (d - AT) / (AT * 0.8));
       v = v * v * (3 - 2 * v);
       veil.hidden = v < 0.01;
       if (!veil.hidden) { veil.style.opacity = v.toFixed(3); veil.style.transform = 'scale(' + (1 + (d < AT ? v : 2 - v) * 0.35).toFixed(3) + ')'; }
     }
     if (hud) {
-      var lv = spaceInfo ? spaceInfo.level : d > FAR_FARM * 0.9 && SPACE_ON ? 'up' : null;
+      var low = !spaceInfo && SPACE_ON && d > FAR_FARM * 0.9 ? NevetSpace.below(d, camera.position.y - LANDR.mean, D.space.here) : null;
+      var said = spaceInfo || low;
+      var lv = said ? said.level : d > FAR_FARM * 0.9 && SPACE_ON ? 'up' : null;
       hud.hidden = !lv;
-      if (lv && (lv !== hudLv || (spaceInfo && hud.dataset.sub !== spaceInfo.sub))) {
-        hud.querySelector('b').textContent = spaceInfo ? spaceInfo.label : 'Up, up and away';
-        hud.querySelector('small').textContent = hud.dataset.sub = spaceInfo ? spaceInfo.sub : 'Keep zooming out: through the clouds and into space';
+      if (lv && (lv !== hudLv || (said && hud.dataset.sub !== said.sub))) {
+        hud.querySelector('b').textContent = said ? said.label : 'Up, up and away';
+        hud.querySelector('small').textContent = hud.dataset.sub = said ? said.sub : 'Keep zooming out: into the air, through the clouds and into space';
         hud.querySelector('.fsh-out').hidden = lv === 'galaxy';
       }
       hudLv = lv;
@@ -6202,12 +6336,12 @@
   if (hud) {
     hud.querySelector('.fsh-home').addEventListener('click', function () { glide(viewDistance() * 1.6); });
     hud.querySelector('.fsh-out').addEventListener('click', function () {
-      var order = NevetSpace.levels, at = spaceInfo ? order.indexOf(spaceInfo.level) : -1, next = order[Math.max(1, at + 1)];
+      var order = NevetSpace.levels, next = order[order.indexOf(hudLv) + 1];
       if (next) glide(NevetSpace.distFor(next));
     });
   }
   var spaceBtn = document.getElementById('farm-space');
-  if (spaceBtn) { spaceBtn.hidden = !SPACE_ON; spaceBtn.addEventListener('click', function () { if (VIEW) setView(null, true); glide(NevetSpace.distFor('earth')); }); }
+  if (spaceBtn) { spaceBtn.hidden = !SPACE_ON; spaceBtn.addEventListener('click', function () { if (VIEW) setView(null, true); glide(NevetSpace.distFor('planet')); }); }
   var lastDraw = 0;
   function loop() {
     if (!running) return;
@@ -6236,9 +6370,10 @@
     acid: function () { return { playing: acid.playing, bpm: BPM, step: acid.step, cut: acid.cut, beats: beatsAt(clockNow()), engine: !!(acidPanel && acidPanel.engine) }; },
     synth: function () { return acidPanel && acidPanel.engine; },
     space: function (dist) {                           // NevetFarm.space(1e5) puts the camera that far out; () says where it is
-      if (dist) { glideTo = null; var o = camera.position.clone().sub(controls.target); camera.position.copy(controls.target).add(o.setLength(dist)); controls.update(); drawFrame(); }
-      return { dist: camDist(), on: !!spaceInfo, level: spaceInfo && spaceInfo.level, label: spaceInfo ? spaceInfo.label : null, gliding: !!glideTo,
-               veil: veil && !veil.hidden ? +veil.style.opacity : 0 };
+      if (dist) { glideTo = null; var o = camera.position.clone().sub(controls.target); camera.position.copy(controls.target).add(o.setLength(dist)); limitTilt(); controls.update(); drawFrame(); }
+      return { dist: camDist(), on: !!spaceInfo, level: hudLv === 'up' ? null : hudLv, label: hud && !hud.hidden ? hud.querySelector('b').textContent : null,
+               gliding: !!glideTo, veil: veil && !veil.hidden ? +veil.style.opacity : 0, alt: spaceInfo ? spaceInfo.alt : (camera.position.y - LANDR.mean) / 1000,
+               nodes: spaceInfo ? spaceInfo.nodes : 0, land: !!LANDPIC, air: !!AIR };
     },
     simulate: function (sec) { for (var t = 0; t < sec; t += 0.05) step(0.05); },
     surprise: function (id) {                          // NevetFarm.surprise('aliens') starts one; NevetFarm.surprise() says what's on

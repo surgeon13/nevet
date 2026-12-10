@@ -287,28 +287,38 @@ go. The camera button saves a picture. On a phone, the farm's tools
 party) are behind the **⋯** button at the top, so the title has room. On a
 keyboard: keys 1-7 pick an activity, A turns auto on and off, Esc goes back.
 
-**Zoom out to space** 🚀: keep zooming out (pinch or scroll) and the farm
-gives way to the clouds, then space. How far can you go? All the way to
-the Milky Way:
+**Zoom out to space** 🚀: keep zooming out (pinch or scroll) and you rise
+over the farm, through the clouds and into space. How far can you go? All
+the way to the Milky Way:
 
 | Zoom out to | What you see |
 |---|---|
-| Above the clouds | the land round the farm, with the farm's pin |
-| Planet Earth | the whole Earth, lit by the Sun as it is right now (night where it's night) |
-| The Earth and the Moon | the Moon where it is tonight, in tonight's phase |
+| Over the farm | birds circling, a hot-air balloon, a little plane, and the land all round: the neighbours' fields, woods, rivers, roads and villages (dunes, snow, jungle, a city or the open sea, by your farm's world) |
+| Into the clouds | the low clouds, 1 to 3 km up |
+| Above the clouds | the same land from higher up, an airliner and its trail, about 10 km up |
+| The sky turns dark | the sky goes from blue to black and the horizon starts to curve |
+| The edge of space | 100 km up, a thin blue line of air along the curved horizon |
+| Where the space station flies | the space station coming over, 400 km up |
+| Planet Nevet | our planet, the home of every Nevet, lit by the Sun as it is right now (night where it's night), with your Nevet's pin |
+| Planet Nevet and the Moon | the Moon where it is tonight, in tonight's phase |
 | The inner planets | the Sun, Mercury, Venus, the Earth and Mars at today's places |
 | The Solar System | out to Neptune, with Saturn's rings |
 | Among the stars | the Sun's neighbours: Alpha Centauri, Sirius, Vega and more |
 | The Milky Way | our whole galaxy, with the Sun marked "You are here" |
 
-The label at the bottom says where you are and gives the real sizes and
-distances (the pictures squeeze them so everything fits on a screen).
-**🚀** goes one step further out, **⤓ Farm** flies you home, and the
-**Space** button in the farm's tools goes straight out to the Earth.
-Turning the view while you're out there turns space too. The farm's pin
-is the Map's home (an admin sets it on the Map; until then it's a guess
-from your time zone, marked "about here"). The live TV view stays on the
-farm.
+The label at the bottom says where you are and how high up. Up to the
+clouds everything is its real size, so the climb is smooth. Further out,
+the pictures squeeze sizes and distances so everything fits on a screen,
+and the label gives the real numbers. Each Nevet gets its own
+neighbourhood round the farm, and it's the same land on the farm and from
+space. **🚀** goes one step further out, **⤓ Farm** flies you home, and
+the **Space** button in the farm's tools goes straight out to Planet
+Nevet. Turning the view while you're out there turns space too. The farm's
+pin is the Map's home (an admin sets it on the Map; until then it's a
+guess from your time zone, marked "about here"). Planet Nevet is the real
+Earth in Nevet's colours. When Nevets share where they are, the linked
+Nevets will show on it too, each joined to yours by a glowing line. The
+live TV view stays on the farm.
 
 **The farm blooms with its people** 🌸: the more heroes join, invite
 friends and connect, the more the farm grows. The **Bloom** badge under

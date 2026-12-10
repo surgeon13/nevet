@@ -55,9 +55,10 @@ in one go.
   only from real garden work, and the waterflow brings brooks, rivers,
   waterfalls and a lake as it grows. There are nine different settings (desert, seaside, snowy mountains,
   jungle, a city...), and it can run as a live channel on a TV. Zoom out
-  far enough and you fly up through the clouds into space: the Earth with
-  the farm on it, the Moon, the planets where they are today, the nearest
-  stars and the whole Milky Way.
+  and you rise over the farm and the land all round it, up through the
+  clouds and the darkening sky into space: Planet Nevet (our Earth, home
+  of every Nevet) with your farm on it, the Moon, the planets where they
+  are today, the nearest stars and the whole Milky Way.
 - 🎈 **Events** for parties, festivals and work days: the next ones on the
   dashboard with one-tap "Going", a QR code and printable poster to invite
   people, volunteer jobs, a map of the site, check-ins and photos. While
@@ -160,6 +161,6 @@ belong to you or your garden.
 
 MIT, see [LICENSE](LICENSE).
 
-The Earth's map in the farm's space view is drawn from
+The planet's map in the farm's space view (Planet Nevet) is drawn from
 [Natural Earth](https://www.naturalearthdata.com/) (public domain), by way
 of the [world-atlas](https://github.com/topojson/world-atlas) shapes.
