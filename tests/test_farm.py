@@ -518,12 +518,21 @@ def test_synth_patterns_save_load_and_styles(server):
 SC_STUB = """(function () {            // the test's stand-in for SoundCloud's player-control script
   window.__sc = {};
   var W = function () { return { bind: function (e, fn) { window.__sc[e] = fn; if (e === 'ready') setTimeout(fn, 20); },
-                                 play: function () { window.__sc.played = true; }, isPaused: function (cb) { cb(true); } }; };
+                                 play: function () { window.__sc.played = true; }, isPaused: function (cb) { cb(true); },
+                                 load: function (url) { window.__sc.loaded = url; } }; };
   W.Events = { READY: 'ready', FINISH: 'finish', PLAY: 'play', PAUSE: 'pause' };
   window.SC = { Widget: W };
 })();"""
-MC_STUB = """window.Mixcloud = { PlayerWidget: function () {   // ... and for Mixcloud's
-  return { ready: Promise.resolve(), play: function () {}, events: { ended: { on: function (fn) { window.__mc = fn; } } } }; } };"""
+MC_STUB = """window.Mixcloud = { PlayerWidget: function () {   // ... and for Mixcloud's (window.__mcBlocked: a phone that wants a tap)
+  var w = window.__mcw = { paused: true, loads: [], plays: 0, on: {}, made: (window.__mcw ? window.__mcw.made : 0) + 1 };
+  function ev(name) { return { on: function (fn) { (w.on[name] = w.on[name] || []).push(fn); }, off: function () {} }; }
+  function fire(name) { (w.on[name] || []).forEach(function (fn) { fn(); }); }
+  window.__mc = function () { w.paused = true; fire('ended'); };
+  return { ready: Promise.resolve(),
+           play: function () { w.plays++; if (!window.__mcBlocked) { w.paused = false; fire('play'); } return Promise.resolve(); },
+           getIsPaused: function () { return Promise.resolve(w.paused); },
+           load: function (key, start) { w.loads.push(key); w.paused = !(start && !window.__mcBlocked); if (!w.paused) fire('play'); return Promise.resolve(); },
+           events: { ended: ev('ended'), play: ev('play'), pause: ev('pause') } }; } };"""
 
 
 def test_music_party_with_a_speaker(server, monkeypatch):
@@ -619,6 +628,71 @@ def test_music_party_with_a_speaker(server, monkeypatch):
     conn.execute("DELETE FROM music_items")
     conn.commit()
     conn.close()
+
+
+def test_music_mixcloud_plays_on_from_show_to_show(server, monkeypatch):
+    """Phones hold a Mixcloud show back until someone taps: the speaker says so with a big ▶ that starts it, and the
+    next Mixcloud show plays in the same player (it loads it itself), so one tap keeps the party going."""
+    import json as _json
+    import music
+    from test_music import MC_LINK, MC_OEMBED, fake_fetch
+    MC2_LINK = "https://www.mixcloud.com/wormfm/worm-disco-night/"
+
+    def fetch2(url):
+        if url.startswith("https://app.mixcloud.com/oembed/") and "worm-disco-night" in url:
+            return url, _json.dumps(dict(MC_OEMBED, title="Worm Disco Night", html=MC_OEMBED["html"].replace("sunday-compost-session", "worm-disco-night")))
+        return fake_fetch(url)
+    monkeypatch.setattr(music, "fetch", fetch2)
+    first, _ = music.add(MC_LINK, SEED_ID("Dana"))
+    second, _ = music.add(MC2_LINK, SEED_ID("Dana"))
+    music.enqueue(first["id"], SEED_ID("Dana"))
+    music.enqueue(second["id"], SEED_ID("Dana"))
+    errors = []
+
+    def outside(route):
+        if "widgetApi.js" in route.request.url:
+            return route.fulfill(status=200, content_type="text/javascript", body=MC_STUB)
+        return route.fulfill(status=200, content_type="text/html", body="<html><body>a player</body></html>")
+
+    try:
+        with playwright.sync_playwright() as p:
+            browser = p.chromium.launch()
+            ctx = browser.new_context(viewport={"width": 390, "height": 800})
+            ctx.route(lambda u: not u.startswith(server), outside)
+            ctx.add_init_script("window.__mcBlocked = true")               # like a phone: no music before a tap
+            pg = ctx.new_page()
+            pg.on("pageerror", lambda e: errors.append(str(e)))
+            pg.goto(server + "/login")
+            pg.fill("input[name=name]", "Michael") if pg.locator("input[name=name]").is_visible() else \
+                pg.locator(".picker-hero[data-name='Michael']").first.click()
+            pg.fill("input[name=password]", PASSWORD)
+            pg.locator("button[type=submit]").first.click()
+            pg.wait_for_url(lambda u: "/login" not in u)
+            pg.goto(server + "/music/speaker")
+            pg.click(".mu-start")
+            pg.wait_for_selector(".mu-stage .mu-tap", timeout=10000)        # held back: the big ▶ asks for the tap
+            assert "Tap to start" in pg.inner_text(".mu-tap")
+            pg.evaluate("window.__mcBlocked = false")                     # (the tap lets it play)
+            pg.click(".mu-tap")
+            pg.wait_for_function("window.__mcw.plays >= 2 && !window.__mcw.paused")
+            pg.wait_for_selector(".mu-tap", state="detached", timeout=5000)
+            pg.evaluate("document.querySelector('.mu-stage iframe').dataset.first = '1'")
+            pg.evaluate("window.__mc()")                                  # the show ended: the next one, same player
+            pg.wait_for_function("document.querySelector('.mu-now').innerText.indexOf('Worm Disco Night') >= 0", timeout=10000)
+            pg.wait_for_function("window.__mcw.loads.length === 1")
+            assert pg.evaluate("window.__mcw.loads[0]") == "/wormfm/worm-disco-night/"
+            assert pg.evaluate("window.__mcw.made") == 1 and pg.get_attribute(".mu-stage iframe", "data-first") == "1"
+            assert pg.locator(".mu-stage iframe").count() == 1 and "Worm Disco Night" in pg.get_attribute(".mu-stage iframe", "title")
+            pg.wait_for_timeout(4000)
+            assert pg.locator(".mu-tap").count() == 0                     # (it played on by itself: no tap needed)
+            assert not errors, errors
+            browser.close()
+    finally:
+        conn = __import__("farm_db").get_conn()
+        conn.execute("DELETE FROM music_queue")
+        conn.execute("DELETE FROM music_items")
+        conn.commit()
+        conn.close()
 
 
 def test_music_on_the_farm_in_every_activity(server, monkeypatch):

@@ -1,5 +1,14 @@
 # Changelog
 
+## Mixcloud plays on at the party
+
+- On the party speaker (and the farm's 🔊 party queue), a Mixcloud or
+  SoundCloud player now stays put and loads the next show from the same
+  service itself, so after one tap it keeps playing from song to song.
+- Phones won't start music in those players until someone taps. When a
+  song is held back, a big **▶ Tap to start the music** button shows
+  instead of a silent player.
+
 ## Tills are now registers
 
 - Every point of sale's sales screen is now called a **register**:

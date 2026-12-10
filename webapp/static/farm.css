@@ -330,3 +330,7 @@ html, body.farm-body { height: 100%; margin: 0; overflow: hidden; background: #6
 @keyframes fs-pop { from { transform: translateX(-50%) scale(.6); opacity: 0; } }
 @keyframes fs-wobble { 50% { transform: rotate(-12deg) scale(1.12); } }
 @media (prefers-reduced-motion: reduce) { .farm-surprise, .farm-surprise .fs-emoji { animation: none; } }
+
+.fm-radio .mu-tap { display: block; width: 100%; margin: 6px 0; padding: 8px 12px; border: 0; border-radius: 10px; cursor: pointer;
+  background: #e83e8c; color: #fff; text-align: left; font: inherit; }
+.fm-radio .mu-tap b { font-size: 15px; }

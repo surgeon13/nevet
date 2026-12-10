@@ -75,12 +75,14 @@
     document.addEventListener('pointerdown', function (e) { if (!menu.hidden && !menu.contains(e.target) && e.target !== btn && !btn.contains(e.target)) close(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !menu.hidden) { e.stopPropagation(); close(); } }, true);
 
-    // ---- the radio panel: what's playing from Music, in the service's slim player
+    // ---- the radio panel: what's playing from Music, in the service's slim player (one player, kept from song to
+    // song where it can be: see NevetPlayer.deck)
+    var stage = el('div', 'fm-stage'), deck = NevetPlayer.deck(stage, { mini: true }), shownKey = null;
     function drawRadio(it, note) {
-      radio.innerHTML = '';
+      Array.prototype.slice.call(radio.children).forEach(function (c) { if (c !== stage) c.remove(); });
       radio.hidden = mode !== 'queue' && mode !== 'song';
       document.body.classList.toggle('fm-radio-on', !radio.hidden);
-      if (radio.hidden) return;
+      if (radio.hidden) { deck.clear(); shownKey = null; return; }
       var row = el('div', 'fm-row');
       var w = el('div', 'fm-w');
       w.appendChild(el('b', '', it ? it.title : (mode === 'queue' ? 'The party queue' : 'Music')));
@@ -89,13 +91,17 @@
       row.appendChild(w);
       if (mode === 'queue' && it) row.appendChild(small('⏭', 'Next', function () { next(qid); }));
       row.appendChild(small('✕', 'Stop the music', function () { play('off'); }));
-      radio.appendChild(row);
+      radio.insertBefore(row, radio.firstChild);
+      if (!stage.parentNode) radio.appendChild(stage);
       if (it) {
-        var f = NevetPlayer.frame(it, true, true);
-        radio.appendChild(f);
-        if (mode === 'queue') { var mine = qid; NevetPlayer.whenEnds(it, f, function () { if (mode === 'queue' && qid === mine) next(mine); }); }
+        var key = mode + ':' + (mode === 'queue' ? qid : it.id);
+        if (key !== shownKey) {
+          shownKey = key;
+          var mine = qid;
+          deck.show(it, mode === 'queue' ? function () { if (mode === 'queue' && qid === mine) next(mine); } : null);
+        }
         if (it.source === 'bandcamp') radio.appendChild(el('p', 'fm-note', mode === 'queue' ? 'Bandcamp can’t say when it ends: tap ⏭ then.' : 'Tap ▶ in Bandcamp’s player.'));
-      }
+      } else { deck.clear(); shownKey = null; }
     }
     function small(text, title, fn) {
       var b = el('button', 'fm-btn', text); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title);

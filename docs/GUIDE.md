@@ -944,6 +944,11 @@ only) is the music everyone on the farm shares, the first part of
 3. When a SoundCloud or Mixcloud item ends, the speaker moves on by
    itself. Bandcamp's player can't tell Nevet when it ends, so someone taps
    **⏭ Next** (on the speaker or on any phone).
+   Phones (iPhones most of all) won't start music inside a SoundCloud or
+   Mixcloud player until someone taps it. If a song is held back, a big
+   pink **▶ Tap to start the music** button shows. Tap it, or tap ▶ in the
+   player itself. After that one tap, the same player plays the next songs
+   from that service by itself.
 4. Take your own things off the queue with ✕; admins can **Clear the
    queue**. On the 3D farm, the party shows what's playing under its name.
 

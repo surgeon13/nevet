@@ -57,3 +57,14 @@
 .mu-controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .mu-controls[hidden], .mu-hint[hidden] { display: none; }
 @media (max-width: 480px) { .mu-cover-l { width: 84px; height: 84px; } .mu-now-big .mu-title { font-size: 20px; } }
+
+/* a song the browser held back until someone taps (phones): one big button starts it */
+.mu-tap { display: block; width: 100%; margin: 0 0 10px; padding: 14px 16px; border: 0; border-radius: 12px; cursor: pointer;
+  background: #e83e8c; color: #fff; text-align: left; font: inherit; box-shadow: 0 6px 18px rgba(232, 62, 140, .35);
+  animation: mu-tap-pulse 1.6s ease-in-out infinite; }
+.mu-tap b { display: block; font-size: 20px; }
+.mu-tap small { display: block; margin-top: 4px; opacity: .9; font-size: 13px; }
+.mu-tap-mini { padding: 8px 12px; margin: 6px 0; }
+.mu-tap-mini b { font-size: 15px; }
+@keyframes mu-tap-pulse { 50% { box-shadow: 0 6px 30px rgba(232, 62, 140, .7); } }
+@media (prefers-reduced-motion: reduce) { .mu-tap { animation: none; } }

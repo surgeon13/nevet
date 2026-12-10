@@ -158,7 +158,7 @@
   }
 
   // ---------- the speaker page
-  var started = false, playing = null, lock = null;
+  var started = false, playing = null, lock = null, deck = null;
   function speaker() {
     var now = S.party.now, box = $('.mu-now'), stage = $('.mu-stage');
     box.innerHTML = '';
@@ -184,11 +184,10 @@
     if (!started) return;
     var qid = now ? now.qid : null;
     if (qid === playing) return;                   // (the same thing: let it play on)
-    playing = qid; stage.innerHTML = '';
-    if (!now) return;
-    var f = frame(now, true);
-    stage.appendChild(f);
-    NevetPlayer.whenEnds(now, f, function () { if (playing === qid) act({ action: 'next', qid: qid }); });
+    playing = qid;
+    if (!deck) deck = NevetPlayer.deck(stage);
+    if (!now) { deck.clear(); return; }
+    deck.show(now, function () { if (playing === qid) act({ action: 'next', qid: qid }); });
   }
   function startSpeaker() {
     started = true;
