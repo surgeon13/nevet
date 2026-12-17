@@ -13,6 +13,8 @@ from flask.sessions import SecureCookieSessionInterface
 from flask import Flask, render_template, request, redirect, url_for, session, send_from_directory, jsonify, abort, g
 from logging_config import setup_logging, LOGS_DIR
 import about
+import usage
+import fights
 import activity_views as av
 import auth
 import farm_db
@@ -158,6 +160,9 @@ def load_user_and_guard():
         if looking and request.method in ("GET", "HEAD") and viewers.viewable(request.endpoint):
             g.user, g.viewer = dict(viewers.GUEST), True          # a viewer: can look, can't change anything
             return None
+        if looking and request.method == "POST" and request.endpoint == "api_time":
+            g.user, g.viewer = dict(viewers.GUEST), True          # (a guest's time on the pages they can see: counted, nameless)
+            return None
         if looking and request.method not in ("GET", "HEAD"):
             if request.path.startswith("/api/"):
                 return jsonify({"error": "Viewers can look around but not change things. Join Nevet to take part."}), 403
@@ -197,8 +202,12 @@ def _kiosk_session():
 @app.context_processor
 def inject_user():
     u, viewer = g.get("user"), bool(g.get("viewer"))
+    # time on Nevet (usage.py): which part of Nevet this page is, for nevet-time.js (signed in or a guest; not a kiosk)
+    place = usage.place_of(request.endpoint) if u and not g.get("kiosk") and request.method == "GET" else None
+    hero = (request.view_args or {}).get("grower_id") if request.endpoint in ("grower_page", "hero_card") else None
     return {"current_user": None if viewer else u, "viewer": viewer, "csrf_token": lambda: auth.csrf_token(session),
-            "pending_connections": farm_db.pending_for(u["id"]) if u and not viewer else 0}
+            "pending_connections": farm_db.pending_for(u["id"]) if u and not viewer else 0,
+            "time_place": place, "time_hero": hero}
 
 
 app.jinja_env.globals["is_viewer"] = lambda: bool(g.get("viewer"))      # (for macros imported without the page's context)
@@ -285,9 +294,22 @@ def hub():
         about=about.info(),
         events_now=events.happening(),
         events_next=events.upcoming(days=60),
-        events_soon=_events_for_dashboard(g.user["id"]),
+        events_soon=_events_for_dashboard(g.user["id"]), herald=_herald(),
         board=leaderboards.dashboard(g.user["id"]), catalog=heroes.catalog(),
     )
+
+
+def _herald():
+    """What the chaos herald announces on the dashboard's brain and the farm (event-herald.js): what's on now and
+    the next events (60 days), how many are going and how many jobs still need hands."""
+    out = []
+    for ev in events.soon(limit=8, days=60):
+        need = sum(t["open"] for t in events.tasks(ev["id"]) if not t["done"])
+        out.append({"id": ev["id"], "title": ev["title"], "emoji": ev["kind_info"]["emoji"], "when": ev["when"],
+                    "days": ev["days_to"], "now": ev["phase"] == "now", "place": ev.get("place") or "",
+                    "going": ev["expected"], "need": need,
+                    "url": url_for("event_join", event_id=ev["id"], v=1) if g.viewer else url_for("event_page", event_id=ev["id"])})
+    return out
 
 
 def _events_for_dashboard(me):
@@ -578,8 +600,10 @@ def grower_page(grower_id):
     hero = hero_view(grower, farm_db.grower_counts(grower_id))
     bundle = av.activity_bundle(grower_id)
     pw = games.powers(grower_id)
+    usage.look_visit(grower_id, None if g.viewer else g.user["id"])          # (someone came to see this hero)
     return render_template(
         "grower_detail.html", grower=grower, hero=hero, b=bundle, is_me=g.user["id"] == grower_id,
+        my_time=usage.summary(7, grower_id)["me"] if not g.viewer and g.user["id"] == grower_id else None,
         catalog=heroes.catalog(), can_edit=can_edit_hero(grower_id),
         has_account=bool(grower["password_hash"]), created=request.args.get("created") == "1",
         pw_set=request.args.get("pw_set") == "1", pw_error=request.args.get("pw_error"),
@@ -590,6 +614,7 @@ def grower_page(grower_id):
         rel_candidates=[r for r in farm_db.list_growers() if r["id"] != grower_id],
         powers=pw, powers_k=games.LEVEL_POWER, skills=games.SKILLS, game_stats=games.hero_stats(grower_id), glory=games.glory(games.hero_stats(grower_id)),
         matches=games.recent_matches(6, grower_id), styles=games.ARENA_STYLES,
+        fight_record=fights.record(grower_id, None, fights.kinds_for(not g.viewer)),
         invites=invites.summary(grower_id), mine=_my_invite(grower_id) if g.user["id"] == grower_id and not g.viewer else None,
         passports=_passports(grower_id),
         inviter_candidates=[] if g.viewer else _inviter_candidates(grower_id),
@@ -1320,7 +1345,55 @@ def stats():
                            recent=games.recent_matches(10), totals=games.totals(), styles=games.ARENA_STYLES,
                            bracket=games.bracket(), champions=games.champions(8), records=games.records(games.leaderboard(None)),
                            moves=[k for k in ("punches", "pushes", "strikes") if any(r.get(k) for r in fighters)],
-                           names={g["id"]: g["name"] for g in farm_db.list_growers()})
+                           names={g["id"]: g["name"] for g in farm_db.list_growers()},
+                           fight_board=fights.board(days, fights.kinds_for(not g.viewer)), fight_grid=fights.grid(days, fights.kinds_for(not g.viewer)))
+
+
+# ---------- fights (fights.py): every hero's record against every other ----------
+@app.route("/api/fights")
+def api_fights():
+    """Everyone's fight record (?days=7|30, default all time): wins, losses, draws, ratio, win rate, and the
+    head-to-head grid. Members only (it includes the games corner)."""
+    days = request.args.get("days", type=int)
+    return jsonify({"board": fights.board(days), "grid": fights.grid(days), "kinds": fights.KINDS})
+
+
+@app.route("/api/fights/<int:grower_id>")
+def api_fights_hero(grower_id):
+    """One hero's fights: totals, ratio, streaks, each kind, and the record against every opponent."""
+    if not farm_db.get_grower(grower_id):
+        return jsonify({"error": "No such hero."}), 404
+    return jsonify(fights.record(grower_id, request.args.get("days", type=int)))
+
+
+# ---------- time on Nevet (usage.py) ----------
+@app.route("/api/time", methods=["POST"])
+def api_time():
+    """A page's report of the time spent on it (static/js/nevet-time.js: JSON, or a form with `data` when the page is
+    being put away). Guests' time is added to everyone else's guest time, with no name."""
+    raw = request.get_json(silent=True)
+    if raw is None:
+        try:
+            raw = json.loads(request.form.get("data") or "{}")
+        except ValueError:
+            raw = {}
+    if g.viewer:
+        if not usage.guest_may_report(request.remote_addr or "?"):
+            return jsonify({"ok": False, "error": "too often"}), 429
+        return jsonify({"ok": True, "added": usage.record(0, raw, guest=True)})
+    return jsonify({"ok": True, "added": usage.record(g.user["id"], raw)})
+
+
+@app.route("/numbers")
+def numbers_page():
+    """Nevet in numbers: where the time goes, when Nevet is busy, your own time, everyone's (admins only), and the
+    newer parts of Nevet counted (usage.py)."""
+    period = request.args.get("period", "30")
+    days = {"7": 7, "30": 30, "all": None}.get(period, 30)
+    admin = bool(g.user.get("is_admin"))
+    return render_template("numbers.html", s=usage.summary(days, g.user["id"], admin), f=usage.features(days, admin), fx=fights.summary(days),
+                           period=period if period in ("7", "30", "all") else "30", admin=admin, levels=usage.SPACE_LEVEL_NAMES,
+                           hm=usage.hm, when={"7": "this week", "30": "the last 30 days", "all": "all time"}.get(period, "the last 30 days"))
 
 
 @app.route("/digest")
@@ -2450,7 +2523,8 @@ def api_synth():
 
 
 def _space_data():
-    """Where the farm is on Planet Nevet (the map's home, set by an admin on the Map) and what to call it. Only roughly:
+    """Where the farm sits on Planet Nevet (from the map's home, set by an admin on the Map: it decides where the farm
+    is on the made-up planet and when it's day there) and what to call it. Only roughly:
     seen from space a town is plenty (about 10 km for the family, about 100 km for a guest). No home yet: the page
     guesses from its time zone. `nodes`: the other Nevets to show on the planet, each joined to this one by a line
     (none yet: the network doesn't share where a Nevet is; when it does, linked Nevets go here, just as roughly)."""
@@ -2459,7 +2533,7 @@ def _space_data():
 
     def rough(v):
         return round(float(v), places) if isinstance(v, (int, float)) else None
-    return {"planet": url_for("static", filename="img/planet-nevet.png"), "lat": rough(home.get("lat")), "lng": rough(home.get("lng")),
+    return {"lat": rough(home.get("lat")), "lng": rough(home.get("lng")),
             "here": cards.site_name() or "Our farm", "nodes": []}
 
 
@@ -3102,6 +3176,7 @@ def farm_page():
         "synth": {"url": url_for("api_synth"), "member": not g.viewer, "admin": bool(g.user.get("is_admin")) and not g.viewer},   # its patterns (synth.py)
         "music": None if g.viewer else {"url": url_for("api_music", part="party"), "api": url_for("api_music"), "page": url_for("music_page")},   # what the party's speaker plays
         "space": _space_data(),                                          # zoomed all the way out (farm-space.js)
+        "herald": _herald(), "plan": None if g.viewer else url_for("event_new"),   # the chaos herald's events (event-herald.js)
         "map": garden_map.farm_layout(),          # the garden map in metres (None: nothing drawn yet)
         "week": numbers["week"],                  # for the chalkboard
         "monthFeedings": numbers["month_feedings"],

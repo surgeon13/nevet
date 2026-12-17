@@ -108,11 +108,42 @@ right plants already picked. The same summary pops up the first time you
 open Nevet each day, when there's something to tell.
 
 The tabs at the top: **Dashboard**, **Time** (the farm's story),
-Resources (coming soon) and **🏆 Leaderboards**; on a phone they stay on
-one line. The ⓘ button opens **About Nevet**: the garden's
+Resources (coming soon), **🏆 Leaderboards**, **📰 This week** and, for members, **📊 Numbers**; on
+a phone they stay on one line. The ⓘ button opens **About Nevet**: the garden's
 numbers, the version and what's new.
 
 Tapping the brain takes you to **the 3D farm**.
+
+### 📊 Nevet in numbers
+
+The **📊 Numbers** tab (members, at `/numbers`) shows how Nevet is used,
+for the last 7 or 30 days or all time:
+
+- **Time on Nevet**: how long everyone spent, on the brain (the
+  dashboard), on the 3D farm and looking at heroes' pages, how many
+  people, and guests (counted together, never by name).
+- **Where the time goes**: a bar for each part of Nevet (the brain, the
+  farm, heroes, the garden, logging, the map, events, games, music, the
+  registers...), and **on the 3D farm**: each activity, the party, the
+  village, the synth, the TV and space.
+- **When Nevet is busy**: the hours of the day and the days of the week.
+- **Your time**: your own total, where you spend it, the days you came,
+  your streak, the last 14 days, the furthest you've been into space and
+  how often others looked at your hero.
+- **The newer parts of Nevet**: songs played and added, synth patterns,
+  chess games, Hold'em tables, fights between heroes, trips into space,
+  events caught from the chaos herald and butterfly nudges, events and
+  check-ins, sales at the registers (amounts for admins only), tag scans,
+  new heroes and linked Nevets.
+- **Everyone's time** (admins only): each hero's time, and the guests'.
+
+How it's counted: a page only counts while it's open on the screen and
+you're using it (after 5 minutes without a touch, or 20 on the 3D farm, it
+stops counting), and it's sent every 30 seconds and when you put the page
+away. It's only ever minutes on Nevet: never what you typed or looked at
+inside a page. There's no screen-time leaderboard and it never gives XP.
+Your hero page has **⏱️ Your time on Nevet** for this week, which only you
+can see.
 
 ## Your hero
 
@@ -299,7 +330,7 @@ the way to the Milky Way:
 | The sky turns dark | the sky goes from blue to black and the horizon starts to curve |
 | The edge of space | 100 km up, a thin blue line of air along the curved horizon |
 | Where the space station flies | the space station coming over, 400 km up |
-| Planet Nevet | our planet, the home of every Nevet, lit by the Sun as it is right now (night where it's night), with your Nevet's pin |
+| Planet Nevet | your Nevet's own made-up planet, with a ring, lit by the Sun as it is right now (night where it's night), with your farm's pin |
 | Planet Nevet and the Moon | the Moon where it is tonight, in tonight's phase |
 | The inner planets | the Sun, Mercury, Venus, the Earth and Mars at today's places |
 | The Solar System | out to Neptune, with Saturn's rings |
@@ -315,9 +346,14 @@ space. **🚀** goes one step further out, **⤓ Farm** flies you home, and
 the **Space** button in the farm's tools goes straight out to Planet
 Nevet. Turning the view while you're out there turns space too. The farm's
 pin is the Map's home (an admin sets it on the Map; until then it's a
-guess from your time zone, marked "about here"). Planet Nevet is the real
-Earth in Nevet's colours. When Nevets share where they are, the linked
-Nevets will show on it too, each joined to yours by a glowing line. The
+guess from your time zone, marked "about here"). **Planet Nevet isn't the
+Earth**: it's a planet of its own, made up for your Nevet from its name
+and its world, so it's always the same and no two Nevets have the same
+one. It has one big continent round your farm (green country right round
+it), seas, lavender mountains, snowy poles, pink shores and a ring. A
+desert world gets a dry planet, a jungle a wet one, a snow world an icy
+one, and an island world is all sea with your farm's little island. Only
+your farm is on it for now; connecting farms is on the to-do list. The
 live TV view stays on the farm.
 
 **The farm blooms with its people** 🌸: the more heroes join, invite
@@ -499,21 +535,59 @@ around, and when someone logs an action it pops up on screen ("Dana
 harvested Cherry tomato") and the heroes act it out. Tap the screen to get
 the exit button.
 
-**Surprises** ✨: every few minutes something funny happens on the farm,
-with a banner to say what:
+**Surprises** ✨: every couple of minutes something funny happens on the
+farm, with a banner to say what:
 
-- 🛸 **Alien invasion**: a flying saucer swoops in, three little green
-  gardeners float down its beam ("We come in peas!"), dance round a giant
-  pumpkin, beam it up and zoom off, leaving a thank-you note.
-- 🧟 **Zombie cow waves**: three waves of hungry zombie cows shuffle in
-  from the meadows, moaning for grass. The heroes cure them with a splash
-  of fresh water, and each cow turns back to normal, says thank you and
-  trots off happily.
+- 🛸 **Alien invasion**: a portal opens in the sky and out comes a big
+  flying saucer (15 metres across) with six escort saucers. Twelve little
+  green gardeners float down its beam ("We come in peas!"), dance round
+  the pumpkins, beam four of them up and leave a **crop circle** in the
+  grass before they fly back into the portal. Each time a different mix of
+  extras comes too: a **mothership** far above, a silent **triangle craft**
+  crossing the sky, a swarm of fourteen **dancing orbs** (a circle, a
+  figure of eight, a spiral), a **cigar ship** that decloaks, **alien
+  lights** shimmering in the sky, or a **cow** taken up the beam for a
+  joyride and brought gently back ("Moo! Again!"). The banner lists what
+  came. The camera tilts up to watch the sky.
+- 🧟 **Zombie cow waves**: three waves (6, 10 and 14) of hungry zombie
+  cows shuffle in from the meadows, moaning for grass. The heroes cure
+  them with a splash of fresh water, and each cow turns back to normal,
+  says thank you and trots off happily.
+- 🐸 **Pink flying frogs**: three waves (14, 20 and 26) of pink frogs
+  with little wings fly in and land on the garden beds, and they eat the
+  leaves: each plant they sit on is munched down to a stalk. The heroes
+  splash them with fresh water, which frogs love, so off they fly for a
+  swim in the pond. **Tap a frog** to send it to the pond yourself. Once
+  they're gone the leaves grow back, in about a minute.
+- 🫧 **Bubble storm**: a giant bubble wand sends 160 soap bubbles drifting
+  over the farm. The heroes jump to pop them; **tap the bubbles** to pop
+  them too (the banner counts yours).
+- 🪩 **Chicken disco**: a mirror ball comes down, coloured lights sweep
+  the ground, and 36 chickens dance round it in two rings, hopping on the
+  beat.
+- 🥕 **It's raining vegetables**: one small, smiling cloud rains 90
+  tomatoes, carrots and aubergines. They bounce all over, then hop into a
+  basket for the market stall.
 
 The heroes nearby stop to stare, point and cheer, and the camera turns to
 watch (until you drag it yourself). ⋯ › **Surprise!** starts one now. In
-the address, `?surprise=aliens` or `?surprise=zombies` starts that one,
-and `?surprises=0` turns them off. More are coming.
+the address, `?surprise=frogs` (or `aliens`, `zombies`, `bubbles`,
+`disco`, `veg`) starts that one, `?aliens=all` brings every alien extra at
+once, and `?surprises=0` turns them off.
+
+**The chaos herald** 📣: every minute or two a little badge flies over
+the farm (and over the brain on the dashboard) announcing an event that's
+coming up or on now: "🎈 Pizza night · 📣 tomorrow!". It flies the path
+of the **Lorenz attractor**, the famous butterfly-shaped path of chaos
+theory, with a faint purple twin that starts a hair's breadth away: watch
+them fly together, then apart (the butterfly effect). When it comes, which
+event and which joke are picked by the logistic map, another bit of chaos.
+**Tap it** for confetti and a card: the event, when and where, how many
+are going and which jobs need hands, a funny line ("The worms voted. It's
+unanimous: you're coming."), **See the event** (or **🙌 I'm here** when
+it's on now) and **🦋 Nudge**, which moves the herald by a millionth so you
+can watch its whole future change. With no events coming up, members get
+**🎈 Plan an event**.
 
 ## Events: parties, festivals and gatherings
 
@@ -1074,6 +1148,38 @@ days or all time, plus the latest matches; your own are on your hero
 page. Glory is just for fun: it never adds XP or powers. Matches only
 happen while someone watches the Campfire dance (the tournament) or the
 Play park (football), so every stat is from a match that was shown.
+
+### 🥊 Fights: every hero's record against every other
+
+Every time two heroes meet, one beats the other or it's a draw, and Nevet
+keeps it:
+
+- **The mud arena**: the bout's winner beat each of the others; of the
+  other two, the one with more points beat the other (the same points is a
+  draw).
+- **Football**: everyone in the winning team beat everyone in the losing
+  team (a draw is a draw for all; teammates don't fight).
+- **The games corner** (members only): chess, chess for four (teams don't
+  fight each other's teammates) and Hold'em. Playing several seats on one
+  tablet isn't a fight with yourself.
+
+From that, every hero gets a record: **wins, losses and draws**, the
+**win/loss ratio** (wins for each loss: 6 wins and 4 losses is 1.50; with
+no losses yet it shows "6–0 ✨"), how often they win, their **best win
+streak** and the streak going on now. Their hero page has a **🥊 Fights**
+panel with each kind of game, their **nemesis** (who beat them most),
+whom they **beat most**, their **rival** (whom they meet most), and their
+record against every hero they've met.
+
+The Leaderboards have **🥊 Fights: everyone's record**: every hero by
+ratio, and the **head-to-head grid**, the heroes with the most fights
+across and down, each square the row's wins and losses against the column
+(green when the row is ahead). Before a mud bout, the arena's board on the
+farm shows each wrestler's record against the other two ("won 3 · lost 1",
+or "first meeting"). All the history counts, back to the first bout, and a
+fight only counts once it's over. Guests see the mud arena and football;
+chess and Hold'em only show to members. Like glory, it's just for fun:
+never XP or powers.
 
 ## Small questions
 

@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}Nevet — In numbers{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='numbers.css') }}">{% endblock %}
+{% block content %}
+<div class="hub-tabs" style="margin-bottom: 14px;">
+  <a class="hub-tab" href="{{ url_for('hub') }}">Dashboard</a>
+  <a class="hub-tab" href="{{ url_for('time_page') }}">Time</a>
+  <a class="hub-tab" href="{{ url_for('stats') }}">🏆 Leaderboards</a>
+  <a class="hub-tab" href="{{ url_for('digest_page') }}">📰 This week</a>
+  <a class="hub-tab active" href="{{ url_for('numbers_page') }}" aria-current="page">📊 Numbers</a>
+</div>
+<div class="lb-head">
+  <div>
+    <h2>📊 Nevet in numbers</h2>
+    <p class="muted">Where everyone's time on Nevet goes, when the farm is busy, and how the newer parts of Nevet are used,
+      {{ when }}. Time only counts while a page is on the screen and someone's there. It never earns XP and never
+      ranks anyone. <a href="#how">How it's counted</a></p>
+  </div>
+  <div class="seg-links" role="group" aria-label="Period">
+    {% for k, lbl in [('7', 'This week'), ('30', '30 days'), ('all', 'All time')] %}<a href="{{ url_for('numbers_page', period=k) }}" class="{{ 'on' if period == k }}">{{ lbl }}</a>{% endfor %}
+  </div>
+</div>
+
+<div class="nu-tiles">
+  <div class="nu-tile nu-big"><span class="nu-ic">⏱️</span><b>{{ s.total_hm }}</b><small>on Nevet, everyone together</small></div>
+  <div class="nu-tile"><span class="nu-ic">🧠</span><b>{{ hm(s.brain) }}</b><small>in the brain</small></div>
+  <div class="nu-tile"><span class="nu-ic">🌾</span><b>{{ hm(s.farm) }}</b><small>watching the 3D farm</small></div>
+  <div class="nu-tile"><span class="nu-ic">🦸</span><b>{{ hm(s.heroes) }}</b><small>looking at heroes</small></div>
+  <div class="nu-tile"><span class="nu-ic">👥</span><b>{{ s.people }}</b><small>{{ 'person' if s.people == 1 else 'people' }}{% if s.guests %} · guests {{ hm(s.guests) }}{% endif %}</small></div>
+  <div class="nu-tile"><span class="nu-ic">🚀</span><b>{{ s.space_trips }}</b><small>trip{{ 's' if s.space_trips != 1 }} into space{% if s.space_best is not none %} · furthest: {{ levels[s.space_best] }}{% endif %}</small></div>
+</div>
+
+{% if not s.total %}
+<p class="lb-empty">Nothing counted {{ when }} yet. Time starts counting as soon as people use Nevet: come back in a little while.</p>
+{% endif %}
+
+<div class="nu-grid">
+  <section class="panel">
+    <h3 class="panel-title">Where the time goes</h3>
+    {% if s.places %}
+    <ul class="nu-bars">{% for b in s.places %}
+      <li><span class="nu-lbl">{{ b.emoji }} {{ b.label }}</span><span class="nu-bar"><i style="width: {{ b.w }}%"></i></span><span class="nu-val">{{ b.time }} <small>{{ b.pct }}%</small></span></li>{% endfor %}
+    </ul>
+    {% else %}<p class="muted">Nothing yet.</p>{% endif %}
+  </section>
+
+  <section class="panel">
+    <h3 class="panel-title">On the 3D farm</h3>
+    {% if s.farm_parts %}
+    <ul class="nu-bars nu-bars-farm">{% for b in s.farm_parts %}
+      <li><span class="nu-lbl">{{ b.emoji }} {{ b.label }}</span><span class="nu-bar"><i style="width: {{ b.w }}%"></i></span><span class="nu-val">{{ b.time }}</span></li>{% endfor %}
+    </ul>
+    {% else %}<p class="muted">Nobody has watched the farm {{ when }} yet.</p>{% endif %}
+  </section>
+
+  <section class="panel">
+    <h3 class="panel-title">When Nevet is busy{% if s.busiest_hour is not none %} <span class="muted">· busiest around {{ '%02d' % s.busiest_hour }}:00</span>{% endif %}</h3>
+    {% set top_h = (s.hours | map(attribute='seconds') | max) or 1 %}
+    <div class="nu-cols nu-hours" role="img" aria-label="Time on Nevet by hour of the day">{% for h in s.hours %}
+      <span class="nu-col" title="{{ '%02d' % h.hour }}:00 · {{ hm(h.seconds) }}"><i style="height: {{ (100 * h.seconds / top_h) | round(1) }}%"></i></span>{% endfor %}
+    </div>
+    <div class="nu-axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+    {% set top_d = (s.weekdays | map(attribute='seconds') | max) or 1 %}
+    <div class="nu-cols nu-week" role="img" aria-label="Time on Nevet by day of the week">{% for d in s.weekdays %}
+      <span class="nu-col" title="{{ d.day }} · {{ hm(d.seconds) }}"><i style="height: {{ (100 * d.seconds / top_d) | round(1) }}%"></i><small>{{ d.day }}</small></span>{% endfor %}
+    </div>
+  </section>
+
+  {% if s.me %}{% set me = s.me %}
+  <section class="panel" id="you">
+    <h3 class="panel-title">Your time <span class="muted">· only you (and admins) see this</span></h3>
+    {% if me.total %}
+    <p class="nu-you"><b>{{ me.total_hm }}</b> on {{ me.days_on }} day{{ 's' if me.days_on != 1 }}{% if me.streak > 1 %} · <b>{{ me.streak }}</b> days in a row{% endif %}
+      {% if me.space_best is not none %} · 🚀 furthest out: {{ levels[me.space_best] }}{% endif %}
+      {% if me.looked_at.visits %} · your hero page had {{ me.looked_at.visits }} visit{{ 's' if me.looked_at.visits != 1 }}{% if me.looked_at.seconds %} ({{ hm(me.looked_at.seconds) }}){% endif %}{% endif %}</p>
+    <ul class="nu-bars">{% for b in me.places[:6] %}
+      <li><span class="nu-lbl">{{ b.emoji }} {{ b.label }}</span><span class="nu-bar"><i style="width: {{ b.w }}%"></i></span><span class="nu-val">{{ b.time }}</span></li>{% endfor %}
+    </ul>
+    {% set top_m = (me.last14 | map(attribute='seconds') | max) or 1 %}
+    <div class="nu-cols nu-days" role="img" aria-label="Your time, the last 14 days">{% for d in me.last14 %}
+      <span class="nu-col" title="{{ d.day }} · {{ hm(d.seconds) }}"><i style="height: {{ (100 * d.seconds / top_m) | round(1) }}%"></i></span>{% endfor %}
+    </div>
+    <div class="nu-axis"><span>2 weeks ago</span><span>today</span></div>
+    {% else %}<p class="muted">Nothing counted for you {{ when }} yet.</p>{% endif %}
+  </section>
+  {% endif %}
+</div>
+
+<h3 class="lb-section">✨ The newer parts of Nevet</h3>
+<div class="nu-tiles nu-feats">
+  <div class="nu-tile"><span class="nu-ic">🎵</span><b>{{ f.songs_played }}</b><small>songs played at the party · {{ f.songs_added }} added</small></div>
+  <div class="nu-tile"><span class="nu-ic">🎹</span><b>{{ f.patterns }}</b><small>synth patterns saved · {{ f.patterns_shared }} shared</small></div>
+  <div class="nu-tile"><span class="nu-ic">♟️</span><b>{{ f.chess }}</b><small>chess games finished</small></div>
+  <div class="nu-tile"><span class="nu-ic">🃏</span><b>{{ f.holdem }}</b><small>Hold'em tables · {{ f.players }} player{{ 's' if f.players != 1 }} at the tables</small></div>
+  <div class="nu-tile"><span class="nu-ic">🥊</span><b>{{ fx.fights }}</b><small>fights between heroes{% if fx.draws %} · {{ fx.draws }} draw{{ 's' if fx.draws != 1 }}{% endif %}{% if fx.pair %} · most: {{ fx.pair.names | join(' & ') }} ({{ fx.pair.n }}){% endif %} · <a href="{{ url_for('stats') }}#fights">records</a></small></div>
+  <div class="nu-tile"><span class="nu-ic">🚀</span><b>{{ s.space_trips }}</b><small>trips into space</small></div>
+  <div class="nu-tile"><span class="nu-ic">🦋</span><b>{{ s.herald_taps }}</b><small>events caught from the chaos herald · {{ s.butterflies }} butterfly nudge{{ 's' if s.butterflies != 1 }}</small></div>
+  <div class="nu-tile"><span class="nu-ic">🎈</span><b>{{ f.events }}</b><small>events · {{ f.rsvps }} going · {{ f.checkins }} checked in</small></div>
+  <div class="nu-tile"><span class="nu-ic">🧾</span><b>{{ f.sales }}</b><small>sales at the registers{% if admin and f.sales_cents %} · {{ '%.2f' | format(f.sales_cents / 100) }}{% endif %}</small></div>
+  <div class="nu-tile"><span class="nu-ic">🏷️</span><b>{{ f.scans }}</b><small>tag and QR scans</small></div>
+  <div class="nu-tile"><span class="nu-ic">🌱</span><b>{{ f.joined }}</b><small>new hero{{ 'es' if f.joined != 1 }}</small></div>
+  <div class="nu-tile"><span class="nu-ic">🌐</span><b>{{ f.linked }}</b><small>linked Nevet{{ 's' if f.linked != 1 }} · {{ f.shared_heroes }} hero{{ 'es' if f.shared_heroes != 1 }} shared</small></div>
+</div>
+
+{% if admin and s.everyone %}
+<section class="panel panel-wide nu-everyone">
+  <h3 class="panel-title">Everyone's time <span class="muted">· admins only, {{ when }}</span></h3>
+  <div class="table-scroll">
+  <table class="history-table">
+    <tr><th>Who</th><th>Total</th><th>🧠 Brain</th><th>🌾 Farm</th><th>🦸 Heroes</th><th>Days</th><th>Last</th></tr>
+    {% for p in s.everyone %}
+    <tr><td>{% if p.guests %}👀 Guests <span class="muted">(everyone not signed in)</span>{% else %}<a href="{{ url_for('grower_page', grower_id=p.id) }}">{{ p.name }}</a>{% endif %}</td>
+      <td><b>{{ p.total_hm }}</b></td><td>{{ p.brain }}</td><td>{{ p.farm }}</td><td>{{ p.heroes }}</td><td>{{ p.days_on }}</td><td>{{ p.last }}</td></tr>
+    {% endfor %}
+  </table>
+  </div>
+</section>
+{% endif %}
+
+<section class="panel panel-wide nu-how" id="how">
+  <h3 class="panel-title">How it's counted</h3>
+  <ul>
+    <li><b>Only real looking.</b> Each page counts its own time while it's on the screen. After 5 minutes with no tap,
+      key, scroll or mouse move it stops counting (20 minutes on the 3D farm, where watching is the point), and starts
+      again with the next one. A page in a hidden tab or a phone in a pocket counts nothing.</li>
+    <li><b>Where.</b> The page says which part of Nevet it is (the brain, the farm, heroes, the map…). The farm also
+      says what it's showing: the harvest, the party, the synth, up in space… Hero pages count how long people looked
+      at each hero, but not who was looking.</li>
+    <li><b>Who sees it.</b> Everyone sees the farm's totals and their own time. Admins also see each person's time
+      (handy for parents). Guests who aren't signed in are counted all together, with no names.</li>
+    <li><b>Kept here.</b> It stays on this Nevet: it's never sent to linked Nevets. It never earns XP or powers, and
+      there's no leaderboard of time spent. Deleting a hero for good deletes their numbers too.</li>
+    <li><b>The newer parts</b> (music, the synth, games, registers, events, tags, the network) are counted from what's
+      already saved, like the leaderboards.</li>
+  </ul>
+</section>
+{% endblock %}

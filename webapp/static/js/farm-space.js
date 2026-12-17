@@ -1,16 +1,17 @@
 /* farm-space.js - zoom out of the farm and keep going: up through the clouds, where planes fly, where the sky turns
- * dark, the edge of space and the space station's height, then the whole of Planet Nevet (our Earth, home of every
- * Nevet) with the Nevets on it, the Moon, the Sun and the planets where they really are right now, the whole Solar
- * System, the nearest stars and the Milky Way. The farm (farm3d.js) hands over inside the clouds, and takes back on
+ * dark, the edge of space and the space station's height, then the whole of Planet Nevet (a planet of its own, with
+ * a ring, home of this Nevet and one day of every linked one), its Moon, the Sun and the planets where they really are
+ * right now, the whole Solar System, the nearest stars and the Milky Way. The farm (farm3d.js) hands over inside the clouds, and takes back on
  * the way in.
  *
  * Up to the clouds everything is at its real size (a metre of the farm is a metre here), so the climb carries on
  * smoothly; further out each step of zoom goes further, and sizes and distances are squeezed so everything can be
- * seen (the labels give the real numbers). The planet's map is static/img/planet-nevet.png, drawn from Natural Earth's
- * public-domain coastlines in Nevet's colours; the land round the farm is farm-land.js's picture, the same one the
- * farm lays round itself. The Sun lights the planet as it does right now, so the night side is where it's night.
+ * seen (the labels give the real numbers). Planet Nevet's map is made here (planetMap), from this Nevet's name: its
+ * own seas and continents in Nevet's colours, the farm on land that fits its world. The land round the farm is
+ * farm-land.js's picture, the same one the farm lays round itself. The Sun lights the planet as it does right now, so
+ * the night side is where it's night.
  *
- *   var space = NevetSpace.create(renderer, { planet, lat, lng, here, nodes, land, ground, inner })
+ *   var space = NevetSpace.create(renderer, { lat, lng, here, world, nodes, land, ground, inner })
  *       (no lat/lng: guessed from the time zone; nodes: other Nevets [{ name, lat, lng }], linked to this one)
  *   space.frame(dist, dir, aspect, date) draws, for the farm camera's distance `dist` (farm metres, AT and beyond) and
  *       its direction from its target `dir` (farm axes: x east, y up, z south); returns { level, label, sub, D, alt }
@@ -166,6 +167,103 @@
   }
   function smooth(a, b, x) { var t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
   function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
+
+  // ---------------------------------------------------------------- Planet Nevet's map
+  // A planet of its own, made in the page from this Nevet's name: seas, made-up continents, hills, lavender mountains
+  // with snowy tops and ice at the poles, in Nevet's colours with a pink line round every coast. The farm is on land
+  // that fits its world (a desert farm in a desert, an island farm on a little island in the open sea...).
+  function noise3(seed) {                             // value noise in 3D (on the sphere: no seams, no squashed poles)
+    var R = rnd(seed), perm = new Uint8Array(512), val = new Float32Array(256), i;
+    for (i = 0; i < 256; i++) { perm[i] = i; val[i] = R(); }
+    for (i = 255; i > 0; i--) { var j = Math.floor(R() * (i + 1)), t = perm[i]; perm[i] = perm[j]; perm[j] = t; }
+    for (i = 0; i < 256; i++) perm[i + 256] = perm[i];
+    function v(a, b, c) { return val[perm[perm[perm[a & 255] + (b & 255)] + (c & 255)]]; }
+    function f(t) { return t * t * (3 - 2 * t); }
+    return function (x, y, z) {
+      var xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), u = f(x - xi), w = f(y - yi), s = f(z - zi);
+      var a = v(xi, yi, zi) + (v(xi + 1, yi, zi) - v(xi, yi, zi)) * u, b = v(xi, yi + 1, zi) + (v(xi + 1, yi + 1, zi) - v(xi, yi + 1, zi)) * u;
+      var c = v(xi, yi, zi + 1) + (v(xi + 1, yi, zi + 1) - v(xi, yi, zi + 1)) * u, d = v(xi, yi + 1, zi + 1) + (v(xi + 1, yi + 1, zi + 1) - v(xi, yi + 1, zi + 1)) * u;
+      var ab = a + (b - a) * w, cd = c + (d - c) * w;
+      return ab + (cd - ab) * s;
+    };
+  }
+  function hashStr(s) { var h = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (Math.abs(h) % 2147483646) + 1; }
+  function planetMap(o, lat0, lng0) {
+    var W = 1024, H = 512, SEA = 0.55, world = o.world || 'classic', seed = hashStr((o.here || 'Nevet') + '|' + world);
+    var n1 = noise3(seed), n2 = noise3(seed * 7 + 3), R = rnd(seed);
+    var off = [R() * 50, R() * 50, R() * 50];
+    function fbm(n, x, y, z, oct) { var s = 0, a = 0.5, f = 1; for (var k = 0; k < oct; k++) { s += a * n(x * f + off[0], y * f + off[1], z * f + off[2]); a *= 0.5; f *= 2.03; } return s / (1 - Math.pow(0.5, oct)); }
+    function unit(la, ln) { var c = Math.cos(la); return [c * Math.cos(ln), Math.sin(la), -c * Math.sin(ln)]; }
+    var F = unit(lat0 * RAD, lng0 * RAD);                       // the farm
+    var C = world === 'seaside' ? unit((lat0 - 9) * RAD, lng0 * RAD) : F;   // (the seaside: the land is to the south, the sea north)
+    var big = world === 'island' ? 0 : 0.5, dry = world === 'desert' ? 0.45 : world === 'savanna' ? 0.25 : 0;
+    var wet = world === 'jungle' ? 0.4 : world === 'forest' ? 0.25 : 0, cold = world === 'snow';
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var g = cv.getContext('2d'), img = g.createImageData(W, H), px = img.data;
+    var PAL = { deep: [26, 58, 106], sea: [43, 127, 184], shore: [63, 194, 207], sand: [242, 210, 180], dry: [238, 195, 166],
+                grass: [124, 195, 106], lush: [74, 169, 85], hill: [167, 211, 138], rock: [187, 169, 224], snow: [246, 243, 255],
+                ice: [238, 240, 255], pink: [255, 111, 174] };
+    function mix(a, b, t) { t = Math.max(0, Math.min(1, t)); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+    var E = new Float32Array(W * H), M = new Float32Array(W * H), x, y;
+    for (y = 0; y < H; y++) {
+      var la = (0.5 - (y + 0.5) / H) * PI;
+      for (x = 0; x < W; x++) {
+        var ln = ((x + 0.5) / W - 0.5) * TAU, p = unit(la, ln);
+        var e = fbm(n1, p[0] * 1.8, p[1] * 1.8, p[2] * 1.8, 6);
+        var dF = Math.acos(Math.max(-1, Math.min(1, p[0] * F[0] + p[1] * F[1] + p[2] * F[2])));
+        var dC = Math.acos(Math.max(-1, Math.min(1, p[0] * C[0] + p[1] * C[1] + p[2] * C[2])));
+        e += big * 0.2 * Math.exp(-Math.pow(dC / 0.5, 2));     // a continent round the farm...
+        var flat = Math.exp(-Math.pow(dF / 0.14, 2));          // ...and low, green country right round it (no mountains on the farm)
+        if (world !== 'island') e += (SEA + 0.05 + (e - 0.5) * 0.25 - e) * flat * big * 2;
+        if (world === 'island') {                       // (open sea all round, and the farm's own little island)
+          e -= 0.2 * Math.exp(-Math.pow(dF / 0.5, 2));
+          e += (SEA + 0.03 - e) * Math.exp(-Math.pow(dF / 0.02, 2));
+        }
+        var near = Math.exp(-Math.pow(dF / 0.3, 2));
+        E[y * W + x] = e;
+        M[y * W + x] = fbm(n2, p[0] * 2.4, p[1] * 2.4, p[2] * 2.4, 4) - dry * near + wet * near - Math.abs(la) * 0.08;
+      }
+    }
+    for (y = 0; y < H; y++) {
+      var lat = Math.abs((0.5 - (y + 0.5) / H) * 180);
+      for (x = 0; x < W; x++) {
+        var i = y * W + x, e2 = E[i], m = M[i], c;
+        if (e2 < SEA) {
+          var dep = (SEA - e2) / 0.18;
+          c = dep < 0.07 ? mix(PAL.shore, PAL.sea, dep / 0.07) : mix(PAL.sea, PAL.deep, Math.pow(dep, 0.7));
+          if (lat > 74) c = mix(c, PAL.ice, (lat - 74) / 6);
+        } else {
+          var h = (e2 - SEA) / (1 - SEA);
+          c = m < 0.42 ? mix(PAL.dry, PAL.grass, (m - 0.34) / 0.08) : m > 0.58 ? mix(PAL.grass, PAL.lush, (m - 0.58) / 0.08) : PAL.grass;
+          if (h < 0.025) c = mix(PAL.sand, c, h / 0.025);
+          if (h > 0.16) c = mix(c, PAL.hill, (h - 0.16) / 0.1);
+          if (h > 0.27) c = mix(c, PAL.rock, (h - 0.27) / 0.1);
+          if (h > 0.4) c = mix(c, PAL.snow, (h - 0.4) / 0.06);
+          var iceAt = cold ? 50 : 66;
+          if (lat > iceAt) c = mix(c, PAL.ice, (lat - iceAt) / 8);
+        }
+        if (Math.abs(e2 - SEA) < 0.0028) c = PAL.pink;           // (the pink line round every coast)
+        px[i * 4] = c[0]; px[i * 4 + 1] = c[1]; px[i * 4 + 2] = c[2]; px[i * 4 + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    if (cold) {                                         // (a snowy farm: snow all round it)
+      var fx = (lng0 / 360 + 0.5) * W, fy = (0.5 - lat0 / 180) * H, gr = g.createRadialGradient(fx, fy, 0, fx, fy, 60);
+      gr.addColorStop(0, 'rgba(246,243,255,0.95)'); gr.addColorStop(1, 'rgba(246,243,255,0)');
+      g.fillStyle = gr; g.fillRect(fx - 60, fy - 60, 120, 120);
+    }
+    return cv;
+  }
+  function ringTex() {                                  // Planet Nevet's ring: soft bands of pink, lavender and green
+    return new THREE.CanvasTexture(canvas(512, 4, function (g, W, H) {
+      var R = rnd(5);
+      for (var x = 0; x < W; x++) {
+        var t = x / W, a = (0.25 + 0.5 * R()) * Math.sin(PI * t) * (0.6 + 0.4 * Math.sin(t * 40) * Math.sin(t * 7));
+        var c = t < 0.35 ? [255, 140, 190] : t < 0.7 ? [196, 172, 240] : [150, 220, 170];
+        g.fillStyle = 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + Math.max(0, a).toFixed(3) + ')'; g.fillRect(x, 0, 1, H);
+      }
+    }));
+  }
 
   // ---------------------------------------------------------------- pictures for the low sky
   function coarseTex(seed) {            // the country round about, 600 km across: woods darker, fields and towns lighter
@@ -342,17 +440,10 @@
     var sunDot = dot(0xfff1a8, 7); sun.add(sunDot);
     scene.add(sun);
 
-    // Planet Nevet (our Earth): tilted, turning, lit from where the Sun really is
+    // Planet Nevet: tilted, turning, lit from where the Sun really is
     var earth = new THREE.Group(), tilt = new THREE.Group(), spin = new THREE.Group();
     tilt.rotation.x = 23.44 * RAD; earth.add(tilt); tilt.add(spin);
-    var planetTex = null, waiting = [];
-    var earthMat = new THREE.MeshLambertMaterial({ color: 0x1d5c96 });
-    var url = o.planet || o.earth;
-    if (url) new THREE.TextureLoader().load(url, function (tx) {
-      tx.wrapS = THREE.RepeatWrapping; planetTex = tx;
-      earthMat.map = tx; earthMat.color.set(0xffffff); earthMat.needsUpdate = true;
-      waiting.forEach(function (f) { f(tx); });
-    });
+    var earthMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
     var globe = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), earthMat);
     spin.add(globe);
     var cloudLayer = new THREE.Mesh(new THREE.SphereGeometry(1.0016, 96, 64), new THREE.MeshLambertMaterial({ map: cloudsTex(), transparent: true, depthWrite: false, opacity: 0.7 }));
@@ -371,6 +462,15 @@
       // no place on the map yet: guess from the clock (15 degrees of longitude to an hour), halfway up to the pole
       lng = Math.max(-180, Math.min(180, -new Date().getTimezoneOffset() / 4)); lat = 30; guessed = true;
     }
+    var planetTex = new THREE.CanvasTexture(planetMap(o, lat, lng));      // (Planet Nevet's own map, made here)
+    planetTex.wrapS = THREE.RepeatWrapping; planetTex.anisotropy = 4;
+    earthMat.map = planetTex;
+    // its ring, round the equator: from the ground you see it as an arc across the sky
+    var ringGeo = new THREE.RingGeometry(1.7, 2.65, 160, 1), ruv = ringGeo.attributes.uv, rpos = ringGeo.attributes.position;
+    for (var ri = 0; ri < rpos.count; ri++) ruv.setXY(ri, (Math.hypot(rpos.getX(ri), rpos.getY(ri)) - 1.7) / 0.95, 0.5);
+    var ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ map: ringTex(), transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+    ring.rotation.x = -PI / 2; ring.renderOrder = 4;
+    tilt.add(ring);
     function onPlanet(la, ln) { return new THREE.Vector3(Math.cos(la * RAD) * Math.cos(ln * RAD), Math.sin(la * RAD), -Math.cos(la * RAD) * Math.sin(ln * RAD)); }
     var here = onPlanet(lat, lng);
     var hEast = new THREE.Vector3(here.z, 0, -here.x);
@@ -383,9 +483,9 @@
     var landKm = o.landKm || 24, groundCol = new THREE.Color(o.ground || '#79b85a');
     var capMat = new THREE.ShaderMaterial({
       transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
-      uniforms: { planet: { value: null }, land: { value: o.land || null }, coarse: { value: coarseTex(7) }, sunL: { value: new THREE.Vector3(1, 0, 0) },
+      uniforms: { planet: { value: planetTex }, land: { value: o.land || null }, coarse: { value: coarseTex(7) }, sunL: { value: new THREE.Vector3(1, 0, 0) },
                   fade: { value: 1 }, hasLand: { value: o.land ? 1 : 0 }, landKm: { value: landKm }, ground: { value: groundCol }, inner: { value: o.inner || 0.45 },
-                  hasPlanet: { value: 0 } },
+                  hasPlanet: { value: 1 } },
       vertexShader: [
         'attribute vec2 loc; varying vec2 vUv; varying vec2 vLoc; varying vec3 vN;',
         'void main(){ vUv = uv; vLoc = loc; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }'].join('\n'),
@@ -412,7 +512,6 @@
         '  gl_FragColor = vec4(c, fade);',
         '}'].join('\n')
     });
-    waiting.push(function (tx) { capMat.uniforms.planet.value = tx; capMat.uniforms.hasPlanet.value = 1; });
     var RINGS = [0, 0.25, 0.5, 0.8, 1.2, 1.7, 2.4, 3.3, 4.5, 6, 8, 11, 15, 20, 27, 36, 48, 64, 85, 115, 155, 210, 280, 380, 520, 700, 950, 1300, 1700];
     var cap = new THREE.Mesh(capGeo(here, hEast, hNorth, RINGS, 96, 0), capMat);
     cap.position.copy(here); cap.renderOrder = 1; cap.frustumCulled = false;
@@ -489,6 +588,7 @@
     tilt.add(geoRing);
     scene.add(earth);
     nearLayer(earth);                                  // (all of it is drawn close up, in the second pass)
+    ring.layers.set(0);                                // (but the ring is far off in the sky, with the stars)
 
     // the Moon, at its real place round the planet (so its phase is the real one)
     var MOON_R = 30;

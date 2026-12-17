@@ -1,11 +1,14 @@
 {% extends "base.html" %}
+{% import "_fights.html" as fx with context %}
 {% block title %}Nevet — Leaderboards{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='fights.css') }}">{% endblock %}
 {% block content %}
 <div class="hub-tabs" style="margin-bottom: 14px;">
   <a class="hub-tab" href="{{ url_for('hub') }}">Dashboard</a>
   <a class="hub-tab" href="{{ url_for('time_page') }}">Time</a>
   <a class="hub-tab active" href="{{ url_for('stats') }}" aria-current="page">🏆 Leaderboards</a>
   <a class="hub-tab" href="{{ url_for('digest_page') }}">📰 This week</a>
+  {% if not viewer %}<a class="hub-tab" href="{{ url_for('numbers_page') }}"><span class="hub-tab-emoji" aria-hidden="true">📊 </span>Numbers</a>{% endif %}
 </div>
 <div class="lb-head">
   <div>
@@ -200,6 +203,8 @@
   {% endfor %}
 </table></div>
 {% else %}<p class="muted">No matches {{ lb.when }}.</p>{% endif %}
+
+{{ fx.fight_everyone(fight_board, fight_grid, lb.when) }}
 
 {% if recent %}
 <h3 class="lb-section">Latest</h3>

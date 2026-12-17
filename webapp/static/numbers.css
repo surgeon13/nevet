@@ -1,0 +1,30 @@
+/* Nevet in numbers (templates/numbers.html) */
+.nu-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 4px 0 16px; }
+.nu-tile { background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; padding: 12px 12px 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nu-tile b { font-size: 1.35rem; line-height: 1.2; }
+.nu-tile small { color: var(--text-dim); font-size: 0.8rem; line-height: 1.3; }
+.nu-ic { font-size: 1.2rem; }
+.nu-big { background: linear-gradient(135deg, rgba(118, 168, 58, .16), rgba(255, 95, 162, .12)); }
+.nu-big b { font-size: 1.6rem; }
+.nu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.nu-bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.nu-bars li { display: grid; grid-template-columns: minmax(110px, 1.1fr) 1.4fr auto; gap: 8px; align-items: center; font-size: 0.9rem; }
+.nu-lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nu-bar { height: 10px; border-radius: 999px; background: rgba(127, 127, 127, .14); overflow: hidden; }
+.nu-bar i { display: block; height: 100%; border-radius: 999px; background: var(--chart-bar, var(--accent)); }
+.nu-bars-farm .nu-bar i { background: #e8a33d; }
+.nu-val { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nu-val small { color: var(--text-dim); margin-left: 2px; }
+.nu-cols { display: flex; align-items: flex-end; gap: 3px; height: 90px; margin-top: 8px; }
+.nu-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; position: relative; }
+.nu-col i { display: block; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--chart-bar, var(--accent)); }
+.nu-week { height: 70px; margin-top: 18px; gap: 8px; }
+.nu-week .nu-col { padding-bottom: 16px; }
+.nu-week small { position: absolute; bottom: 0; left: 0; right: 0; text-align: center; font-size: 0.7rem; color: var(--text-dim); }
+.nu-days i { background: #ff5fa2; }
+.nu-axis { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-dim); margin-top: 3px; }
+.nu-you { margin: 0 0 10px; line-height: 1.5; }
+.nu-feats .nu-tile b { font-size: 1.2rem; }
+.nu-everyone { margin-bottom: 16px; }
+.nu-how ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; line-height: 1.45; }
+.hero-time p { margin: 4px 0 8px; }

@@ -1,5 +1,46 @@
 # Changelog
 
+## Fights, numbers, the chaos herald and a lot more surprises
+
+- **🥊 Fights**: every hero now has a record against every other hero,
+  from every mud bout, football match, chess game and Hold'em table, all
+  the way back to the first one. Wins, losses, draws, a **win/loss
+  ratio**, the win rate, the best win streak and the streak going on now.
+  The hero page's **🥊 Fights** panel shows each kind of game, the
+  **nemesis** (who beat you most), whom you beat most, your **rival** (whom
+  you meet most) and your record against everyone. The Leaderboards have
+  everyone's record by ratio and a **head-to-head grid**. Before a mud
+  bout, the arena's board shows each wrestler's record against the
+  others. Chess and Hold'em fights only show to members.
+- **📊 Nevet in numbers** (members): how long people spend on Nevet, on
+  the brain, on the 3D farm and looking at heroes; each part of Nevet and
+  of the farm; the busy hours and days; your own time, streak and furthest
+  trip into space; and how much the newer parts get used (music, synth
+  patterns, games, fights, the herald, events, registers, tags, new
+  heroes, linked Nevets). Admins also see everyone's time. A page only
+  counts while it's on screen and in use. Your hero page shows your own
+  time this week.
+- **📣 The chaos herald**: a badge flies over the farm and the dashboard's
+  brain announcing what's coming up, on the Lorenz attractor's butterfly
+  path, with a twin that drifts apart from it. Tap it for the event, a
+  funny line and a 🦋 Nudge that changes its whole future.
+- **Planet Nevet is its own planet** now, not the Earth: a made-up world
+  for each Nevet, with one continent round your farm, seas, lavender
+  mountains, pink shores and a ring. The world you pick changes it.
+- **More surprises, more often** (every one and a half to three minutes):
+  - 🛸 The alien invasion is bigger: a **portal** opens in the sky, the
+    saucer is 15 m across, six escorts circle it, twelve aliens come down
+    for four pumpkins, and they leave a **crop circle**. Each time three
+    extras come along: a **mothership**, a **triangle craft**, **dancing
+    orbs**, a **cigar ship**, **alien lights** in the sky or a **cow's
+    joyride** up the beam.
+  - 🧟 Twice as many zombie cows (6, 10 and 14).
+  - 🐸 **Pink flying frogs** (14, 20 and 26) land on the garden beds and
+    eat the leaves down to stalks. The heroes splash them off to the pond;
+    tap a frog to send it too. The leaves grow back.
+  - 🫧 A **bubble storm** (tap to pop), a 🪩 **chicken disco** with 36
+    chickens, and 🥕 **vegetables raining** from a little cloud.
+
 ## The climb to space, and Planet Nevet
 
 - Zooming out of the farm is now one smooth climb. You rise **over the

@@ -56,9 +56,15 @@ in one go.
   waterfalls and a lake as it grows. There are nine different settings (desert, seaside, snowy mountains,
   jungle, a city...), and it can run as a live channel on a TV. Zoom out
   and you rise over the farm and the land all round it, up through the
-  clouds and the darkening sky into space: Planet Nevet (our Earth, home
-  of every Nevet) with your farm on it, the Moon, the planets where they
-  are today, the nearest stars and the whole Milky Way.
+  clouds and the darkening sky into space: Planet Nevet (your Nevet's own
+  made-up planet, with a ring) with your farm on it, the Moon, the planets
+  where they are today, the nearest stars and the whole Milky Way. Every
+  couple of minutes there's a **surprise**: an alien invasion through a
+  portal in the sky (saucers, a mothership, orbs, a crop circle), zombie
+  cows, pink flying frogs that eat the garden's leaves, a bubble storm, a
+  chicken disco or vegetables raining from a cloud. A **chaos herald**
+  flies a Lorenz-attractor path over the farm and the dashboard to
+  announce the next events.
 - 🎈 **Events** for parties, festivals and work days: the next ones on the
   dashboard with one-tap "Going", a QR code and printable poster to invite
   people, volunteer jobs, a map of the site, check-ins and photos. While
@@ -109,6 +115,12 @@ in one go.
   work (never bought), exponentially with every level, multiplied by a
   fractal rhythm (how steadily you show up) that also sets your fighting
   style on the Mandelbrot set. Every goal, throw and win is recorded.
+- 🥊 **Fights**: every hero's record against every other (mud bouts,
+  football, chess, Hold'em): wins, losses, draws, a win/loss ratio, streaks,
+  a nemesis and a rival, and a head-to-head grid for everyone.
+- 📊 **Nevet in numbers**: how long people spend on each part of Nevet
+  (only while a page is in use; guests nameless), the busy hours, your own
+  time, and how much the newer parts get used.
 - 💚 **Family and groups**, connected only when both people say yes.
 - 🌳 **Invite friends** with your own link or QR code. The mother tree
   (a tree as in graph theory: heroes are the nodes, invites the lines, the
@@ -154,13 +166,13 @@ Nevet keeps the garden's data on the garden's own computer. Passwords are
 never stored in a readable form. Family connections stay private until
 both people agree. The welcome screen by the garden shows only hero
 names and what was done, never passwords, emails, notes or family links,
-so pick a hero name you're happy for visitors to see. Please only use tag readers on stickers and fobs that
+so pick a hero name you're happy for visitors to see. Time on Nevet is
+only minutes per part of Nevet (never what anyone types or looks at):
+your own is on your hero page, everyone's only for admins, and guests'
+time is counted with no names. Please only use tag readers on stickers and fobs that
 belong to you or your garden.
 
 ## License
 
 MIT, see [LICENSE](LICENSE).
 
-The planet's map in the farm's space view (Planet Nevet) is drawn from
-[Natural Earth](https://www.naturalearthdata.com/) (public domain), by way
-of the [world-atlas](https://github.com/topojson/world-atlas) shapes.

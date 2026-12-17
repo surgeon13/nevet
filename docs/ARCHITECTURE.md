@@ -375,14 +375,39 @@ A Flask app served by waitress on port 8000:
   then confirmed by asking the provider, and the register polls as a
   fallback. Card numbers never reach the Pi ([PAYMENTS.md](PAYMENTS.md)).
 - **Surprises on the 3D farm** — `farm3d.js` has a small registry,
-  `surprise(id, {emoji, title, sub, weight, build})`. `build(S)` gets a
+  `surprise(id, {emoji, title, sub, weight, look, lookUp, lookDist, tilt, build})`. `build(S)` gets a
   stage (a spot near the heroes, speech bubbles, the heroes who watch and
-  cheer, water splashes, timers, the banner) and returns a `step`. The
-  alien invasion and the zombie cow waves are the first two; a new one is
+  cheer, water splashes, timers, the banner) and returns `{step, done, state}`; it may move `S.at` (the frogs
+  go to the garden) and set `S.tap(e)` (a tap on the canvas goes to the surprise first: a frog to the pond, a bubble
+  to pop). Six so far: aliens (a portal, the 15 m saucer, escorts, a crop circle and a random three of the
+  `ALIEN_EXTRAS`), zombies, frogs, bubbles, disco and veg. Crowds (60 frogs, 160 bubbles, 36 chickens, 90
+  vegetables) are drawn with `crowd()`: one shape with its colours baked into vertex colours (`bake()`), one
+  `InstancedMesh` plus one for its ink outline, so a crowd costs a few draw calls. Eaten plants carry `p.eaten`
+  (0–1), which shrinks them and grows back 5 s after the last munch. `tilt` turns the camera up towards the sky
+  for a show up there. The next one comes 75–165 s after the last. A new one is
   one more `surprise(...)` call. The sky (`skyRig`: the dome, sun, moon,
   stars, rainbow, northern lights) follows the camera along the ground,
   and the far plane and haze grow with the zoom, so the sky never breaks
   at full zoom-out.
+- **Time on Nevet** — `static/js/nevet-time.js` (on every page for members and guests, not the kiosk) counts
+  seconds while the page is visible and in use (idle after 5 min, 20 on the farm), by place (`body[data-place]`,
+  from `usage.ENDPOINTS`), by part of the farm (`NevetTime.part('party')`), the hero page being looked at, and marks
+  (`NevetTime.mark('space', {best})`, `herald`, `butterfly`). It sends every 30 s (`fetch`) and on `pagehide`
+  (`sendBeacon`, form data with `_csrf`) to `POST /api/time`; a failed send is merged back. `usage.py` checks it
+  (known places only, at most 900 s a report, the farm's parts never more than the farm) and adds it up per day in
+  `screen_time` (guests as grower 0, one report per 10 s per address), `screen_hours`, `hero_looks` (a visit only
+  counts someone else's page) and `usage_marks`. `summary()` and `features()` feed `/numbers`. Never XP.
+- **The chaos herald** — `static/js/event-herald.js`, `NevetHerald.start({scene, camera, canvas, events, ...})` on
+  the brain (`console.html`) and the farm. The events are `_herald()` in `app.py` (`events.soon`, 60 days, 8 at
+  most: title, emoji, when, place, going, jobs needing hands, a link). The badge (a canvas sprite) flies the Lorenz
+  attractor (σ 10, ρ 28, β 8/3, RK4), its twin starts 0.01 away; the logistic map (r = 3.99) picks when, which event
+  and which line. Taps are caught in the capture phase and stopped, so they don't reach the scene. Its card is
+  `.herald-card` (`static/herald.css`).
+- **Fights** — `fights.py` keeps `hero_fights` (kind, ref, at, a < b, winner or NULL for a draw), worked out from
+  the games' own records by `sync()`: game matches past the `fights_match` mark (arena bouts from their data,
+  football from `game_players`) and tables finished since `fights_tables`. The first sync reads all the history.
+  Reads count only fights that are over (`at <= now`). `record()`, `board()`, `grid()`, `between()` (the arena board
+  on the farm, from `games.now_playing`) and `summary()`. `PUBLIC` kinds (arena, football) for guests.
 - **3D** — three.js (vendored in `static/js/`) draws the dashboard hub
   (brain with mycelium threads out to the section nodes; the highlighted one blooms), the
   plant garden, plant models (`plants3d.js`) and procedural heroes (`hero3d.js`, with idle motion,
@@ -469,10 +494,14 @@ renderer, and `farm3d.js` joins them up.
   Earth Rotation Angle, tilted 23.44°. The nearest stars and the galaxy's pole and centre are set in their real
   directions. Orbits are drawn at `400·√AU` and bodies far bigger than life; the HUD (`#farm-space-hud`) gives the
   real numbers.
-- **Planet Nevet.** The map `static/img/planet-nevet.png` is drawn from Natural Earth's public-domain coastlines (the
-  `world-atlas` 50m land shapes) in Nevet's colours. Close up, the cap's shader turns its pink coastline into a
-  beach. `data.space.nodes` (other Nevets: `name`, `lat`, `lng`) are drawn as pins joined to this one by arcs with a
-  pulse running along them. The list is empty until the network shares where Nevets are.
+- **Planet Nevet.** Not the Earth: a made-up planet, generated in the page (`planetMap()` in `farm-space.js`, a
+  1024×512 canvas) from 3D value noise on the sphere (`noise3`, 6 octaves for height, 4 for moisture), seeded by the
+  site's name and its world, so every Nevet has its own planet and it never changes. There's one continent round the
+  farm (low green country right round it), seas, lavender mountains, snow caps, a pink coastline that the cap's shader
+  turns into a beach close up, and a ring (`RingGeometry` 1.7–2.65 radii, its UVs rewritten by radius). The worlds
+  change it: a desert world is dry, a jungle wet, a snow world icy from 50°, an island world is open sea with the
+  farm's own little island. Only this farm is on it. `data.space.nodes` (other Nevets: `name`, `lat`, `lng`) would be
+  drawn as pins joined to this one by arcs; the list stays empty until farms are connected (a to-do).
 - **What the page is told.** `data.space` is `_space_data()`: the map home's lat/lng rounded to 0.1° (whole degrees for a
   viewer), or nothing, and then the page guesses the longitude from its time zone.
 - **Tests.** `NevetSpace.astro`, `NevetSpace.below`, `NevetLand.sea` and `NevetFarm.space(dist)` are what the tests

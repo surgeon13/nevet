@@ -1,0 +1,77 @@
+{# Fights (fights.py): one hero's record (fight_panel) and everyone's (fight_board, fight_grid). #}
+{% macro wld(r) %}<span class="fx-wld"><b class="fx-w">{{ r.wins }}</b>–<b class="fx-l">{{ r.losses }}</b>{% if r.draws %}–<b class="fx-d">{{ r.draws }}</b>{% endif %}</span>{% endmacro %}
+{% macro bar(r) %}{% set n = r.fights or 1 %}<span class="fx-bar" aria-hidden="true"><i class="fx-bw" style="width: {{ 100 * r.wins / n }}%"></i><i class="fx-bd" style="width: {{ 100 * r.draws / n }}%"></i><i class="fx-bl" style="width: {{ 100 * r.losses / n }}%"></i></span>{% endmacro %}
+{% macro ratio(r) %}{% if r.unbeaten %}<span class="fx-ratio fx-unbeaten" title="No losses yet">{{ r.wins }}–0 ✨</span>{% else %}<span class="fx-ratio">{{ '%.2f' | format(r.ratio) }}</span>{% endif %}{% endmacro %}
+
+{% macro fight_panel(f, hero, is_me) %}
+<section class="panel panel-wide fx-panel" id="fights">
+  <h3 class="panel-title">🥊 Fights <span class="muted">· {{ 'you' if is_me else hero.name }} against everyone else</span></h3>
+  {% if f.fights %}
+  <div class="fx-kpis">
+    <div class="fx-big"><b>{{ ratio(f) }}</b><span>Win/loss ratio</span></div>
+    <div><b>{{ f.fights }}</b><span>Fights</span></div>
+    <div><b>{{ wld(f) }}</b><span>Won–lost{% if f.draws %}–drawn{% endif %}</span></div>
+    <div><b>{{ f.win_pct }}%</b><span>Won</span></div>
+    <div><b>{{ f.best_streak }}</b><span>Best win streak</span></div>
+    {% if f.streak %}<div><b>{{ f.streak.n }}</b><span>{{ {'wins': 'Wins', 'losses': 'Losses', 'draws': 'Draws'}[f.streak.kind] }} in a row now</span></div>{% endif %}
+    <div><b>{{ f.opponents_n }}</b><span>Opponents met</span></div>
+  </div>
+  <div class="fx-kinds">
+    {% for k in f.kinds %}<span class="fx-kind">{{ k.emoji }} {{ k.name }} {{ wld(k) }} <small>· {{ ratio(k) }}</small></span>{% endfor %}
+  </div>
+  <div class="fx-who">
+    {% if f.nemesis %}<a class="fx-card fx-nemesis" href="{{ url_for('grower_page', grower_id=f.nemesis.id) }}"><span>😈 Nemesis</span><b>{{ f.nemesis.name }}</b><small>{{ wld(f.nemesis) }}</small></a>{% endif %}
+    {% if f.favourite %}<a class="fx-card fx-fav" href="{{ url_for('grower_page', grower_id=f.favourite.id) }}"><span>😎 Beaten most</span><b>{{ f.favourite.name }}</b><small>{{ wld(f.favourite) }}</small></a>{% endif %}
+    {% if f.rival %}<a class="fx-card fx-rival" href="{{ url_for('grower_page', grower_id=f.rival.id) }}"><span>⚔️ Rival · met most</span><b>{{ f.rival.name }}</b><small>{{ f.rival.fights }} fights · {{ wld(f.rival) }}</small></a>{% endif %}
+  </div>
+  <div class="board-wrap"><table class="history-table fx-table">
+    <tr><th>Against</th><th>Fights</th><th>Won–lost–drawn</th><th></th><th>Ratio</th><th>Last</th></tr>
+    {% for o in f.opponents %}
+    <tr>
+      <td><a href="{{ url_for('grower_page', grower_id=o.id) }}">{{ o.name }}</a></td><td>{{ o.fights }}</td>
+      <td>{{ o.wins }}–{{ o.losses }}–{{ o.draws }}</td><td>{{ bar(o) }}</td><td>{{ ratio(o) }}</td>
+      <td class="fx-last fx-{{ o.last_result }}">{{ {'wins': 'won', 'losses': 'lost', 'draws': 'draw'}[o.last_result] }} <small class="muted">{{ o.last[5:10] }}</small></td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  <p class="muted fx-note">Every mud bout, football match{% if not viewer %}, chess game and Hold'em table{% endif %} where {{ 'you' if is_me else 'they' }} met another hero.
+    Ratio = wins for each loss. <a href="{{ url_for('stats') }}#fights">Everyone's record</a></p>
+  {% else %}
+  <p class="muted">No fights yet. Wrestle in the mud at the farm's Campfire dance, play football in the Play park{% if not viewer %}, or sit down for chess or Hold'em in <a href="{{ url_for('games_page') }}">Games</a>{% endif %}.</p>
+  {% endif %}
+</section>
+{% endmacro %}
+
+{% macro fight_everyone(board, grid, when) %}
+<h3 class="lb-section" id="fights">🥊 Fights: everyone's record</h3>
+{% if board %}
+<p class="muted" style="margin-top: 0;">Every time two heroes meet ({{ 'mud bouts and football' if viewer else 'mud bouts, football, chess and Hold\'em' }}), one beats the other or it's a draw.
+  Ratio = wins for each loss; best ratio first · {{ when }}.</p>
+<div class="board-wrap"><table class="history-table board-table fx-table fx-board">
+  <tr><th>#</th><th>Hero</th><th>Ratio</th><th>Fights</th><th>Won–lost–drawn</th><th></th><th>Won</th><th>Opponents</th></tr>
+  {% for r in board %}
+  <tr><td>{{ r.rank }}</td><td><a href="{{ url_for('grower_page', grower_id=r.id) }}#fights">{{ r.name }}</a></td><td><b>{{ ratio(r) }}</b></td>
+    <td>{{ r.fights }}</td><td>{{ r.wins }}–{{ r.losses }}–{{ r.draws }}</td><td>{{ bar(r) }}</td><td>{{ r.win_pct }}%</td><td>{{ r.opponents }}</td></tr>
+  {% endfor %}
+</table></div>
+{% if grid.heroes | length > 1 %}
+<details class="lb-details fx-grid-box" open>
+  <summary>Head to head: who beat whom <small class="muted">(read across: the row's wins–losses against the column)</small></summary>
+  <div class="board-wrap"><table class="fx-grid">
+    <tr><th></th>{% for c in grid.heroes %}<th><span>{{ c.name }}</span></th>{% endfor %}</tr>
+    {% for r in grid.heroes %}
+    <tr><th><a href="{{ url_for('grower_page', grower_id=r.id) }}#fights">{{ r.name }}</a></th>
+      {% for c in grid.heroes %}
+      {% if r.id == c.id %}<td class="fx-self">·</td>
+      {% else %}{% set cell = (grid.cells.get(r.id) or {}).get(c.id) %}
+        {% if cell %}<td class="{{ 'fx-up' if cell[0] > cell[1] else 'fx-down' if cell[1] > cell[0] else 'fx-even' }}" title="{{ r.name }} against {{ c.name }}: {{ cell[0] }} won, {{ cell[1] }} lost, {{ cell[2] }} drawn">{{ cell[0] }}–{{ cell[1] }}</td>
+        {% else %}<td class="fx-none"></td>{% endif %}
+      {% endif %}
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </table></div>
+</details>
+{% endif %}
+{% else %}<p class="muted">No fights {{ when }}.</p>{% endif %}
+{% endmacro %}

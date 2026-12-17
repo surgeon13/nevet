@@ -138,7 +138,7 @@
   controls.autoRotate = !calm;
   controls.autoRotateSpeed = 0.35;
   var userTouched = 0;
-  controls.addEventListener('start', function () { controls.autoRotate = false; userTouched = clockNow(); focusTarget = null; focusDist = null; glideTo = null; });   // (you look where you like)
+  controls.addEventListener('start', function () { controls.autoRotate = false; userTouched = clockNow(); focusTarget = null; focusDist = null; focusTilt = null; glideTo = null; });   // (you look where you like)
   var glideTo = null;                                  // a distance the camera glides to (out to space, back to the farm)
 
   var viewShift = 0;                                   // px the picture is lifted (the party synth is open below)
@@ -2630,11 +2630,20 @@
     g.fillStyle = '#ffffff'; g.font = 'bold 44px sans-serif'; g.fillText(line, 256, 100);
     if (m && m.style === 'ceremony') { g.fillStyle = '#ffd84d'; g.font = 'bold 40px sans-serif'; g.fillText(m.champion_name || '?', 256, 168); }
     else if (m) {
-      var w = 512 / m.fighters.length;
+      var w = 512 / m.fighters.length, rec = {};
+      m.fighters.forEach(function (f) { rec[f.id] = [0, 0]; });
+      Object.keys(m.h2h || {}).forEach(function (k) {   // (their fights with each other before this bout: fights.py)
+        var p = k.split('-'), c = m.h2h[k];
+        if (rec[p[0]]) { rec[p[0]][0] += c[0]; rec[p[0]][1] += c[1]; }
+        if (rec[p[1]]) { rec[p[1]][0] += c[1]; rec[p[1]][1] += c[0]; }
+      });
       m.fighters.forEach(function (f, i) {
         g.fillStyle = RING.colors[f.corner]; g.font = 'bold 30px sans-serif';
         var nm = f.name.length > 9 ? f.name.slice(0, 8) + '…' : f.name;
-        g.fillText(nm + ' ' + (RING.points[f.id] || 0), w * (i + 0.5), 170);
+        g.fillText(nm + ' ' + (RING.points[f.id] || 0), w * (i + 0.5), 160);
+        var r = rec[f.id];
+        g.fillStyle = '#c9d1d9'; g.font = '21px sans-serif';
+        g.fillText(r[0] || r[1] ? 'won ' + r[0] + ' · lost ' + r[1] : 'first meeting', w * (i + 0.5), 198);
       });
     } else { g.fillStyle = '#9aa3ab'; g.font = '28px sans-serif'; g.fillText('three at a time wrestle round the fire', 256, 170); }
     b.tex.needsUpdate = true;
@@ -5511,7 +5520,9 @@
       (p.model.userData.produce || []).forEach(function (o) { if (!o.userData.s0) o.userData.s0 = o.scale.clone(); o.scale.copy(o.userData.s0).multiplyScalar(sc); });
       if (p.perk > 0) p.perk = Math.max(0, p.perk - dt * 0.8);
       p.droop = (p.droop || 0) + ((p.thirsty ? 1 : 0) - (p.droop || 0)) * Math.min(1, dt * 2);
-      p.holder.scale.set(PG.x, PG.y * (1 + Math.sin(p.perk * PI) * 0.18 - p.droop * 0.16), PG.x);   // (taller as the community blooms)
+      if (p.eaten && now > (p.munchUntil || 0) + 5) p.eaten = Math.max(0, p.eaten - dt / 40);   // (leaves the frogs ate grow back)
+      var bare = 1 - 0.8 * (p.eaten || 0);
+      p.holder.scale.set(PG.x * bare, PG.y * (1 + Math.sin(p.perk * PI) * 0.18 - p.droop * 0.16) * bare, PG.x * bare);   // (taller as the community blooms)
       p.holder.rotation.z = calm ? 0 : Math.sin(now * 1.2 + p.pos.x + p.pos.z) * 0.03;
       p.holder.rotation.x = p.droop * 0.2;
       if (p.drop) p.drop.position.y = p.pos.y + Math.min(2.2 * YS, p.height) * PG.y + 0.45 + Math.sin(now * 3 + p.pos.x) * 0.06;
@@ -5527,16 +5538,18 @@
   }
 
   // ---------------------------------------------------------------- surprises: random events on the farm
-  // Every few minutes something funny happens: a flying saucer of little green gardeners who only want a pumpkin, waves
-  // of hungry zombie cows that the heroes cure with a splash of fresh water... The heroes nearby stop, stare, point and
-  // cheer, and a banner says what's going on. ⋯ › Surprise! starts one now; ?surprise=aliens (or zombies) starts that
-  // one, ?surprises=0 turns them off. NevetFarm.surprise('aliens') does it from the console.
+  // Every couple of minutes something funny happens: a fleet of flying saucers full of little green gardeners who only
+  // want pumpkins, waves of hungry zombie cows that the heroes cure with a splash of fresh water, a swarm of pink flying
+  // frogs that eat the garden's leaves, a bubble storm, a chicken disco, vegetables raining from a cloud... The heroes
+  // nearby stop, stare, point and cheer, and a banner says what's going on. ⋯ › Surprise! starts one now;
+  // ?surprise=frogs (aliens, zombies, bubbles, disco, veg) starts that one, ?surprises=0 turns them off.
+  // NevetFarm.surprise('frogs') does it from the console.
   //
   // To add one: surprise('id', { emoji, title, sub, weight, build: function (S) { ... return { step: function (t, dt) {
   // return true while it's still on }, done: function () {} }; } }). S is the stage: S.at (the spot, near what the
   // heroes are doing), S.add(obj) (taken away at the end), S.say(text, pos, sec), S.watchers(n), S.react(heroes, 'stare'
   // | 'cheer', sec), S.splash(from, to, then), S.later(sec, fn), S.banner(sub), S.end(text).
-  var SURPRISES = {}, SUR = { on: !/[?&]surprises=0/.test(location.search), active: null, next: 70 + R() * 60, count: 0, last: null };
+  var SURPRISES = {}, SUR = { on: !/[?&]surprises=0/.test(location.search), active: null, next: 35 + R() * 40, count: 0, last: null };
   var forced = /[?&]surprise=([a-z]+)/.exec(location.search);
   if (forced) SUR.next = 2.5;
   function surprise(id, def) { def.id = id; SURPRISES[id] = def; }
@@ -5608,7 +5621,7 @@
     return true;
   }
   function lookAtSurprise(S) {                         // turn the camera to it, standing back far enough to see the sky over it
-    focusTarget = S.at.clone().setY(S.def.lookUp || 1); focusUntil = clockNow() + (S.def.look || 14); focusDist = S.def.lookDist || 26;
+    focusTarget = S.at.clone().setY(S.def.lookUp || 1); focusUntil = clockNow() + (S.def.look || 14); focusDist = S.def.lookDist || 26; focusTilt = S.def.tilt || null;
   }
   function finishSurprise() {
     var S = SUR.active;
@@ -5617,8 +5630,8 @@
     S.objs.forEach(function (o) { scene.remove(o); o.traverse(function (x) { if (x.geometry && x.geometry !== DROP_GEO && x.geometry !== SHADOW_GEO) x.geometry.dispose(); }); });
     S.bubbles.forEach(function (b) { scene.remove(b.sp); b.sp.material.map.dispose(); b.sp.material.dispose(); });
     S.reacting.forEach(function (h) { h.react = null; });
-    SUR.active = null; focusDist = null;
-    SUR.next = clockNow() + 170 + R() * 200;           // the next one in about three to six minutes
+    SUR.active = null; focusDist = null; focusTilt = null;
+    SUR.next = clockNow() + 75 + R() * 90;             // the next one in about one and a half to three minutes
     setTimeout(function () { if (!SUR.active && surpriseBanner) surpriseBanner.hidden = true; }, 3500);
   }
   function stepSurprise(now, dt) {
@@ -5671,8 +5684,59 @@
     p.scale.setScalar(k || 1.5);
     return outline(p, 1.03);
   }
-  surprise('aliens', { emoji: '🛸', title: 'Alien invasion!', sub: 'They come in peas', weight: 1, look: 24, lookUp: 4.5, lookDist: 30, build: function (S) {
-    var at = S.at, hover = at.clone().setY(9.5);
+  // The invasion comes through a portal that opens in the sky: the big saucer (fifteen metres across) and its escorts,
+  // the little gardeners down the beam for the pumpkins, a crop circle left in the grass, and each time a different mix
+  // of the rest (?aliens=all for every one): a mothership far above, a silent triangle crossing the sky, a swarm of
+  // dancing orbs, a cigar ship that decloaks, a cow taken for a joyride (and brought back), alien lights in the sky.
+  var ALIEN_EXTRAS = { mothership: 'a mothership', triangle: 'a triangle craft', orbs: '14 orbs', cigar: 'a cigar ship', cow: 'a cow ride', aurora: 'alien lights' };
+  var PORTAL_MAT = function () {
+    return new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, open: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform float t; uniform float open; varying vec2 vUv;\nvoid main() {\n  vec2 p = vUv * 2.0 - 1.0; float r = length(p); float a = atan(p.y, p.x);\n' +
+                      '  float sw = sin(a * 5.0 + r * 18.0 - t * 4.0) * 0.5 + 0.5;\n  vec3 c = mix(vec3(0.45, 0.1, 0.9), vec3(0.3, 1.0, 0.6), sw) + vec3(1.0) * smoothstep(0.3, 0.0, r) * 0.8;\n' +
+                      '  gl_FragColor = vec4(c, smoothstep(1.0, 0.8, r) * (0.35 + 0.55 * sw) * open);\n}'
+    });
+  };
+  function auroraMat() {
+    return new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, k: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform float t; uniform float k; varying vec2 vUv;\nvoid main() {\n  float w = sin(vUv.x * 40.0 + t * 0.8) * 0.5 + 0.5, w2 = sin(vUv.x * 13.0 - t * 0.5 + 1.3) * 0.5 + 0.5;\n' +
+                      '  float fall = pow(1.0 - vUv.y, 1.5) * smoothstep(0.0, 0.15, vUv.y) * smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);\n' +
+                      '  vec3 c = mix(vec3(0.2, 1.0, 0.55), vec3(0.75, 0.35, 1.0), clamp(vUv.y + 0.25 * w2, 0.0, 1.0));\n  gl_FragColor = vec4(c, (0.25 + 0.6 * w * w2) * fall * k);\n}'
+    });
+  }
+  function cropCircle() {                              // the pattern they leave flattened in the grass
+    var c = document.createElement('canvas'); c.width = c.height = 512;
+    var g = c.getContext('2d'), C = 256;
+    g.fillStyle = g.strokeStyle = 'rgba(246, 230, 160, 0.95)';
+    g.beginPath(); g.arc(C, C, 62, 0, TAU); g.fill();
+    [[118, 12], [196, 14], [236, 6]].forEach(function (q) { g.lineWidth = q[1]; g.beginPath(); g.arc(C, C, q[0], 0, TAU); g.stroke(); });
+    for (var i = 0; i < 6; i++) {
+      var a = i * TAU / 6, a2 = a + TAU / 12;
+      g.lineWidth = 9; g.beginPath(); g.moveTo(C + Math.cos(a) * 62, C + Math.sin(a) * 62); g.lineTo(C + Math.cos(a) * 196, C + Math.sin(a) * 196); g.stroke();
+      g.beginPath(); g.arc(C + Math.cos(a) * 157, C + Math.sin(a) * 157, 20, 0, TAU); g.fill();
+      g.beginPath(); g.arc(C + Math.cos(a2) * 216, C + Math.sin(a2) * 216, 9, 0, TAU); g.fill();
+    }
+    return new THREE.CanvasTexture(c);
+  }
+  surprise('aliens', { emoji: '🛸', title: 'Alien invasion!', sub: 'They come in peas', weight: 1.2, look: 32, lookUp: 9, lookDist: 58, tilt: 1.34, build: function (S) {
+    var at = S.at, K = 2.5, HY = 16, DROP = HY - 3.2, hover = at.clone().setY(HY);
+    var away = V(at.x - camera.position.x, 0, at.z - camera.position.z);
+    if (away.lengthSq() < 1) away.set(0, 0, -1);
+    away.normalize();
+    var side = V(-away.z, 0, away.x);
+    var keys = Object.keys(ALIEN_EXTRAS), all = /[?&]aliens=all/.test(location.search), extras = {};
+    keys.sort(function () { return R() - 0.5; }).slice(0, all ? keys.length : 3).forEach(function (k) { extras[k] = true; });
+    // the portal, up in the sky beyond the farm
+    var portalAt = at.clone().addScaledVector(away, 60).setY(23);
+    var portal = S.add(group([portalAt.x, portalAt.y, portalAt.z]));
+    var pmat = PORTAL_MAT();
+    portal.add(mesh(new THREE.CircleGeometry(11, 48), pmat));
+    var prim = mesh(new THREE.TorusGeometry(11, 0.5, 8, 64), new THREE.MeshBasicMaterial({ color: 0xb57bff, transparent: true, opacity: 0 })); portal.add(prim);
+    portal.lookAt(at.x, 12, at.z);
+    // the big saucer
     var ufo = S.add(group());
     ufo.add(sphere(3, '#b9c6ce', [0, 0, 0], [1, 0.26, 1], 28));
     ufo.add(cyl(3.05, 3.05, 0.16, '#7d8b94', [0, 0, 0], 28));
@@ -5680,63 +5744,188 @@
     ufo.add(sphere(1.4, mat('#a6f4ff', { transparent: true, opacity: 0.55 }), [0, 0.55, 0], [1, 0.75, 1], 20));
     var pilot = makeAlien(); pilot.position.set(0, -0.05, 0); pilot.scale.setScalar(1.3); ufo.add(pilot);
     var bulbs = [];
-    for (var i = 0; i < 12; i++) {
-      var bulb = mesh(new THREE.SphereGeometry(0.17, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), [Math.cos(i * TAU / 12) * 2.95, 0, Math.sin(i * TAU / 12) * 2.95]);
+    for (var i = 0; i < 16; i++) {
+      var bulb = mesh(new THREE.SphereGeometry(0.15, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), [Math.cos(i * TAU / 16) * 2.95, 0, Math.sin(i * TAU / 16) * 2.95]);
       ufo.add(bulb); bulbs.push(bulb);
     }
-    var beam = S.add(mesh(new THREE.CylinderGeometry(0.8, 2.6, 9.2, 28, 1, true),
+    ufo.scale.setScalar(K);
+    ufo.position.copy(portalAt);
+    var beam = S.add(mesh(new THREE.CylinderGeometry(0.8 * K, 2.6 * K, HY - 0.6, 32, 1, true),
       new THREE.MeshBasicMaterial({ color: 0x9dff7a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
-      [at.x, 4.7, at.z]));
-    var start = at.clone().add(V(-70, 48, -60));
-    ufo.position.copy(start);
-    var pumpkin = S.add(makePumpkin(1.5)); pumpkin.position.set(at.x + 1.6, 0, at.z + 0.8);
-    var aliens = [0, 1, 2].map(function (k) { var a = S.add(makeAlien()); a.visible = false; a.userData.k = k; return a; });
-    var watchers = S.watchers(7);
-    S.react(watchers, 'stare', 26);
-    var lines = ['What is THAT?!', 'A flying saucer!', 'Is it... landing?', 'Hide the tomatoes!'];
+      [at.x, (HY - 0.6) / 2, at.z]));
+    var escorts = [0, 1, 2, 3, 4, 5].map(function (k) {  // (the escort saucers, circling)
+      var e = S.add(group()), sc = 1.2;
+      e.add(sphere(3 * sc, k % 2 ? '#c9b6e8' : '#b6e8d6', [0, 0, 0], [1, 0.26, 1], 20));
+      e.add(cyl(3.05 * sc, 3.05 * sc, 0.12, '#8d7ab0', [0, 0, 0], 20));
+      e.add(sphere(1.4 * sc, mat('#ffd0ec', { transparent: true, opacity: 0.6 }), [0, 0.55 * sc, 0], [1, 0.75, 1], 14));
+      e.add(mesh(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshBasicMaterial({ color: 0x9dff7a }), [0, -0.5, 0]));
+      e.userData.k = k; e.position.copy(portalAt); e.scale.setScalar(0.01);
+      return e;
+    });
+    var pumpkins = [[2.2, 1.2], [-2.4, 0.6], [0.3, -2.5], [1.6, -1.4]].map(function (q) { var pk = S.add(makePumpkin(1.3)); pk.position.set(at.x + q[0], 0, at.z + q[1]); pk.userData.q = q; return pk; });
+    var NA = 12, aliens = [];
+    for (var ak = 0; ak < NA; ak++) { var al = S.add(makeAlien()); al.visible = false; al.userData.k = ak; aliens.push(al); }
+    var crop = S.add(mesh(new THREE.PlaneGeometry(24, 24), new THREE.MeshBasicMaterial({ map: cropCircle(), transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })));
+    crop.rotation.x = -PI / 2; crop.position.set(at.x, 0.05, at.z); crop.renderOrder = 1;
+    // the extras
+    var X = {};
+    if (extras.mothership) {
+      var ms = X.mothership = S.add(group());
+      ms.add(sphere(40, '#5a6370', [0, 0, 0], [1, 0.14, 1], 40));
+      ms.add(cyl(40.6, 40.6, 1.6, '#3d444d', [0, 0, 0], 40));
+      ms.add(sphere(12, mat('#9dff7a', { emissive: new THREE.Color('#5fd04a') }), [0, -4.5, 0], [1, 0.3, 1], 24));
+      ms.add(sphere(14, '#7a8592', [0, 4.5, 0], [1, 0.45, 1], 24));
+      ms.userData.lights = [];
+      for (var li = 0; li < 36; li++) { var l = mesh(new THREE.SphereGeometry(0.9, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), [Math.cos(li * TAU / 36) * 40.4, -0.2, Math.sin(li * TAU / 36) * 40.4]); ms.add(l); ms.userData.lights.push(l); }
+      outline(ms, 1.01);
+      ms.userData.at = at.clone().addScaledVector(away, 140).addScaledVector(side, 25).setY(32);
+      ms.position.copy(ms.userData.at).setY(220);
+    }
+    if (extras.triangle) {
+      var tri = X.triangle = S.add(group());
+      tri.add(cyl(7, 7, 0.9, '#2a2d33', [0, 0, 0], 3)); outline(tri, 1.03);
+      [0, 1, 2].forEach(function (c) { var a = c * TAU / 3; tri.add(mesh(new THREE.SphereGeometry(0.65, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), [Math.sin(a) * 6.3, -0.5, Math.cos(a) * 6.3])); });
+      tri.userData.red = mesh(new THREE.SphereGeometry(0.9, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff3030 }), [0, -0.6, 0]); tri.add(tri.userData.red);
+      tri.userData.from = at.clone().addScaledVector(side, -110).addScaledVector(away, 30).setY(22);
+      tri.userData.to = at.clone().addScaledVector(side, 110).addScaledVector(away, 10).setY(20);
+      tri.rotation.y = Math.atan2(side.x, side.z); tri.position.copy(tri.userData.from);
+    }
+    if (extras.orbs) {
+      X.orbs = [];
+      for (var oi = 0; oi < 14; oi++) {
+        var orb = S.add(group());
+        orb.add(mesh(new THREE.SphereGeometry(0.75, 12, 9), new THREE.MeshBasicMaterial({ color: 0xffffff })));
+        orb.add(mesh(new THREE.SphereGeometry(1.3, 12, 9), new THREE.MeshBasicMaterial({ color: 0x9dff7a, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false })));
+        orb.position.copy(portalAt); orb.userData.k = oi; X.orbs.push(orb);
+      }
+    }
+    if (extras.cigar) {
+      var cg = X.cigar = S.add(group());
+      cg.add(rot(cyl(2.3, 2.3, 26, '#c7ccd4', [0, 0, 0], 20), 0, 0, PI / 2));
+      cg.add(sphere(2.3, '#c7ccd4', [13, 0, 0], null, 16)); cg.add(sphere(2.3, '#c7ccd4', [-13, 0, 0], null, 16));
+      for (var pi = 0; pi < 10; pi++) cg.add(mesh(new THREE.SphereGeometry(0.45, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff3a0 }), [-10 + pi * 2.2, 0.4, 2.15]));
+      outline(cg, 1.02);
+      cg.userData.at = at.clone().addScaledVector(away, 100).addScaledVector(side, -45).setY(27);
+      cg.rotation.y = Math.atan2(-away.x, -away.z); cg.position.copy(cg.userData.at); cg.scale.setScalar(0.01);   // (portholes towards the farm)
+    }
+    if (extras.cow) {
+      var cow = X.cow = S.add(makeCow()); cureCow(cow);
+      cow.position.set(at.x + 3.2, 0, at.z - 2.6); S.add(cow.userData.shadow); cow.userData.shadow.position.set(cow.position.x, 0.03, cow.position.z);
+      cow.rotation.y = R() * TAU;
+    }
+    if (extras.aurora) {
+      var ag = new THREE.PlaneGeometry(1, 1, 64, 1), ap = ag.attributes.position, a0 = Math.atan2(away.z, away.x) - 1.2;
+      for (var vi = 0; vi < ap.count; vi++) {          // (bent round the far side of the farm, a curtain in the sky)
+        var u = ap.getX(vi) + 0.5, vv = ap.getY(vi) + 0.5, ang = a0 + u * 2.4;
+        ap.setXYZ(vi, at.x + Math.cos(ang) * 170, 15 + vv * 55, at.z + Math.sin(ang) * 170);
+      }
+      ag.computeVertexNormals();
+      X.aurora = S.add(new THREE.Mesh(ag, auroraMat())); X.aurora.frustumCulled = false;
+    }
+    var came = ['a portal', '7 saucers'].concat(keys.filter(function (k) { return extras[k]; }).map(function (k) { return ALIEN_EXTRAS[k]; }));
+    S.later(0.05, function () { S.banner(came.slice(0, -1).join(', ') + ' and ' + came[came.length - 1] + '. They come in peas'); });
+    var watchers = S.watchers(10);
+    S.react(watchers, 'stare', 32);
+    var lines = ['What is THAT?!', 'A hole in the sky!', 'Is it... landing?', 'Hide the tomatoes!'];
     S.later(2.2, function () { if (watchers[0]) S.say(lines[Math.floor(R() * lines.length)], watchers[0].root.position.clone().setY(2.6), 3); });
-    S.later(8.2, function () { S.say('We come in peas! 🌱', at.clone().add(V(0, 2.1, 0)), 3.5); });
-    S.later(12.5, function () { S.say('Take us to your gardener!', at.clone().add(V(-1.2, 2.1, 0.6)), 3.2); });
-    S.later(15, function () { S.say('Earth snacks: 10/10 ⭐', pumpkin.position.clone().setY(2.6), 3); if (watchers[1]) S.say("Hey! That's our pumpkin!", watchers[1].root.position.clone().setY(2.6), 3); S.react(watchers, 'cheer', 9); });
-    S.later(24, function () { S.end('They took one pumpkin and left a thank-you note 👽💚'); });
+    S.later(10.2, function () { S.say('We come in peas! 🌱', at.clone().add(V(0, 2.1, 0)), 3.5); });
+    S.later(14, function () { S.say('Take us to your gardener!', at.clone().add(V(-1.2, 2.1, 0.6)), 3.2); });
+    S.later(17, function () { S.say('Earth snacks: 10/10 ⭐', at.clone().add(V(1.5, 2.6, 0)), 3); if (watchers[1]) S.say("Hey! Those are our pumpkins!", watchers[1].root.position.clone().setY(2.6), 3); S.react(watchers, 'cheer', 12); });
+    if (X.cow) { S.later(13, function () { S.say('Mooo! I can see my barn from here!', X.cow.position.clone().setY(X.cow.position.y + 2.4), 3); }); S.later(21.5, function () { S.say('Moo! Again!', X.cow.position.clone().setY(2.4), 2.5); }); }
+    if (X.triangle && watchers[2]) S.later(9, function () { S.say('And a TRIANGLE?!', watchers[2].root.position.clone().setY(2.6), 2.6); });
+    if (X.mothership && watchers[3]) S.later(6, function () { S.say('Look up... WAY up!', watchers[3].root.position.clone().setY(2.6), 2.6); });
+    S.later(29, function () { S.end('They took four pumpkins, left a crop circle and a thank-you note 👽💚'); });
+    var cowHome = X.cow ? X.cow.position.clone() : null;
     return {
       step: function (t, dt) {
-        var spin = t * 1.6;
-        bulbs.forEach(function (b, i) { b.material.color.setHSL((i / 12 + t * 0.4) % 1, 0.9, 0.62); });
-        ufo.rotation.y = spin * 0.4;
-        if (t < 5) {                                     // swooping in
-          var k = t / 5, e = 1 - Math.pow(1 - k, 3);
-          ufo.position.lerpVectors(start, hover, e); ufo.position.y += Math.sin(k * PI) * 6;
-          ufo.rotation.z = (1 - e) * 0.35;
-        } else if (t < 21) {                             // hovering, wobbling, beaming
-          ufo.position.copy(hover); ufo.position.y += Math.sin(t * 2.2) * 0.25; ufo.rotation.z = Math.sin(t * 1.7) * 0.05;
-          var beamOn = t < 6.5 ? (t - 5) / 1.5 : t > 19.5 ? Math.max(0, (21 - t) / 1.5) : 1;
-          beam.material.opacity = 0.32 * beamOn * (0.85 + 0.15 * Math.sin(t * 9));
+        pmat.uniforms.t.value = t;
+        var po = t < 2 ? t / 2 : t > 27.5 ? Math.max(0, (30 - t) / 2.5) : 1;          // the portal opens, then closes
+        pmat.uniforms.open.value = po; prim.material.opacity = po; portal.scale.setScalar(0.2 + 0.8 * po);
+        prim.rotation.z = t * 0.8;
+        bulbs.forEach(function (b, i) { b.material.color.setHSL((i / 16 + t * 0.4) % 1, 0.9, 0.62); });
+        ufo.rotation.y = t * 0.64;
+        if (t < 7) {                                     // out of the portal, swooping down
+          var k = Math.max(0, (t - 1.5) / 5.5), e = 1 - Math.pow(1 - k, 3);
+          ufo.position.lerpVectors(portalAt, hover, e); ufo.position.y += Math.sin(k * PI) * 8;
+          ufo.rotation.z = (1 - e) * 0.35; ufo.scale.setScalar(K * Math.min(1, 0.15 + k * 2));
+        } else if (t < 24) {                             // hovering, wobbling, beaming
+          ufo.position.copy(hover); ufo.position.y += Math.sin(t * 2.2) * 0.35; ufo.rotation.z = Math.sin(t * 1.7) * 0.05; ufo.scale.setScalar(K);
+          var beamOn = t < 8.5 ? (t - 7) / 1.5 : t > 22.5 ? Math.max(0, (24 - t) / 1.5) : 1;
+          beam.material.opacity = 0.3 * beamOn * (0.85 + 0.15 * Math.sin(t * 9));
           aliens.forEach(function (a) {
-            var k2 = a.userData.k, down = 6.2 + k2 * 0.5, up = 17.5 + k2 * 0.4;
-            var ang = k2 * TAU / 3 + t * 0.6, rad = t > 9 && t < up ? 1.7 : 0.4;
-            a.visible = t > down - 0.1;
-            var y = t < down + 1.6 ? Math.max(0, 8.2 * (1 - (t - down) / 1.6)) : t > up ? Math.min(8.2, (t - up) * 3.2) : Math.abs(Math.sin(t * 5 + k2)) * 0.35;
+            var k2 = a.userData.k, down = 8.4 + k2 * 0.2, up = 20.2 + k2 * 0.14;
+            var ang = k2 * TAU / NA + t * 0.6 * (k2 % 2 ? 1 : -1), rad = t > 11 && t < up ? 2 + (k2 % 3) * 1.3 : 0.5;
+            a.visible = t > down - 0.1 && t < up + DROP / 4.5;
+            var y = t < down + 2.2 ? Math.max(0, DROP * (1 - (t - down) / 2.2)) : t > up ? Math.min(DROP, (t - up) * 4.5) : Math.abs(Math.sin(t * 5 + k2)) * 0.35;
             a.position.set(at.x + Math.cos(ang) * rad, y, at.z + Math.sin(ang) * rad);
-            a.rotation.y = t > 9 && t < up ? t * 3 + k2 : Math.atan2(camera.position.x - a.position.x, camera.position.z - a.position.z);
+            a.rotation.y = t > 11 && t < up ? t * 3 + k2 : Math.atan2(camera.position.x - a.position.x, camera.position.z - a.position.z);
             a.userData.arm1.rotation.z = 2.4 + Math.sin(t * 8 + k2) * 0.5; a.userData['arm-1'].rotation.z = -0.3 - Math.sin(t * 8 + k2) * 0.3;
           });
-          if (t > 14) {                                  // the pumpkin rises up the beam, turning
-            var kp = Math.min(1, (t - 14) / 4.2);
-            pumpkin.position.set(at.x + 1.6 * (1 - kp), kp * 8.3, at.z + 0.8 * (1 - kp));
-            pumpkin.rotation.y = t * 2; pumpkin.rotation.z = Math.sin(t * 3) * 0.3;
-            pumpkin.scale.setScalar(1.5 * (1 - kp * 0.7));
-            pumpkin.visible = kp < 0.99;
-          }
-          if (t > 9 && t < 17 && R() < dt * 6) emit(at.clone().add(V(rr(-1.5, 1.5), 0.3, rr(-1.5, 1.5))), V(rr(-0.4, 0.4), rr(1.5, 3), rr(-0.4, 0.4)), SLIME_MAT, 0.9);
-        } else {                                         // off it goes, up and away
-          var k3 = (t - 21) / 3;
-          ufo.position.set(hover.x + k3 * k3 * 60, hover.y + k3 * k3 * 55, hover.z - k3 * k3 * 40);
-          ufo.rotation.z = -0.4 * Math.min(1, k3 * 2);
+          pumpkins.forEach(function (pk, i) {            // the pumpkins rise up the beam one by one, turning
+            var t0 = 15.5 + i * 1.2;
+            if (t <= t0) return;
+            var kp = Math.min(1, (t - t0) / 3.4), q = pk.userData.q;
+            pk.position.set(at.x + q[0] * (1 - kp), kp * DROP, at.z + q[1] * (1 - kp));
+            pk.rotation.y = t * 2; pk.rotation.z = Math.sin(t * 3 + i) * 0.3;
+            pk.scale.setScalar(1.3 * (1 - kp * 0.6));
+            pk.visible = kp < 0.99;
+          });
+          if (t > 11 && t < 20 && R() < dt * 8) emit(at.clone().add(V(rr(-2.5, 2.5), 0.3, rr(-2.5, 2.5))), V(rr(-0.4, 0.4), rr(1.5, 3), rr(-0.4, 0.4)), SLIME_MAT, 0.9);
+        } else {                                         // back up into the portal, smaller and smaller
+          var k3 = Math.min(1, (t - 24) / 3.5), e3 = k3 * k3;
+          ufo.position.lerpVectors(hover, portalAt, e3); ufo.rotation.z = -0.3 * Math.min(1, k3 * 2);
+          ufo.scale.setScalar(K * Math.max(0.05, 1 - e3 * 0.95));
           aliens.forEach(function (a) { a.visible = false; });
         }
-        return t < 25;
-      }
+        escorts.forEach(function (e) {                   // out with it, round and round, then back with it
+          var k4 = e.userData.k, a4 = k4 * TAU / escorts.length + t * 0.5, r4 = 24 + Math.sin(t * 1.3 + k4) * 3;
+          var grow = Math.min(1, Math.max(0.01, (t - 2 - k4 * 0.35) / 1.5)) * Math.min(1, Math.max(0.01, (28.5 - t) / 1.5));
+          var p4 = V(ufo.position.x + Math.cos(a4) * r4, ufo.position.y + 5 + Math.sin(t * 2 + k4) * 2, ufo.position.z + Math.sin(a4) * r4);
+          if (t > 26) p4.copy(portalAt);
+          e.position.lerp(p4, Math.min(1, dt * 2)); e.rotation.y = t * 2; e.rotation.z = Math.sin(t * 1.9 + k4) * 0.12; e.scale.setScalar(grow);
+        });
+        crop.material.opacity = 0.85 * Math.min(1, Math.max(0, (t - 9) / 3)); crop.scale.setScalar(0.5 + 0.5 * Math.min(1, Math.max(0, (t - 9) / 3)));
+        crop.rotation.z = Math.min(1, Math.max(0, (t - 9) / 3)) * 0.6;
+        if (X.mothership) {
+          var mk = t < 9 ? Math.max(0, (t - 2) / 7) : t > 25 ? Math.max(0, 1 - (t - 25) / 5) : 1, me = 1 - Math.pow(1 - mk, 3);
+          X.mothership.position.copy(X.mothership.userData.at).setY(220 - (220 - X.mothership.userData.at.y) * me);
+          X.mothership.rotation.y = t * 0.05;
+          X.mothership.userData.lights.forEach(function (l, i) { l.material.color.setHSL(0.33 + 0.15 * Math.sin(t * 2 + i * 0.5), 1, (Math.floor(t * 4) + i) % 6 ? 0.55 : 0.95); });
+        }
+        if (X.triangle) {
+          var kt = Math.min(1, Math.max(0, (t - 6) / 18));
+          X.triangle.position.lerpVectors(X.triangle.userData.from, X.triangle.userData.to, kt);
+          X.triangle.visible = t > 6 && t < 24.5;
+          X.triangle.userData.red.material.color.setHSL(0, 1, 0.35 + 0.25 * Math.abs(Math.sin(t * 3)));
+        }
+        if (X.orbs) X.orbs.forEach(function (o) {     // a circle, a figure of eight, a spiral: they dance round the saucer
+          var k5 = o.userData.k, u = k5 / 14 * TAU + t * 0.7, f = Math.floor(t / 5) % 3, c = ufo.position;
+          var shapes = [V(Math.cos(u) * 15, Math.sin(t * 2 + k5) * 1.5, Math.sin(u) * 15),
+                        V(Math.sin(u) * 18, Math.sin(2 * u) * 5, Math.sin(2 * u) * 6),
+                        V(Math.cos(u * 2) * (4 + k5), k5 * 0.8 - 5, Math.sin(u * 2) * (4 + k5))];
+          var to = c.clone().add(t < 4 || t > 26.5 ? V(0, 0, 0) : shapes[f]);
+          if (t < 4 || t > 26.5) to.copy(portalAt);
+          o.position.lerp(to, Math.min(1, dt * 2.5));
+          o.children[0].material.color.setHSL((t * 0.15 + k5 / 14) % 1, 1, 0.75);
+          o.visible = t > 3 && t < 29.5;
+        });
+        if (X.cigar) {
+          var kc = Math.min(1, Math.max(0, (t - 4) / 1.5)) * Math.min(1, Math.max(0, (27 - t) / 1.5));   // decloaks, then cloaks
+          X.cigar.scale.set(Math.max(0.01, kc), Math.max(0.01, kc), Math.max(0.01, kc));
+          X.cigar.position.copy(X.cigar.userData.at).addScaledVector(side, (t - 15) * 1.6); X.cigar.position.y += Math.sin(t * 0.8) * 1.2;
+        }
+        if (X.cow) {                                     // up the beam for a joyride, and gently back down
+          var up = t < 10 ? 0 : t < 15 ? (t - 10) / 5 : t < 18 ? 1 : t < 21 ? 1 - (t - 18) / 3 : 0, ue = up * up * (3 - 2 * up);
+          X.cow.position.set(cowHome.x + (at.x - cowHome.x) * ue * 0.6, ue * (DROP - 3), cowHome.z + (at.z - cowHome.z) * ue * 0.6);
+          if (up > 0) X.cow.rotation.y += dt * 0.9;
+          X.cow.userData.legs.forEach(function (leg, i) { leg.rotation.z = up > 0 ? Math.sin(t * 9 + i) * 0.5 : 0; });
+          X.cow.userData.shadow.scale.setScalar(0.8 * (1 - ue * 0.6));
+        }
+        if (X.aurora) { X.aurora.material.uniforms.t.value = t; X.aurora.material.uniforms.k.value = Math.min(1, t / 4) * Math.min(1, Math.max(0, (30 - t) / 4)); }
+        return t < 31;
+      },
+      done: function () { pmat.dispose(); if (X.aurora) X.aurora.material.dispose(); if (crop.material.map) crop.material.map.dispose(); },
+      state: function () { return { extras: keys.filter(function (k) { return extras[k]; }), saucers: 1 + escorts.length, aliens: NA, pumpkins: pumpkins.length }; }
     };
   } });
 
@@ -5776,8 +5965,8 @@
     u.cured = true;
   }
   surprise('zombies', { emoji: '🧟', title: 'Zombie cow wave!', sub: 'Hungry for... vegetables', weight: 1, look: 60, lookUp: 1, lookDist: 34, build: function (S) {
-    var at = S.at, waves = [3, 5, 7], wave = -1, cows = [], cured = 0, total = 0, nextThrow = 1.5, finished = false, endAt = 0;
-    var watchers = S.watchers(8);
+    var at = S.at, waves = [6, 10, 14], wave = -1, cows = [], cured = 0, total = 0, nextThrow = 1.5, finished = false, endAt = 0;
+    var watchers = S.watchers(12);
     var moans = ['Braaains... I mean, grass!', 'Moooore lettuce...', 'Grrr... salad...', 'Hungry. Moo.'];
     var thanks = ['Moo! Thank you!', 'I feel so much better!', 'Was I... a zombie?', 'Mooo 💚'];
     function spawnWave() {
@@ -5818,7 +6007,7 @@
           if (u.cured && u.leaving && d < 0.5) { u.gone = true; cow.visible = false; u.shadow.visible = false; }
         });
         if (!finished && t > nextThrow) {              // a hero near a hungry cow throws fresh water at it
-          nextThrow = t + rr(0.8, 1.4);
+          nextThrow = t + rr(0.45, 0.85);
           var best = null, bd = 1e9, thrower = null;
           cows.forEach(function (cow) {
             if (cow.userData.cured || cow.userData.hit || cow.userData.gone) return;
@@ -5850,8 +6039,432 @@
     };
   } });
 
+  // --- crowds: a whole swarm of one thing drawn at once (sixty frogs, a sky full of bubbles, a disco of chickens). One
+  // shape with its colours baked in, one InstancedMesh (and one for its ink outline), so sixty cost about what one does.
+  function bake(parts) {
+    var pos = [], nor = [], col = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    parts.forEach(function (pt) {
+      var g = pt.g.index ? pt.g.toNonIndexed() : pt.g.clone(), c = new THREE.Color(pt.c), r = pt.r || [0, 0, 0];
+      g.applyMatrix4(m.compose(V(pt.p[0], pt.p[1], pt.p[2]), q.setFromEuler(e.set(r[0], r[1], r[2])), pt.s ? V(pt.s[0], pt.s[1], pt.s[2]) : V(1, 1, 1)));
+      var P = g.attributes.position, N = g.attributes.normal;
+      for (var i = 0; i < P.count; i++) { pos.push(P.getX(i), P.getY(i), P.getZ(i)); nor.push(N.getX(i), N.getY(i), N.getZ(i)); col.push(c.r, c.g, c.b); }
+      pt.g.dispose(); g.dispose();
+    });
+    var out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    return out;
+  }
+  function crowd(S, geo, n, matl, ink) {               // .put(i, pos, yaw, scale, pitch, roll) places one; .hide(i); .done() after a frame
+    var im = S.add(new THREE.InstancedMesh(geo, matl || new THREE.MeshToonMaterial({ vertexColors: true }), n));
+    var out = ink === false ? null : S.add(new THREE.InstancedMesh(geo, OUTLINE, n));
+    [im, out].forEach(function (x) { if (x) { x.frustumCulled = false; x.instanceMatrix.setUsage(THREE.DynamicDrawUsage); } });
+    var M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), SC = V(1, 1, 1), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+    var api = {
+      mesh: im, m: M,
+      put: function (i, p, yaw, s, pitch, roll, sy) {
+        M.compose(p, Q.setFromEuler(E.set(pitch || 0, yaw || 0, roll || 0, 'YXZ')), SC.set(s, s * (sy || 1), s));
+        im.setMatrixAt(i, M);
+        if (out) { SC.multiplyScalar(1.06); M.compose(p, Q, SC); out.setMatrixAt(i, M); M.compose(p, Q, SC.multiplyScalar(1 / 1.06)); }
+        return M;
+      },
+      hide: function (i) { im.setMatrixAt(i, ZERO); if (out) out.setMatrixAt(i, ZERO); },
+      tint: function (i, c) { im.setColorAt(i, c); },
+      done: function () { im.instanceMatrix.needsUpdate = true; if (out) out.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; },
+      dispose: function () { if (im.material !== OUTLINE && im.material.dispose) im.material.dispose(); }
+    };
+    for (var i = 0; i < n; i++) api.hide(i);
+    return api;
+  }
+  var _sv = V(0, 0, 0);
+  function screenGap(e, p) {                           // how far a tap is from a point of the farm, in screen pixels
+    var r = canvas.getBoundingClientRect();
+    _sv.copy(p).project(camera);
+    if (_sv.z > 1) return 1e9;
+    return Math.hypot((_sv.x + 1) / 2 * r.width + r.left - e.clientX, (1 - _sv.y) / 2 * r.height + r.top - e.clientY);
+  }
+  var LEAF_MAT = new THREE.MeshBasicMaterial({ color: 0x6fcf4a }), PINK_MAT = new THREE.MeshBasicMaterial({ color: 0xff7eb6 });
+  var SPARK_MATS = [0xfff38a, 0x9be7ff, 0xffb3e1, 0xb6ffb0].map(function (c) { return new THREE.MeshBasicMaterial({ color: c }); });
+  function gardenPlants() { return plants.filter(function (p) { return p.where === 'bed' || p.where === 'pot'; }); }
+  function plantTop(p) { return p.pos.y + p.height * PG.y * (1 - 0.8 * (p.eaten || 0)) * 0.82; }
+
+  // --- an invasion of pink flying frogs. Wave after wave, and they're after the garden's leaves: each lands on a plant
+  // and munches it down to a stalk. The heroes splash them with fresh water, which frogs love, so off they fly for a
+  // swim in the pond. Tap a frog to send it too. The leaves grow back once the frogs have gone.
+  function frogShape() {
+    var pink = '#ff7eb6', deep = '#f0559c', belly = '#ffd3e8';
+    var parts = [
+      { g: new THREE.SphereGeometry(0.32, 14, 10), c: pink, p: [0, 0.3, 0], s: [1.1, 0.75, 1.15] },
+      { g: new THREE.SphereGeometry(0.27, 12, 8), c: belly, p: [0, 0.23, 0.08], s: [1, 0.6, 1.05] },
+      { g: new THREE.TorusGeometry(0.13, 0.022, 5, 14, PI), c: '#a8326e', p: [0, 0.37, 0.335], r: [0.2, 0, PI] }
+    ];
+    [1, -1].forEach(function (sd) {
+      parts.push({ g: new THREE.SphereGeometry(0.12, 10, 8), c: pink, p: [sd * 0.15, 0.52, 0.17] },
+                 { g: new THREE.SphereGeometry(0.095, 10, 8), c: '#ffffff', p: [sd * 0.15, 0.565, 0.22] },
+                 { g: new THREE.SphereGeometry(0.05, 8, 6), c: '#1a1a1a', p: [sd * 0.15, 0.585, 0.3] },
+                 { g: new THREE.SphereGeometry(0.05, 8, 6), c: '#ff3f8f', p: [sd * 0.23, 0.34, 0.27], s: [1, 0.7, 0.6] },
+                 { g: new THREE.SphereGeometry(0.13, 10, 8), c: deep, p: [sd * 0.28, 0.16, -0.12], s: [0.8, 0.6, 1.5] },
+                 { g: new THREE.SphereGeometry(0.07, 8, 6), c: deep, p: [sd * 0.3, 0.03, 0.08], s: [1.2, 0.4, 1.5] },
+                 { g: new THREE.SphereGeometry(0.06, 8, 6), c: deep, p: [sd * 0.16, 0.04, 0.27], s: [1.2, 0.5, 1.3] },
+                 { g: new THREE.SphereGeometry(0.045, 8, 6), c: deep, p: [sd * 0.1, 0.52, -0.12] });
+    });
+    parts.push({ g: new THREE.SphereGeometry(0.05, 8, 6), c: deep, p: [0, 0.5, -0.24] });
+    return bake(parts);
+  }
+  surprise('frogs', { emoji: '🐸', title: 'Pink flying frogs!', sub: "They're here for the leaves. Tap a frog to send it to the pond", weight: 1.3, look: 40, lookUp: 1.5, lookDist: 30, build: function (S) {
+    var garden = gardenPlants();
+    if (garden.length) { var c = V(0, 0, 0); garden.forEach(function (p) { c.add(p.pos); }); S.at = c.divideScalar(garden.length).setY(0); }
+    var waves = [14, 20, 26], NF = waves.reduce(function (a, b) { return a + b; }, 0), wave = -1, bathed = 0, home = 0, nibbled = {};
+    var body = crowd(S, frogShape(), NF);
+    var wing = crowd(S, (function () {
+      var sh = new THREE.Shape(); sh.absellipse(0.3, 0, 0.3, 0.12, 0, TAU, false, 0);
+      var g = new THREE.ShapeGeometry(sh, 10); g.rotateX(-PI / 2); return g;
+    })(), NF * 2, new THREE.MeshBasicMaterial({ color: 0xe6f9ff, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }), false);
+    var frogs = [], W = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), WM = new THREE.Matrix4();
+    var pond = V(POND_W.x, 0.15, POND_W.z), watchers = S.watchers(12), nextThrow = 6, finished = false, endAt = 0, nextWaveAt = 0;
+    var spotted = ['Pink frogs?!', 'They can FLY?!', 'Not the lettuce!', 'Shoo! Shoo!', 'Are they... smiling?'];
+    var ribbits = ['Ribbit! Bath time!', 'Splish splash! 💦', 'A swim? Yes please!', 'Ribbit 💗', 'Last one in is a tadpole!'];
+    var munches = ['Nom nom nom', 'Crunchy!', 'Leaf salad 🥗', 'Burp. Pardon.', 'Ribbit... more leaves!'];
+    function banner() { S.banner('Wave ' + (wave + 1) + ' of ' + waves.length + ' · ' + bathed + ' off to the pond · ' + Object.keys(nibbled).length + ' plants nibbled'); }
+    function freePlant(from) {                         // the nearest plant with leaves left and room for one more frog
+      var best = null, bd = 1e9;
+      garden.forEach(function (p) {
+        if ((p.eaten || 0) > 0.95) return;
+        var n = frogs.filter(function (f) { return f.plant === p && (f.mode === 'fly' || f.mode === 'munch' || f.mode === 'wait'); }).length;
+        var d = p.pos.distanceToSquared(from) + n * n * 30;
+        if (n < 3 && d < bd) { bd = d; best = p; }
+      });
+      return best;
+    }
+    function spawnWave() {
+      wave++;
+      var a = R() * TAU, from = S.at.clone().add(V(Math.cos(a) * 60, rr(24, 34), Math.sin(a) * 60));
+      for (var i = 0; i < waves[wave]; i++) {
+        var f = { i: frogs.length, pos: from.clone().add(V(rr(-9, 9), rr(-4, 4), rr(-9, 9))), mode: 'wait', at: S.t + rr(0, 3.5), ph: R() * TAU,
+                  s: rr(1.05, 1.45), sp: rr(7, 10), yaw: 0, ox: rr(-0.28, 0.28), oz: rr(-0.28, 0.28), hop: 0 };
+        f.plant = freePlant(f.pos);
+        body.tint(f.i, new THREE.Color().setHSL(0, 0, 1).lerp(new THREE.Color(R() < 0.5 ? 0xffe0ef : 0xfff0f6), R()));
+        frogs.push(f);
+      }
+      S.react(watchers, 'stare', 999);
+      if (watchers.length) S.later(2.5, function () { var h = watchers[Math.floor(R() * watchers.length)]; if (h && h.root) S.say(spotted[Math.floor(R() * spotted.length)], h.root.position.clone().setY(2.6), 3); });
+      banner();
+    }
+    function toPond(f, say) {
+      if (f.mode === 'bath' || f.mode === 'swim' || f.mode === 'gone' || f.mode === 'home') return false;
+      f.mode = 'bath'; f.from = f.pos.clone(); f.k = 0; f.to = pond.clone().add(V(rr(-2.6, 2.6), 0, rr(-2.6, 2.6)));
+      f.dur = Math.max(1.6, f.from.distanceTo(f.to) / 9); bathed++;
+      if (say) S.say(ribbits[Math.floor(R() * ribbits.length)], f.pos.clone().setY(f.pos.y + 1.2), 2.2);
+      for (var k = 0; k < 6; k++) emit(f.pos.clone().setY(f.pos.y + 0.4), V(rr(-1, 1), rr(2, 3.5), rr(-1, 1)), PINK_MAT, 0.8);
+      banner();
+      return true;
+    }
+    S.tap = function (e) {                             // tap a frog: off it goes for a swim
+      var best = null, bd = 44;
+      frogs.forEach(function (f) { if (f.mode === 'fly' || f.mode === 'munch') { var d = screenGap(e, f.pos.clone().setY(f.pos.y + 0.3 * f.s)); if (d < bd) { bd = d; best = f; } } });
+      if (!best) return false;
+      S.tapped = (S.tapped || 0) + 1;
+      return toPond(best, true);
+    };
+    spawnWave();
+    S.later(1, function () { S.say('🐸💗🐸💗🐸', S.at.clone().setY(4.5), 3); });
+    return {
+      step: function (t, dt) {
+        var now = clockNow(), alive = 0;
+        frogs.forEach(function (f) {
+          var fly = false, sq = 1, pitch = 0;
+          if (f.mode === 'wait') { if (t >= f.at) { f.mode = f.plant ? 'fly' : 'home'; f.t0 = t; } else { body.hide(f.i); wing.hide(f.i * 2); wing.hide(f.i * 2 + 1); alive++; return; } }
+          if (f.mode === 'fly') {                      // flap over to a plant, bobbing
+            if (!f.plant || (f.plant.eaten || 0) > 0.95) f.plant = freePlant(f.pos);
+            if (!f.plant) { f.mode = 'home'; f.t0 = t; }
+            else {
+              var to = V(f.plant.pos.x + f.ox, plantTop(f.plant), f.plant.pos.z + f.oz), d = to.clone().sub(f.pos), dist = d.length();
+              var sp = Math.min(f.sp * dt, dist);
+              f.pos.addScaledVector(d, dist > 0 ? sp / dist : 0);
+              if (dist > 1) { f.pos.y += Math.sin(t * 5 + f.ph) * 0.02; f.yaw = Math.atan2(d.x, d.z); pitch = -0.25; }
+              fly = true;
+              if (dist < 0.12) { f.mode = 'munch'; f.sp = rr(3, 4.5); if (R() < 0.25) S.say(munches[Math.floor(R() * munches.length)], f.pos.clone().setY(f.pos.y + 1.1), 2); }
+            }
+          }
+          if (f.mode === 'munch') {                    // sit on it and eat its leaves down to a stalk
+            var p = f.plant;
+            p.eaten = Math.min(1, (p.eaten || 0) + dt / 9);
+            p.munchUntil = now + 0.5;
+            nibbled[plants.indexOf(p)] = 1;
+            f.pos.set(p.pos.x + f.ox, plantTop(p), p.pos.z + f.oz);
+            f.yaw += Math.sin(t * 1.3 + f.ph) * dt * 0.8;
+            sq = 1 + Math.sin(t * 16 + f.ph) * 0.07;
+            if (R() < dt * 2.5) emit(f.pos.clone().setY(f.pos.y + 0.35 * f.s), V(rr(-1.2, 1.2), rr(1.5, 3), rr(-1.2, 1.2)), LEAF_MAT, 0.9);
+            if (p.eaten >= 0.95) { f.mode = 'fly'; f.plant = freePlant(f.pos); }
+          }
+          if (f.mode === 'bath') {                     // a happy arc over to the pond
+            f.k = Math.min(1, f.k + dt / f.dur);
+            f.pos.lerpVectors(f.from, f.to, f.k); f.pos.y += Math.sin(f.k * PI) * 7;
+            f.yaw = Math.atan2(f.to.x - f.from.x, f.to.z - f.from.z); pitch = (f.k - 0.5) * 0.9; fly = true;
+            if (f.k >= 1) { f.mode = 'swim'; f.k = 0; for (var k2 = 0; k2 < 10; k2++) emit(f.pos.clone().setY(0.3), V(rr(-1.5, 1.5), rr(2.5, 4.5), rr(-1.5, 1.5)), DROP_MAT, 0.9); }
+          }
+          if (f.mode === 'swim') {                     // bob in the pond a little, then dive
+            f.k += dt;
+            f.pos.y = 0.05 - Math.max(0, f.k - 2.2) * 0.5 + Math.sin(f.k * 4 + f.ph) * 0.04;
+            f.yaw += dt * 1.5;
+            if (f.k > 3.2) f.mode = 'gone';
+          }
+          if (f.mode === 'home') {                     // full: up and away
+            f.pos.y += dt * 7; f.pos.x += Math.sin(f.ph) * dt * 9; f.pos.z += Math.cos(f.ph) * dt * 9; f.yaw = f.ph; fly = true;
+            if (t - f.t0 > 6) { f.mode = 'gone'; home++; }
+          }
+          if (f.mode === 'gone') { body.hide(f.i); wing.hide(f.i * 2); wing.hide(f.i * 2 + 1); return; }
+          alive++;
+          var F = body.put(f.i, f.pos, f.yaw, f.s, pitch, 0, sq).clone();
+          var flap = fly ? 0.25 + Math.sin(t * 34 + f.ph) * 0.7 : -0.05, sweep = fly ? 0.25 : 1.15;
+          [1, -1].forEach(function (sd, w) {
+            W.compose(V(sd * 0.12, 0.5, -0.06), Q.setFromEuler(E.set(0, sd * sweep, sd * flap, 'YZX')), V(sd, 1, 1));
+            wing.mesh.setMatrixAt(f.i * 2 + w, WM.multiplyMatrices(F, W));
+          });
+        });
+        body.done(); wing.done();
+        if (!finished && t > nextThrow) {              // a hero near a munching frog splashes it with fresh water
+          nextThrow = t + rr(0.5, 0.9);
+          var best = null, thrower = null, bd2 = 1e9;
+          frogs.forEach(function (f) {
+            if (f.mode !== 'munch') return;
+            watchers.forEach(function (h) { if (!h.root) return; var dd = h.root.position.distanceTo(f.pos); if (dd < bd2 && dd < 22) { bd2 = dd; best = f; thrower = h; } });
+          });
+          if (best && thrower) {
+            var plant = best.plant;
+            thrower.react = { kind: 'cheer', at: best.pos.clone(), until: t + 2, ph: 0 };
+            S.splash(thrower.root.position.clone().setY(1.5), best.pos.clone(), function () {
+              var first = true;
+              frogs.forEach(function (f) { if (f.mode === 'munch' && f.plant === plant) { toPond(f, first && R() < 0.6); first = false; } });
+            });
+          }
+        }
+        var left = frogs.filter(function (f) { return f.mode !== 'gone' && f.mode !== 'bath' && f.mode !== 'swim' && f.mode !== 'home'; }).length;
+        if (!finished && !left && !nextWaveAt) {
+          if (wave + 1 < waves.length) { nextWaveAt = t + 2.5; }
+          else {
+            finished = true; endAt = t + 5; S.react(watchers, 'cheer', 6);
+            S.end((bathed === NF ? 'All ' + NF + ' frogs went for a swim 🐸💗' : bathed + ' frogs went for a swim, ' + (NF - bathed) + ' flew home full of salad 🐸💗') + ' The leaves will grow back');
+          }
+        }
+        if (nextWaveAt && t > nextWaveAt) { nextWaveAt = 0; spawnWave(); }
+        if (!finished && t > 100) {
+          finished = true; endAt = t + 6;
+          frogs.forEach(function (f) { if (f.mode !== 'gone' && f.mode !== 'bath' && f.mode !== 'swim') { f.mode = 'home'; f.t0 = t; } });
+          S.end('The frogs flew home, full of salad. Burp! 🐸 The leaves will grow back');
+        }
+        return !finished || t < endAt || alive > 0 && t < endAt + 4;
+      },
+      done: function () { body.dispose(); wing.dispose(); },
+      state: function () {
+        var by = {};
+        frogs.forEach(function (f) { by[f.mode] = (by[f.mode] || 0) + 1; });
+        var aim = frogs.filter(function (f) { return f.mode === 'munch'; })[0];
+        return { frogs: NF, wave: wave + 1, waves: waves.length, bathed: bathed, nibbled: Object.keys(nibbled).length, modes: by, tapped: S.tapped || 0,
+                 aim: aim ? [aim.pos.x, aim.pos.y + 0.3 * aim.s, aim.pos.z] : null };
+      }
+    };
+  } });
+
+  // --- a bubble storm: a hundred and sixty soap bubbles drift up over the farm. The heroes jump to pop them; tap them too.
+  var BUBBLE_MAT = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { t: { value: 0 } },
+    vertexShader: 'varying vec3 vN; varying vec3 vV;\nvoid main() {\n  vec4 p = vec4(position, 1.0); vec3 n = normal;\n#ifdef USE_INSTANCING\n  p = instanceMatrix * p; n = mat3(instanceMatrix) * n;\n#endif\n' +
+                  '  vec4 mv = modelViewMatrix * p; vN = normalize(normalMatrix * n); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv;\n}',
+    fragmentShader: 'uniform float t; varying vec3 vN; varying vec3 vV;\nvoid main() {\n  vec3 n = normalize(vN); float f = 1.0 - abs(dot(n, normalize(vV)));\n' +
+                    '  vec3 c = 0.55 + 0.45 * cos(6.2831 * (f * 1.4 + t * 0.08 + vec3(0.0, 0.33, 0.67)));\n' +
+                    '  float shine = smoothstep(0.92, 0.97, dot(n, normalize(vec3(-0.45, 0.6, 0.66))));\n' +
+                    '  gl_FragColor = vec4(mix(c, vec3(1.0), shine), 0.06 + pow(f, 2.0) * 0.7 + shine * 0.8);\n}'
+  });
+  surprise('bubbles', { emoji: '🫧', title: 'Bubble storm!', sub: 'Tap the bubbles to pop them', weight: 1, look: 26, lookUp: 3, lookDist: 26, build: function (S) {
+    var NB = 160, bubs = [], popped = 0, mine = 0, made = 0, at = S.at, watchers = S.watchers(10);
+    var cr = crowd(S, new THREE.SphereGeometry(1, 18, 12), NB, BUBBLE_MAT, false);
+    var wand = S.add(group([at.x, 0, at.z]));          // a big bubble wand stuck in the ground, where they come from
+    wand.add(cyl(0.07, 0.07, 3.2, '#ffb3e1', [0, 1.6, 0], 8));
+    var ring = mesh(new THREE.TorusGeometry(0.9, 0.08, 8, 28), mat('#ff7eb6'), [0, 4.0, 0]); wand.add(ring); outline(wand, 1.05);
+    S.react(watchers, 'cheer', 40);
+    S.later(1.5, function () { if (watchers[0]) S.say('Bubbles!!', watchers[0].root.position.clone().setY(2.6), 2.5); });
+    S.later(9, function () { S.say('Who left the bubble wand on?', at.clone().setY(5.6), 3); });
+    function pop(b, byYou) {
+      b.gone = true; popped++; if (byYou) mine++;
+      for (var k = 0; k < 6; k++) emit(b.pos.clone(), V(rr(-1.5, 1.5), rr(0, 2), rr(-1.5, 1.5)), SPARK_MATS[k % 4], 0.5);
+      S.banner('🫧 ' + popped + ' popped' + (mine ? ' · ' + mine + ' by you' : ''));
+    }
+    S.tap = function (e) {
+      var best = null, bd = 1e9;
+      bubs.forEach(function (b) {
+        if (b.gone) return;
+        var d = screenGap(e, b.pos), rp = b.r / Math.max(1, camera.position.distanceTo(b.pos)) * canvas.clientHeight / 2 / Math.tan(camera.fov * PI / 360);
+        if (d < Math.max(28, rp + 8) && d < bd) { bd = d; best = b; }
+      });
+      if (best) pop(best, true);
+      return !!best;
+    };
+    return {
+      step: function (t, dt) {
+        BUBBLE_MAT.uniforms.t.value = t;
+        ring.rotation.x = Math.sin(t * 1.5) * 0.4; wand.rotation.y = t * 0.8;
+        var want = Math.min(NB, Math.floor(t * 8));    // eight a second for twenty seconds
+        while (made < want && t < 21) {
+          var a = R() * TAU;
+          bubs.push({ i: made, pos: at.clone().add(V(Math.cos(a) * 0.6, 4 + rr(-0.3, 0.3), Math.sin(a) * 0.6)), v: V(Math.cos(a) * rr(1, 3.2), rr(0.4, 1.6), Math.sin(a) * rr(1, 3.2)),
+                     r: rr(0.25, 0.8), life: rr(14, 26), born: t, ph: R() * TAU });
+          made++;
+        }
+        bubs.forEach(function (b) {
+          if (b.gone) { cr.hide(b.i); return; }
+          var age = t - b.born, wob = Math.sin(t * 2 + b.ph);
+          b.v.x += Math.sin(t * 0.7 + b.pos.z * 0.3 + b.ph) * dt * 0.6; b.v.z += Math.cos(t * 0.6 + b.pos.x * 0.3 + b.ph) * dt * 0.6;   // a drifting breeze
+          b.v.y += (0.35 - b.v.y) * dt * 0.5; b.v.x *= 1 - dt * 0.15; b.v.z *= 1 - dt * 0.15;
+          b.pos.addScaledVector(b.v, dt);
+          if (b.pos.y < b.r) { b.pos.y = b.r; b.v.y = Math.abs(b.v.y); }
+          var grow = Math.min(1, age / 0.6);
+          cr.put(b.i, b.pos, b.ph + t * 0.3, b.r * grow, 0, 0, 1 + wob * 0.05);
+          if (age > b.life) { pop(b, false); return; }
+          for (var w = 0; w < watchers.length; w++) {  // a hero jumps up and pops it
+            var h = watchers[w];
+            if (h.root && b.pos.y < 3 && Math.hypot(h.root.position.x - b.pos.x, h.root.position.z - b.pos.z) < 1.3 + b.r) { pop(b, false); break; }
+          }
+        });
+        cr.done();
+        var left = bubs.filter(function (b) { return !b.gone; }).length;
+        if (t > 22 && (!left || t > 48)) {
+          if (!S.ended) S.end('🫧 ' + popped + ' bubbles popped' + (mine ? ', ' + mine + ' of them by you!' : '!'));
+          bubs.forEach(function (b) { if (!b.gone) pop(b, false); });
+          S.over = S.over || t + 3;
+        }
+        return !S.over || t < S.over;
+      },
+      state: function () { return { made: made, popped: popped, mine: mine, left: bubs.filter(function (b) { return !b.gone; }).length }; }
+    };
+  } });
+
+  // --- the chicken disco: a mirror ball, coloured lights, and three dozen chickens dancing round in two rings.
+  function chickenShape() {
+    var w = '#fbfaf5', o = '#f2a02c';
+    return bake([
+      { g: new THREE.SphereGeometry(0.28, 12, 9), c: w, p: [0, 0.35, 0], s: [0.9, 0.8, 1.15] },
+      { g: new THREE.SphereGeometry(0.14, 10, 8), c: w, p: [0, 0.62, 0.22] },
+      { g: new THREE.SphereGeometry(0.06, 8, 6), c: '#e2463a', p: [0, 0.76, 0.24], s: [0.6, 1, 1.4] },
+      { g: new THREE.ConeGeometry(0.05, 0.13, 6), c: o, p: [0, 0.6, 0.39], r: [PI / 2, 0, 0] },
+      { g: new THREE.SphereGeometry(0.022, 6, 5), c: '#1f2522', p: [0.08, 0.66, 0.31] },
+      { g: new THREE.SphereGeometry(0.022, 6, 5), c: '#1f2522', p: [-0.08, 0.66, 0.31] },
+      { g: new THREE.ConeGeometry(0.14, 0.28, 6), c: '#efeee8', p: [0, 0.5, -0.28], r: [-0.9, 0, 0] },
+      { g: new THREE.SphereGeometry(0.12, 8, 6), c: '#efeee8', p: [0.24, 0.38, -0.02], s: [0.35, 0.8, 1.2] },
+      { g: new THREE.SphereGeometry(0.12, 8, 6), c: '#efeee8', p: [-0.24, 0.38, -0.02], s: [0.35, 0.8, 1.2] },
+      { g: new THREE.CylinderGeometry(0.02, 0.02, 0.2, 5), c: o, p: [0.09, 0.1, 0] },
+      { g: new THREE.CylinderGeometry(0.02, 0.02, 0.2, 5), c: o, p: [-0.09, 0.1, 0] }
+    ]);
+  }
+  surprise('disco', { emoji: '🪩', title: 'Chicken disco!', sub: 'Three dozen chickens and one mirror ball', weight: 1, look: 30, lookUp: 2.5, lookDist: 24, build: function (S) {
+    var at = S.at, NC = 36, hens = [], watchers = S.watchers(10), BEAT = 0.5;
+    var cr = crowd(S, chickenShape(), NC);
+    for (var i = 0; i < NC; i++) {
+      var inner = i < 12, a = (inner ? i / 12 : (i - 12) / 24) * TAU, from = R() * TAU;
+      hens.push({ i: i, ring: inner ? 3.2 : 5.6, a: a, dir: inner ? 1 : -1, s: rr(1.3, 1.6) * (inner ? 1.1 : 1), ph: R() * TAU,
+                  start: at.clone().add(V(Math.cos(from) * 30, 0, Math.sin(from) * 30)), late: rr(0, 3), pos: V(0, 0, 0) });
+      var tones = [0xffffff, 0xfff0d8, 0xe0a070, 0xffffff];
+      cr.tint(i, new THREE.Color(tones[i % 4]));
+    }
+    var ball = S.add(group([at.x, 9, at.z]));
+    ball.add(sphere(0.9, mat('#d9e2ea', { emissive: new THREE.Color('#40505c') }), [0, 0, 0], null, 14));
+    ball.add(cyl(0.02, 0.02, 30, '#888888', [0, 15.5, 0], 4));
+    var spots = [], COLORS = [0xff4fa0, 0x4fd2ff, 0xfff05a, 0x7dff6a, 0xb57bff];
+    for (var k = 0; k < 10; k++) {
+      var sp = S.add(mesh(new THREE.CircleGeometry(1.2, 20), new THREE.MeshBasicMaterial({ color: COLORS[k % 5], transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false })));
+      sp.rotation.x = -PI / 2; sp.renderOrder = 2; sp.userData = { ph: R() * TAU, r: rr(1, 7), w: rr(0.4, 1.2) * (k % 2 ? 1 : -1) };
+      spots.push(sp);
+    }
+    var beams = [];
+    for (var b = 0; b < 5; b++) {
+      var beam = S.add(mesh(new THREE.ConeGeometry(1.3, 9, 16, 1, true), new THREE.MeshBasicMaterial({ color: COLORS[b], transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })));
+      beam.geometry.translate(0, -4.5, 0); beam.position.set(at.x, 9, at.z); beams.push(beam);
+    }
+    S.react(watchers, 'cheer', 30);
+    var lines = ['Bok bok BOK! 🎶', 'Dance-off!', 'Who invited the chickens?', 'Wings up!', 'Cluck it like it\'s hot!'];
+    S.later(4, function () { S.say(lines[0], at.clone().setY(2.6), 2.5); });
+    S.later(9, function () { if (watchers[0]) S.say(lines[1 + Math.floor(R() * 2)], watchers[0].root.position.clone().setY(2.6), 3); });
+    S.later(15, function () { S.say(lines[3 + Math.floor(R() * 2)], at.clone().add(V(3, 2.6, 0)), 2.5); });
+    S.later(27, function () { S.end(NC + ' chickens danced, then left an egg for everyone 🥚🪩'); });
+    return {
+      step: function (t, dt) {
+        var beat = t / BEAT, onBeat = Math.pow(1 - (beat % 1), 3);
+        ball.rotation.y = t * 1.2; ball.position.y = 9 - Math.min(1, t / 3) * 2.5 + Math.sin(t) * 0.1;
+        spots.forEach(function (sp) { var u = sp.userData, a = t * u.w + u.ph; sp.position.set(at.x + Math.cos(a) * u.r, 0.04, at.z + Math.sin(a) * u.r); sp.material.opacity = 0.3 + onBeat * 0.35; });
+        beams.forEach(function (bm, k) { bm.position.y = ball.position.y; bm.rotation.set(0.5 + Math.sin(t * 0.9 + k) * 0.3, t * 0.8 + k * TAU / 5, 0); });
+        hens.forEach(function (h) {
+          var k = Math.min(1, Math.max(0, (t - h.late) / 3)), leave = Math.min(1, Math.max(0, (t - 26) / 3));
+          var a = h.a + h.dir * t * 0.35, spot = V(at.x + Math.cos(a) * h.ring, 0, at.z + Math.sin(a) * h.ring);
+          h.pos.lerpVectors(h.start, spot, k * (2 - k)).lerp(h.start, leave * leave);
+          var hop = k >= 1 && !leave ? Math.abs(Math.sin(beat * PI + (h.i % 2) * PI / 2)) * 0.4 : Math.abs(Math.sin(t * 12 + h.ph)) * 0.15;
+          var yaw = k < 1 || leave ? Math.atan2(spot.x - h.start.x, spot.z - h.start.z) + (leave ? PI : 0) : Math.atan2(at.x - h.pos.x, at.z - h.pos.z) + Math.sin(beat * PI) * 0.8 + ((Math.floor(beat / 8) % 2) ? t * 4 : 0);
+          cr.put(h.i, h.pos.clone().setY(hop), yaw, h.s, 0, Math.sin(beat * PI) * 0.15, 1 - onBeat * 0.12);
+        });
+        cr.done();
+        return t < 30;
+      }
+    };
+  } });
+
+  // --- it rains vegetables from one small cloud: tomatoes, carrots and aubergines bounce all over, then hop into a basket.
+  surprise('veg', { emoji: '🥕', title: "It's raining vegetables!", sub: 'One very generous little cloud', weight: 1, look: 30, lookUp: 5.5, lookDist: 30, build: function (S) {
+    var at = S.at, watchers = S.watchers(10), N = 90, veg = [], landed = 0, inBasket = 0;
+    var cloud = S.add(group([at.x, 12, at.z]));
+    [[0, 0, 0, 2.2], [1.9, -0.3, 0.4, 1.6], [-1.9, -0.2, -0.3, 1.7], [0.6, 0.6, -1.2, 1.5], [-0.7, 0.4, 1.3, 1.4]].forEach(function (q) { cloud.add(sphere(q[3], '#ffffff', [q[0], q[1], q[2]], [1, 0.7, 1], 14)); });
+    [1, -1].forEach(function (sd) { cloud.add(sphere(0.14, '#1f2522', [sd * 0.55, 0.1, 2.0], null, 8)); });
+    cloud.add(rot(mesh(new THREE.TorusGeometry(0.3, 0.06, 5, 12, PI), mat('#1f2522'), [0, -0.25, 2.05]), 0, 0, PI));   // (a smile)
+    outline(cloud, 1.03);
+    var kinds = [
+      crowd(S, bake([{ g: new THREE.SphereGeometry(0.28, 12, 9), c: '#e8432f', p: [0, 0, 0], s: [1, 0.85, 1] }, { g: new THREE.ConeGeometry(0.12, 0.1, 5), c: '#4e8a2e', p: [0, 0.24, 0] }]), N),
+      crowd(S, bake([{ g: new THREE.ConeGeometry(0.13, 0.7, 10), c: '#f28c28', p: [0, -0.1, 0], r: [PI, 0, 0] }, { g: new THREE.ConeGeometry(0.1, 0.32, 5), c: '#5fa83a', p: [0, 0.38, 0] }]), N),
+      crowd(S, bake([{ g: new THREE.SphereGeometry(0.22, 12, 9), c: '#6b3fa0', p: [0, 0, 0], s: [1, 1.7, 1] }, { g: new THREE.ConeGeometry(0.13, 0.14, 6), c: '#4e8a2e', p: [0, 0.4, 0] }]), N)
+    ];
+    var basket = S.add(group([at.x, 0, at.z]));
+    basket.add(cyl(1.5, 1.1, 1.1, '#c98d4a', [0, 0.55, 0], 18)); basket.add(cyl(1.55, 1.55, 0.12, '#a86f35', [0, 1.1, 0], 18));
+    basket.add(mesh(new THREE.TorusGeometry(1.5, 0.07, 6, 24, PI), mat('#a86f35'), [0, 1.1, 0]));
+    outline(basket, 1.03); basket.scale.setScalar(0.01);
+    for (var i = 0; i < N; i++) veg.push({ i: i, kind: i % 3, at: 2 + i * 0.13, pos: null, v: null, spin: V(rr(-4, 4), rr(-4, 4), rr(-4, 4)), rot: V(0, 0, 0), state: 'cloud' });
+    S.react(watchers, 'stare', 14);
+    S.later(2.5, function () { if (watchers[0]) S.say('Is that a... carrot?', watchers[0].root.position.clone().setY(2.6), 2.6); });
+    S.later(8, function () { S.react(watchers, 'cheer', 20); if (watchers[1]) S.say('Salad from the sky!', watchers[1].root.position.clone().setY(2.6), 2.6); });
+    S.later(17, function () { S.say('Everyone into the basket!', at.clone().setY(3), 2.6); });
+    return {
+      step: function (t, dt) {
+        cloud.position.x = at.x + Math.sin(t * 0.5) * 3; cloud.position.z = at.z + Math.cos(t * 0.4) * 2.5;
+        cloud.scale.set(1 + Math.sin(t * 3) * 0.04, 1 - Math.sin(t * 3) * 0.04, 1);
+        basket.scale.setScalar(Math.min(1, Math.max(0.01, (t - 15) / 1.2)));
+        veg.forEach(function (g) {
+          var cr = kinds[g.kind];
+          if (g.state === 'cloud') { if (t < g.at) { cr.hide(g.i); return; } g.state = 'fall'; g.pos = cloud.position.clone().add(V(rr(-2, 2), -1, rr(-1.5, 1.5))); g.v = V(rr(-1.5, 1.5), rr(-1, 0), rr(-1.5, 1.5)); }
+          if (g.state === 'fall') {
+            g.v.y -= 9.8 * dt; g.pos.addScaledVector(g.v, dt); g.rot.addScaledVector(g.spin, dt);
+            if (g.pos.y < 0.25) {                      // bounce, a little less each time
+              g.pos.y = 0.25; g.v.y = -g.v.y * 0.45; g.v.x *= 0.7; g.v.z *= 0.7; g.spin.multiplyScalar(0.6);
+              if (!g.bounced) { g.bounced = true; landed++; if (R() < 0.3) emit(g.pos.clone(), V(rr(-1, 1), 2, rr(-1, 1)), LEAF_MAT, 0.5); }
+              if (Math.abs(g.v.y) < 0.4) { g.v.set(0, 0, 0); g.state = 'rest'; }
+            }
+            if (t > 16 + g.i * 0.04) g.state = 'rest';
+          }
+          if (g.state === 'rest' && t > 16 + g.i * 0.05) { g.state = 'hop'; g.from = g.pos.clone(); g.k = 0; }
+          if (g.state === 'hop') {                     // into the basket, boing
+            g.k = Math.min(1, g.k + dt / 0.9);
+            g.pos.lerpVectors(g.from, V(at.x + rr(-0.3, 0.3), 1.0, at.z + rr(-0.3, 0.3)), g.k); g.pos.y += Math.sin(g.k * PI) * 3;
+            if (g.k >= 1) { g.state = 'in'; inBasket++; S.banner('🧺 ' + inBasket + ' of ' + N + ' in the basket'); }
+          }
+          if (g.state === 'in') { cr.hide(g.i); return; }
+          cr.put(g.i, g.pos, g.rot.y, 1.3, g.rot.x, g.rot.z);
+        });
+        kinds.forEach(function (cr) { cr.done(); });
+        if (inBasket >= N && !S.ended) { S.react(watchers, 'cheer', 5); S.end('A basket of ' + N + ' vegetables for the market stall 🧺🥕🍅'); S.over = t + 4; }
+        if (t > 40 && !S.ended) { S.end('A basket of ' + inBasket + ' vegetables 🧺'); S.over = t + 3; }
+        return !S.over || t < S.over;
+      }
+    };
+  } });
+
   // ---------------------------------------------------------------- camera
-  var focusTarget = null, focusUntil = 0, follow = null, focusDist = null;
+  var focusTarget = null, focusUntil = 0, follow = null, focusDist = null, focusTilt = null;
   function viewDistance() { return (camera.aspect < 0.8 ? 27 : camera.aspect < 1.2 ? 22 : 17) * ((ACTS && ACTS[current] && ACTS[current].view) || 1); }   // (the arena and the stage need a wider look)
   function limitTilt() {                               // rising over the farm, you look down on it more and more (into the clouds)
     if (!SPACE_ON) return;
@@ -5874,6 +6487,11 @@
       var off = camera.position.clone().sub(controls.target), d = off.length();
       var goal = focusDist || viewDistance();
       off.multiplyScalar(1 + (goal / d - 1) * Math.min(1, dt * 1.4));
+      if (focusTilt) {                                 // (a show in the sky: look up at it, nearly level)
+        var sph = new THREE.Spherical().setFromVector3(off);
+        sph.phi += (Math.min(focusTilt, controls.maxPolarAngle) - sph.phi) * Math.min(1, dt * 1.2);
+        off.setFromSpherical(sph);
+      }
       camera.position.copy(controls.target).add(off);
     }
     if (!controls.autoRotate && !calm && !follow && now - userTouched > 12) controls.autoRotate = true;
@@ -6093,6 +6711,7 @@
     if (!down || Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y) > 8) { down = null; return; }
     down = null;
     if (camDist() > FAR_FARM) return;                  // (up in the clouds or in space: nothing of the farm to tap)
+    if (SUR.active && SUR.active.tap && SUR.active.tap(e)) return;    // (a frog to send to the pond, a bubble to pop)
     var lv = pickBubble(e);
     if (lv) { showLevel(lv); return; }
     if (CHESS3D.root.length && Nevet3D.pick(e, canvas, camera, CHESS3D.root, 'chessTable')) {   // the chess table: play
@@ -6296,6 +6915,16 @@
     if (AIR.clouds.visible) AIR.cloudMat.color.setScalar(1 - night * 0.65);
   }
 
+  var TIME = { part: null, best: -1, out: false };      // (what the farm last told nevet-time.js)
+
+  // The chaos herald (event-herald.js): now and then it flies over the farm on the Lorenz attractor to announce
+  // what's on in Nevet's events. Tap it for the event. Not up in space.
+  var HERALD_AT = V(0, 0, 0), HERALD_UP = V(0, 14, 0);   // (it flies round whatever the camera's looking at)
+  var HERALD = window.NevetHerald ? NevetHerald.start({ scene: scene, camera: camera, canvas: renderer.domElement, events: D.herald || [],
+    follow: function () { return HERALD_AT.copy(controls.target).add(HERALD_UP); }, scale: 0.95, vscale: 0.42, size: 6,
+    member: !!D.plan, planUrl: D.plan, first: 25, every: [60, 150],
+    active: function () { return camDist() < FAR_FARM; } }) : null;
+
   // Far out: the farm hands over to space (farm-space.js), with the clouds in between (farm-veil), and a label says
   // where you are, with a way back down and a way further out.
   var SPACE = null, spaceInfo = null, spaceDir = new THREE.Vector3();
@@ -6307,7 +6936,7 @@
     if (SPACE_ON && d > 180) { makeLand(); makeAir(); }
     if (AIR) stepAir(d);
     if (d >= AT) {
-      if (!SPACE) SPACE = NevetSpace.create(renderer, Object.assign({}, D.space, LANDPIC ? { land: LANDPIC.tex, landKm: LANDPIC.km, inner: LANDPIC.inner } : {}, { ground: WD.ground[1] }));
+      if (!SPACE) SPACE = NevetSpace.create(renderer, Object.assign({}, D.space, LANDPIC ? { land: LANDPIC.tex, landKm: LANDPIC.km, inner: LANDPIC.inner } : {}, { ground: WD.ground[1], world: WORLD }));
       spaceDir.copy(camera.position).sub(controls.target).normalize();
       spaceInfo = SPACE.frame(d, spaceDir, camera.aspect, new Date());
     } else {
@@ -6331,6 +6960,16 @@
         hud.querySelector('.fsh-out').hidden = lv === 'galaxy';
       }
       hudLv = lv;
+    }
+    if (window.NevetTime) {                            // time on Nevet (nevet-time.js): what the farm is showing, and trips out
+      var tp = D.tv ? 'tv' : spaceInfo || d > FAR_FARM ? 'space' : viewShift > 0 ? 'synth' : VIEW ? 'village' : current;
+      if (tp !== TIME.part) { TIME.part = tp; NevetTime.part(tp); }
+      if (SPACE_ON) {
+        var li = hudLv && hudLv !== 'up' ? NevetSpace.levels.indexOf(hudLv) : -1;
+        if (li > TIME.best) { TIME.best = li; NevetTime.mark('space', { best: li }); }
+        if (spaceInfo && !TIME.out) { TIME.out = true; NevetTime.mark('space', { n: 1 }); }   // (a trip: past the clouds)
+        if (!spaceInfo && d < FAR_FARM) { TIME.out = false; TIME.best = -1; }
+      }
     }
   }
   if (hud) {
@@ -6381,7 +7020,7 @@
       var A = SUR.active;
       return { on: SUR.on, active: A ? A.def.id : null, t: A ? +A.t.toFixed(1) : 0, next: +(SUR.next - clockNow()).toFixed(1), count: SUR.count,
                at: A ? [+A.at.x.toFixed(1), +A.at.z.toFixed(1)] : null,
-               kinds: Object.keys(SURPRISES), objects: A ? A.objs.length : 0 };
+               kinds: Object.keys(SURPRISES), objects: A ? A.objs.length : 0, play: A && A.play.state ? A.play.state() : null };
     },
     surpriseStage: function () { return SUR.active; },
     chess: function () { return { game: CHESS3D.game, pieces: CHESS3D.pieces ? CHESS3D.pieces.children.length : 0, at: CHESS3D.root[0] ? [CHESS3D.root[0].position.x, CHESS3D.root[0].position.z] : null }; },

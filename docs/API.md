@@ -12,7 +12,8 @@ viewers, GET only (`webapp/viewers.py`, when the admin allows guests): `/`,
 `/farm` (with `/api/farm/live`, `/api/games/now` and `/extras/...`), `/time`,
 `/leaderboards` (`/stats`), `/digest`, `/powers`, `/growers`, `/growers/<id>`,
 `/activity`, `/assets`, `/assets/<id>`, `/events` and `/t/<code>`, plus
-`/gallery` and `/media/...` if guests may see photos. A viewer's POST gets
+`/gallery` and `/media/...` if guests may see photos. The one POST a viewer may send is `/api/time` (their time,
+nameless). Any other viewer POST gets
 a redirect to `/login?why=join` (or `403` with a JSON error under `/api/`);
 other pages redirect to `/login?why=members`.
 
@@ -297,6 +298,18 @@ SoundCloud's and Mixcloud's oEmbed, and the Bandcamp page (its `bc-page-properti
 | GET | `/pay/done/<pid>?t=` | Where a customer's phone lands after paying: paid, waiting or not |
 | GET | `/wallet` | Your own wallet: balance and every move |
 
+### Time on Nevet, numbers and fights (`usage.py`, `fights.py`)
+
+| Method | Path | Does |
+|---|---|---|
+| POST | `/api/time` | A page's time report from `static/js/nevet-time.js`: JSON `{"t": {place or "farm.<part>": seconds}, "v": {place: visits}, "h": {hero_id: seconds}, "m": {mark: {"n", "best"}}}`, or a form with `data` (that JSON) and `_csrf` when the page is put away (`sendBeacon`). Unknown places and parts are dropped, at most 900 s a report. Guests may send it too (nameless, as grower 0; one report per 10 s per address, else `429`). Returns `{"ok", "added"}` |
+| GET | `/numbers` | 📊 Nevet in numbers (members; `?period=7`, `30` or `all`): time by place and farm part, busy hours and weekdays, your own time, the newer parts' counts, everyone's time (admins) |
+| GET | `/api/fights` | Members: everyone's fight record (`?days=` for a window, default all time): `board` (each hero's `fights`, `wins`, `losses`, `draws`, `ratio`, `win_pct`, `opponents`, `rank`, best ratio first), `grid` (`heroes` and `cells[a][b] = [wins, losses, draws]`), `kinds` |
+| GET | `/api/fights/<grower_id>` | Members: one hero's record: totals, `ratio`, `win_pct`, `unbeaten`, `best_streak`, `streak` (`kind`, `n`), `kinds` (each game), `opponents` (each with their record and the last fight), `nemesis`, `favourite`, `rival`. `404` for no such hero |
+
+`/api/games/now?mode=campfire` (the farm's arena) also gives each bout's `h2h`: the wrestlers' fights with each other
+before it, `{"<a>-<b>": [a's wins, b's wins, draws]}` (a < b).
+
 ### `GET /api/places.json`
 
 The garden map's places (or `?event=<id>`) as GeoJSON for other programs
@@ -349,7 +362,12 @@ migrated automatically by `webapp/farm_db.py`:
 | `synth_presets` | The party synth's saved patterns: `grower_id`, `name`, `data` (the pattern's JSON, see above), `shared` (everyone on this Nevet can load it), created and updated times |
 | `music_items` | Music: `source`, `kind`, `url`, `player` (the service's player, unique), `title`, `artist`, `image`, `added_by`, `added_at` |
 | `music_queue` | The party queue: `item_id`, `added_by`, `state` (waiting, playing (one at most), done), `started_at`, `ended_at` |
-| `app_settings` | Small key/value settings, e.g. `map_home` (the view the map opens on), `pos_currency` (the registers' currency sign, default ₪) |
+| `app_settings` | Small key/value settings, e.g. `map_home` (the view the map opens on), `pos_currency` (the registers' currency sign, default ₪), `fights_match` / `fights_tables` (how far `fights.sync()` has read) |
+| `screen_time` | Time on Nevet per `day` × `grower_id` (0 = guests) × `place` (or `farm.<part>`): `seconds`, `visits` |
+| `screen_hours` | Everyone's seconds per `day` × `hour` |
+| `hero_looks` | Time spent on each hero's page per `day` × `hero_id`: `seconds`, `visits` (someone else's visits only) |
+| `usage_marks` | Moments per `day` × `grower_id` × `mark` (space, herald, butterfly): `count`, `best` (the furthest space level) |
+| `hero_fights` | Every fight between two heroes: `kind` (arena, football, chess, chess4, holdem), `ref` (the match or table), `at` (when it ended), `a` < `b`, `winner` (a, b or NULL for a draw) |
 | `web_traffic` | Data the web app moved, per `day` × `kind` (media / static / page / api) × `via` (lan / tailscale / internet): `requests`, `bytes_in`, `bytes_out`. Requests from the Pi itself aren't counted |
 
 Action types (`log_type`): watering, pruning, fertilizing, weeding,

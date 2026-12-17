@@ -50,6 +50,7 @@ import time
 from datetime import datetime, timedelta
 
 import farm_db
+import fights
 import heroes
 
 # ---------------------------------------------------------------- powers
@@ -704,6 +705,9 @@ def now_playing(now=None, mode="play"):
             conn.commit()
     rows = conn.execute("SELECT * FROM game_matches WHERE game = ? AND slot IN (?, ?) ORDER BY slot", (game, slot, slot + 1)).fetchall()
     out = [_match_view(r) for r in rows]
+    for d in out:                 # the wrestlers' fights with each other before this bout (shown on the arena's board)
+        if game == "arena" and len(d.get("fighters") or []) > 1:
+            d["h2h"] = fights.between([f["id"] for f in d["fighters"]], before=_iso(d["start"]), kinds=("arena",))
     t = conn.execute("SELECT * FROM game_tournaments ORDER BY id DESC LIMIT 1").fetchone() if game == "arena" else None
     conn.close()
     res = {"now": now, "mode": mode, "arena": out if game == "arena" else [], "football": out if game == "football" else [],

@@ -77,6 +77,21 @@ northern lights at night!
 
 Tap a hero to follow them, and they'll wave at you! 👋
 
+**Surprises! ✨** Every couple of minutes something funny happens on the
+farm. A portal opens in the sky and flying saucers come out for the
+pumpkins 🛸, zombie cows want the lettuce 🧟🐄, pink flying frogs come to
+eat the leaves 🐸 (tap a frog and it flies off for a swim in the pond!),
+bubbles float everywhere 🫧 (tap them to pop them!), chickens have a disco
+🪩, and a little cloud rains vegetables 🥕🍅.
+
+**A badge flying round the farm? 📣** That's the chaos herald telling you
+about a party or event that's coming. Tap it for a funny message! The
+🦋 button nudges it a tiny bit, and then it flies a whole new way.
+
+**Fights 🥊:** your hero page shows how many fights you won and lost in the
+mud ring, at football and at chess, and against whom. It's just for fun:
+win or lose, your powers only grow in the real garden.
+
 **Make music:** tap the synth button and make your own beat. Tap the
 squares to add drums, and tap 🎲 for a surprise song. The heroes dance to
 your music!
@@ -95,6 +110,15 @@ page under **Coming up**. Ask your grown-up if you're going, then tap
 
 Want to invite a friend? Tap the little square code button and let them
 point their phone camera at it. 📲
+
+## For grown-ups: time on Nevet ⏱️
+
+Nevet counts how long people spend on it (minutes on each part, never
+what anyone types or looks at inside a page), to see what's used. Each
+hero sees their own time this week on their hero page. Admins see
+everyone's time, children's too, on **📊 Numbers**, so parents can ask an
+admin, or be one. There's no screen-time leaderboard and it never gives
+XP.
 
 ## Be a good garden friend 💚
 

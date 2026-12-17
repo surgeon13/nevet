@@ -16,7 +16,7 @@
   })();
 </script>
 </head>
-<body>
+<body{% if time_place %} data-place="{{ time_place }}" data-time-url="{{ url_for('api_time') }}" data-csrf="{{ csrf_token() }}"{% if time_hero %} data-hero="{{ time_hero }}"{% endif %}{% endif %}>
 <nav class="topnav{% if current_user %} has-user{% endif %}">
   <a href="{{ url_for('hub') }}" class="brand">Nevet</a>
   {% if current_user %}
@@ -83,5 +83,6 @@
   }
   updateNevetThemeIcon();
 </script>
+{% if time_place %}<script src="{{ url_for('static', filename='js/nevet-time.js') }}"></script>{% endif %}
 </body>
 </html>

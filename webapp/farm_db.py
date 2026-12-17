@@ -625,6 +625,24 @@ def get_conn():
             id INTEGER PRIMARY KEY AUTOINCREMENT, item_id INTEGER NOT NULL, added_by INTEGER, added_at TEXT,
             state TEXT NOT NULL DEFAULT 'waiting', started_at TEXT, ended_at TEXT);
         CREATE INDEX IF NOT EXISTS idx_music_queue_state ON music_queue(state, id);
+        -- time on Nevet (usage.py): counted by the pages while they're on screen; grower 0 is every guest together
+        CREATE TABLE IF NOT EXISTS screen_time (
+            day TEXT NOT NULL, grower_id INTEGER NOT NULL DEFAULT 0, place TEXT NOT NULL,
+            seconds INTEGER NOT NULL DEFAULT 0, visits INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, grower_id, place));
+        CREATE TABLE IF NOT EXISTS screen_hours (
+            day TEXT NOT NULL, hour INTEGER NOT NULL, seconds INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, hour));
+        CREATE TABLE IF NOT EXISTS hero_looks (
+            day TEXT NOT NULL, hero_id INTEGER NOT NULL, seconds INTEGER NOT NULL DEFAULT 0,
+            visits INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, hero_id));
+        CREATE TABLE IF NOT EXISTS usage_marks (
+            day TEXT NOT NULL, grower_id INTEGER NOT NULL DEFAULT 0, mark TEXT NOT NULL,
+            count INTEGER NOT NULL DEFAULT 0, best INTEGER, PRIMARY KEY (day, grower_id, mark));
+        -- every fight between two heroes (fights.py): the game, the match or table, when it ended, who won
+        CREATE TABLE IF NOT EXISTS hero_fights (
+            kind TEXT NOT NULL, ref TEXT NOT NULL, at TEXT NOT NULL, a INTEGER NOT NULL, b INTEGER NOT NULL,
+            winner INTEGER, PRIMARY KEY (kind, ref, a, b));
+        CREATE INDEX IF NOT EXISTS idx_hero_fights_a ON hero_fights(a, at);
+        CREATE INDEX IF NOT EXISTS idx_hero_fights_b ON hero_fights(b, at);
     """)
     # Who invited whom (added later, see invites.py): each player's own invite code, the hero who
     # invited them and how, and the invite log.
@@ -1148,6 +1166,8 @@ def purge_hero(grower_id):
         conn.execute("DELETE FROM place_crew WHERE grower_id = ?", (grower_id,))
         conn.execute("DELETE FROM net_hero_links WHERE grower_id = ?", (grower_id,))
         conn.execute("DELETE FROM synth_presets WHERE grower_id = ?", (grower_id,))      # (their synth patterns, shared ones too)
+        __import__("usage").forget(grower_id, conn)                                      # (their time on Nevet)
+        __import__("fights").forget(grower_id, conn)                                     # (their fights)
         conn.execute("UPDATE music_items SET added_by = NULL WHERE added_by = ?", (grower_id,))   # music they added stays
         conn.execute("UPDATE music_queue SET added_by = NULL WHERE added_by = ?", (grower_id,))
         for (tid,) in conn.execute("SELECT table_id FROM game_seats WHERE grower_id = ?", (grower_id,)).fetchall():

@@ -1,0 +1,34 @@
+/* Fights (templates/_fights.html): a hero's record, everyone's, and the head-to-head grid */
+.fx-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin: 6px 0 12px; }
+.fx-kpis > div { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 9px 10px; display: flex; flex-direction: column; gap: 2px; }
+.fx-kpis b { font-size: 1.25rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.fx-kpis > div > span { color: var(--text-dim); font-size: 0.8rem; }
+.fx-kpis .fx-big { background: linear-gradient(135deg, rgba(255, 95, 162, .16), rgba(232, 163, 61, .14)); }
+.fx-kpis .fx-big b { font-size: 1.55rem; }
+.fx-w { color: #3f9a3a; } .fx-l { color: #d1495b; } .fx-d { color: var(--text-dim); }
+.fx-wld b { font-weight: 700; }
+.fx-unbeaten { color: #c98a00; }
+.fx-kinds { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.fx-kind { border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; font-size: 0.88rem; background: var(--bg-card); }
+.fx-who { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.fx-card { display: flex; flex-direction: column; gap: 1px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); text-decoration: none; color: inherit; background: var(--bg-card); }
+.fx-card span { font-size: 0.8rem; color: var(--text-dim); }
+.fx-card b { font-size: 1.05rem; }
+.fx-nemesis { border-color: rgba(209, 73, 91, .45); }
+.fx-fav { border-color: rgba(63, 154, 58, .45); }
+.fx-rival { border-color: rgba(232, 163, 61, .5); }
+.fx-bar { display: inline-flex; width: 90px; height: 8px; border-radius: 999px; overflow: hidden; background: rgba(127, 127, 127, .15); vertical-align: middle; }
+.fx-bar i { display: block; height: 100%; }
+.fx-bw { background: #5bb450; } .fx-bd { background: #b9b9b9; } .fx-bl { background: #e0606f; }
+.fx-table td, .fx-table th { white-space: nowrap; }
+.fx-board td:nth-child(2), .fx-board th:nth-child(2) { text-align: left; }
+.fx-last.fx-wins { color: #3f9a3a; } .fx-last.fx-losses { color: #d1495b; }
+.fx-note { margin: 8px 0 0; font-size: 0.85rem; }
+.fx-grid { border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.fx-grid th, .fx-grid td { border: 1px solid var(--border); padding: 5px 7px; text-align: center; min-width: 38px; }
+.fx-grid tr:first-child th { vertical-align: bottom; height: 86px; }
+.fx-grid tr:first-child th span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
+.fx-grid th:first-child { text-align: left; white-space: nowrap; }
+.fx-up { background: rgba(91, 180, 80, .22); } .fx-down { background: rgba(224, 96, 111, .2); } .fx-even { background: rgba(232, 163, 61, .16); }
+.fx-self { background: rgba(127, 127, 127, .12); color: var(--text-dim); }
+.fx-grid-box summary small { font-weight: normal; }

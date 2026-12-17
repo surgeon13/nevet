@@ -82,7 +82,7 @@ def test_the_page_knows_roughly_where_the_farm_is(member, guest):
     conn.commit()
     conn.close()
     s = _space(member)
-    assert s["lat"] is None and s["lng"] is None and s["planet"].endswith("img/planet-nevet.png") and s["here"]   # (the page guesses)
+    assert s["lat"] is None and s["lng"] is None and "planet" not in s and s["here"]   # (the page guesses; Planet Nevet is made up in the page)
     assert s["nodes"] == []
     garden_map.set_home(32.08531, 34.78177, 15)
     try:

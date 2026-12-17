@@ -1,0 +1,14 @@
+/* the chaos herald's card (static/js/event-herald.js): tap the herald on the dashboard's brain or the 3D farm */
+.herald-card { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  width: min(92vw, 380px); z-index: 80; background: var(--bg-card, #fff); color: var(--text, #1d2a1d);
+  border: 2px solid #ff4f9a; border-radius: 18px; padding: 14px 16px 12px; box-shadow: 0 14px 40px rgba(255, 79, 154, .28);
+  animation: herald-in .35s cubic-bezier(.2, 1.6, .4, 1); font-size: 0.95rem; }
+.herald-card .hc-x { position: absolute; top: 6px; right: 8px; border: 0; background: none; font-size: 1rem; cursor: pointer; color: inherit; opacity: .6; }
+.herald-card .hc-emoji { font-size: 2rem; line-height: 1; }
+.herald-card .hc-title { display: block; font-size: 1.1rem; margin: 4px 0 2px; padding-right: 18px; }
+.herald-card .hc-when, .herald-card .hc-facts { color: var(--text-dim, #667); font-size: 0.85rem; }
+.herald-card .hc-line { margin: 8px 0 6px; line-height: 1.4; }
+.herald-card .hc-chaos { font-size: 0.78rem; color: #8a64d6; margin-bottom: 8px; min-height: 1em; }
+.herald-card .hc-row { display: flex; gap: 8px; flex-wrap: wrap; }
+@keyframes herald-in { from { transform: translate(-50%, 30px) scale(.8) rotate(-4deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .herald-card { animation: none; } }

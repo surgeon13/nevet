@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui with context %}
 {% block title %}Nevet — Dashboard{% endblock %}
-{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='events.css') }}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='events.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='herald.css') }}">{% endblock %}
 {% block viewer_banner %}{% endblock %}
 {% block content %}
 {% if viewer %}
@@ -32,6 +32,7 @@
   <button class="hub-tab" type="button" onclick="return showComingSoon('Resources')">Resources</button>
   <a class="hub-tab" href="{{ url_for('stats') }}"><span class="hub-tab-emoji" aria-hidden="true">🏆 </span>Leaderboards</a>
   <a class="hub-tab" href="{{ url_for('digest_page') }}"><span class="hub-tab-emoji" aria-hidden="true">📰 </span>This week</a>
+  {% if not viewer %}<a class="hub-tab" href="{{ url_for('numbers_page') }}"><span class="hub-tab-emoji" aria-hidden="true">📊 </span>Numbers</a>{% endif %}
 </div>
 
 <div class="hub-wrap">
@@ -430,6 +431,7 @@
   })();
 </script>
 <script src="{{ url_for('static', filename='js/three.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/event-herald.js') }}"></script>
 {% if board.top %}
 <script src="{{ url_for('static', filename='js/hero3d.js') }}"></script>
 <script>
@@ -955,6 +957,11 @@
     if (idx !== lastSel) growStart = clock ? clock.getElapsedTime() : 0;
     lastSel = idx;
   };
+
+  // the chaos herald: now and then it flies round the brain to announce what's on (event-herald.js)
+  if (window.NevetHerald) NevetHerald.start({ scene: scene, camera: camera, canvas: canvas, events: {{ herald | tojson }},
+    center: new THREE.Vector3(0, 0.3, 0), scale: 0.19, size: 1.05, member: {{ 'false' if viewer else 'true' }},
+    planUrl: "{{ url_for('event_new') }}", first: 6, every: [30, 90] });
 
   var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var clock = new THREE.Clock();

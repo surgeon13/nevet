@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui with context %}
+{% import "_fights.html" as fx with context %}
 {% block title %}{{ hero.name }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='fights.css') }}">{% endblock %}
 {% block content %}
 {% if created %}
 <div class="hero-welcome" role="status">Account created for <strong>{{ hero.name }}</strong>. They can log in with the name and password you chose.</div>
@@ -102,6 +104,17 @@
 </section>
 
 <div class="panel-grid profile-activity">
+{% if my_time %}
+<section class="panel panel-wide hero-time" id="my-time">
+  <h3 class="panel-title">⏱️ Your time on Nevet <span class="muted">· this week, only you can see this</span></h3>
+  {% if my_time.total %}
+  <p><b>{{ my_time.total_hm }}</b> on {{ my_time.days_on }} day{{ 's' if my_time.days_on != 1 }}{% if my_time.streak > 1 %} · {{ my_time.streak }} days in a row{% endif %}{% if my_time.places %}, mostly {{ my_time.places[0].emoji }} {{ my_time.places[0].label | lower }}{% endif %}.
+  {% if my_time.looked_at.visits %}Your hero page had {{ my_time.looked_at.visits }} visit{{ 's' if my_time.looked_at.visits != 1 }} from others.{% endif %}</p>
+  {% else %}<p class="muted">Nothing counted this week yet: the time you spend on Nevet's pages shows up here.</p>{% endif %}
+  <a class="panel-link" href="{{ url_for('numbers_page', period='7') }}">📊 Nevet in numbers →</a>
+</section>
+{% endif %}
+
 <section class="panel panel-wide" id="powers">
   <h3 class="panel-title">Powers <span class="muted">· from real garden work</span></h3>
   {% if powers %}
@@ -153,6 +166,8 @@
   <p class="muted">No games yet. Open the farm's Campfire dance for the mud arena, or the Play park for football.</p>
   {% endif %}
 </section>
+
+{% if fight_record %}{{ fx.fight_panel(fight_record, hero, is_me) }}{% endif %}
 
 {% if mine %}
 <section class="panel panel-wide">{% include "_invite_card.html" %}</section>

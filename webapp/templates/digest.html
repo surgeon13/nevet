@@ -7,6 +7,7 @@
   <a class="hub-tab" href="{{ url_for('time_page') }}">Time</a>
   <a class="hub-tab" href="{{ url_for('stats') }}">🏆 Leaderboards</a>
   <a class="hub-tab active" href="{{ url_for('digest_page') }}" aria-current="page">📰 This week</a>
+  {% if not viewer %}<a class="hub-tab" href="{{ url_for('numbers_page') }}"><span class="hub-tab-emoji" aria-hidden="true">📊 </span>Numbers</a>{% endif %}
 </div>
 
 <div class="dg-head">
