@@ -335,18 +335,18 @@ html, body.farm-body { height: 100%; margin: 0; overflow: hidden; background: #6
   background: #e83e8c; color: #fff; text-align: left; font: inherit; }
 .fm-radio .mu-tap b { font-size: 15px; }
 
-/* the golden unicorn (farm3d.js, surprise 'unicorn'): its banner at the top links to the event; tapping it gives a card */
-.farm-surprise.is-gold { background: linear-gradient(135deg, #4a3400, #2e2000); border: 2px solid #f6c63f; }
-.farm-surprise .fs-go { margin-left: 4px; padding: 7px 12px; border-radius: 999px; background: #f6c63f; color: #2e2000; font-weight: 800; text-decoration: none; white-space: nowrap; flex: none; }
+/* the magic unicorn (farm3d.js, surprise 'unicorn'): its banner at the top links to the event; tapping it gives a card */
+.farm-surprise.is-magic { background: linear-gradient(135deg, #4b2c8f, #a2479e); border: 2px solid #fff1a8; box-shadow: 0 8px 28px rgba(120, 60, 200, .45); }
+.farm-surprise .fs-go { margin-left: 4px; padding: 7px 12px; border-radius: 999px; background: #fff; color: #4b2c8f; font-weight: 800; text-decoration: none; white-space: nowrap; flex: none; }
 .uni-card { position: absolute; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 80; width: min(360px, calc(100% - 24px));
-  padding: 16px 16px 14px; border-radius: 18px; background: #fffdf5; color: #2a2000; border: 3px solid #f6c63f; box-shadow: 0 12px 36px rgba(0, 0, 0, .3);
+  padding: 16px 16px 14px; border-radius: 18px; background: linear-gradient(180deg, #ffffff, #f7f1ff); color: #2a1748; border: 3px solid #d9c2ff; box-shadow: 0 12px 36px rgba(110, 60, 190, .35);
   font: 500 14px/1.35 -apple-system, Segoe UI, Roboto, sans-serif; animation: fs-pop .35s ease-out; }
-.uni-x { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border: 0; border-radius: 999px; background: #f4ecd2; color: #4a3a10; font-size: 15px; cursor: pointer; }
+.uni-x { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border: 0; border-radius: 999px; background: #efe6ff; color: #4b2c8f; font-size: 15px; cursor: pointer; }
 .uni-top { display: flex; align-items: center; gap: 12px; padding-right: 30px; }
 .uni-emoji { font-size: 40px; line-height: 1; }
-.uni-kicker { font-size: 12.5px; font-weight: 700; color: #a07200; }
+.uni-kicker { font-size: 12.5px; font-weight: 700; color: #8a4fc2; }
 .uni-title { display: block; font-size: 19px; line-height: 1.2; }
-.uni-meta { margin: 10px 0 2px; color: #4a3a10; }
-.uni-facts { margin: 2px 0 0; color: #6a5520; font-size: 13px; }
-.uni-go { display: block; margin-top: 12px; padding: 11px 14px; border-radius: 12px; background: #f6c63f; color: #2e2000; font-weight: 800; text-align: center; text-decoration: none; }
+.uni-meta { margin: 10px 0 2px; color: #3b2a5a; }
+.uni-facts { margin: 2px 0 0; color: #6a5a8a; font-size: 13px; }
+.uni-go { display: block; margin-top: 12px; padding: 11px 14px; border-radius: 12px; background: linear-gradient(90deg, #ffb3d9, #d9b8ff, #b3d6ff); color: #2a1748; font-weight: 800; text-align: center; text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .uni-card { animation: none; } }

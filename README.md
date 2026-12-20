@@ -62,8 +62,8 @@ in one go.
   couple of minutes there's a **surprise**: an alien invasion through a
   portal in the sky (saucers, a mothership, orbs, a crop circle), zombie
   cows, pink flying frogs that eat the garden's leaves, a bubble storm, a
-  chicken disco or vegetables raining from a cloud, and a **golden
-  unicorn** flies in with a banner announcing the next event (the
+  chicken disco or vegetables raining from a cloud, and a big white
+  **magic unicorn** flies in on a rainbow with a banner announcing the next event (the
   dashboard has a clear "what's on" card above the brain too).
 - 🎈 **Events** for parties, festivals and work days: the next ones on the
   dashboard with one-tap "Going", a QR code and printable poster to invite

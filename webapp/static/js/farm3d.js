@@ -6527,86 +6527,182 @@
     };
   } });
 
-  // --- the golden unicorn: Nevet's messenger. When there are events, it's one of the surprises (and the likeliest):
-  // a big golden winged unicorn flies slow loops over the farm towing a banner with what's on ("🍕 PIZZA NIGHT ·
-  // TOMORROW"), then flies off into the distance. The banner at the top says it too, with a button to the event;
-  // tap the unicorn or its banner for the event's card. ?surprise=unicorn brings it now.
-  var GOLD = { body: '#f6c63f', light: '#ffe58a', deep: '#d39a12', hoof: '#a8741a', horn: '#fff4cf' };
-  var GOLD_SPARK = [0xffe27a, 0xfff6c8, 0xffc93c].map(function (c) { return new THREE.MeshBasicMaterial({ color: c }); });
-  function goldMat(c, glow) { return new THREE.MeshToonMaterial({ color: new THREE.Color(c), emissive: new THREE.Color(glow || '#5a3d00'), emissiveIntensity: 0.55 }); }
+  // --- the magic unicorn: Nevet's messenger. When there are events, it's one of the surprises (and the likeliest):
+  // a big white winged unicorn with a golden horn, a pastel rainbow mane and shimmering wings flies in on a rainbow
+  // trail, all sparkles and starlight, and stays in front of you with a banner of what's on ("🍕 PIZZA NIGHT ·
+  // TOMORROW"). The banner at the top says it too, with a button to the event; tap the unicorn or its banner for the
+  // event's card (and a burst of stars). ?surprise=unicorn brings it now.
+  var MAGIC = { body: '#fdfcff', glow: '#cbbcff', snout: '#fff3fa', horn: '#ffd34d', hornGlow: '#b07c00', hoof: '#e8b730',
+                mane: ['#ff8fc8', '#c99bff', '#8fc4ff', '#86ebc4', '#ffe680', '#ffb08f'] };
+  function magicMat(c, glow, k) { return new THREE.MeshToonMaterial({ color: new THREE.Color(c), emissive: new THREE.Color(glow || c), emissiveIntensity: k === undefined ? 0.4 : k }); }
   function makeUnicorn() {
-    var u = group(), body = goldMat(GOLD.body), light = goldMat(GOLD.light, '#6a5000'), deep = goldMat(GOLD.deep), ink = mat('#2a1d00');
-    u.add(mesh(new THREE.SphereGeometry(0.55, 20, 14), body, [0, 1.4, 0])).scale.set(1, 1, 1);
-    u.children[0].scale.set(0.85, 0.8, 1.45);
-    u.add(sphere(0.45, body, [0, 1.52, 0.55], null, 16));
-    var neck = mesh(new THREE.CylinderGeometry(0.2, 0.3, 0.85, 12), body, [0, 1.85, 0.78]); neck.rotation.x = 0.55; u.add(neck);
+    var u = group(), body = magicMat(MAGIC.body, MAGIC.glow, 0.32), snout = magicMat(MAGIC.snout, '#ffd6ec', 0.3), ink = mat('#2a1d3a');
+    var gold = magicMat(MAGIC.horn, MAGIC.hornGlow, 0.65), hoof = magicMat(MAGIC.hoof, MAGIC.hornGlow, 0.5);
+    var torso = mesh(new THREE.SphereGeometry(0.55, 22, 16), body, [0, 1.4, 0]); torso.scale.set(0.85, 0.8, 1.45); u.add(torso);
+    u.add(sphere(0.45, body, [0, 1.52, 0.55], null, 18));
+    var neck = mesh(new THREE.CylinderGeometry(0.2, 0.3, 0.85, 14), body, [0, 1.85, 0.78]); neck.rotation.x = 0.55; u.add(neck);
     var head = group([0, 2.25, 1.05]); u.add(head);
-    head.add(sphere(0.32, body, [0, 0, 0], [0.85, 0.9, 1.25], 16));
-    head.add(sphere(0.22, light, [0, -0.12, 0.33], [1, 0.85, 1.1], 14));
+    head.add(sphere(0.32, body, [0, 0, 0], [0.85, 0.9, 1.25], 18));
+    head.add(sphere(0.22, snout, [0, -0.12, 0.33], [1, 0.85, 1.1], 14));
     [1, -1].forEach(function (sd) {
-      head.add(rot(mesh(new THREE.ConeGeometry(0.07, 0.2, 6), body, [sd * 0.14, 0.3, -0.1]), 0, 0, sd * -0.25));
-      head.add(sphere(0.058, ink, [sd * 0.19, 0.08, 0.2], null, 8));
-      head.add(sphere(0.02, mat('#ffffff'), [sd * 0.2, 0.11, 0.25], null, 6));
-      head.add(sphere(0.05, mat('#ffb38a'), [sd * 0.2, -0.08, 0.27], [1, 0.7, 0.6], 8));
+      head.add(rot(mesh(new THREE.ConeGeometry(0.075, 0.22, 6), body, [sd * 0.14, 0.31, -0.1]), 0, 0, sd * -0.25));
+      head.add(rot(mesh(new THREE.ConeGeometry(0.04, 0.12, 6), magicMat('#ffc6e6', '#ffc6e6', 0.4), [sd * 0.14, 0.3, -0.07]), 0, 0, sd * -0.25));
+      head.add(sphere(0.075, ink, [sd * 0.19, 0.08, 0.2], [0.9, 1.15, 0.7], 10));                    // big sparkly eyes
+      head.add(sphere(0.026, mat('#ffffff'), [sd * 0.21, 0.12, 0.26], null, 6));
+      head.add(sphere(0.014, mat('#ffffff'), [sd * 0.17, 0.05, 0.26], null, 6));
+      for (var l = 0; l < 3; l++) head.add(rot(mesh(new THREE.ConeGeometry(0.01, 0.07, 4), ink, [sd * (0.23 + l * 0.015), 0.17 + l * 0.01, 0.17 - l * 0.03]), 0.4, 0, sd * (-0.6 - l * 0.35)));   // lashes
+      head.add(sphere(0.055, mat('#ffb0d4'), [sd * 0.2, -0.08, 0.27], [1, 0.7, 0.6], 8));
       head.add(sphere(0.025, ink, [sd * 0.08, -0.12, 0.54], null, 6));
     });
-    var horn = mesh(new THREE.ConeGeometry(0.07, 0.62, 10), goldMat(GOLD.horn, '#806a2a'), [0, 0.5, 0.12]); horn.rotation.x = 0.45; head.add(horn);
-    for (var r = 0; r < 4; r++) { var band = mesh(new THREE.TorusGeometry(0.055 - r * 0.011, 0.012, 4, 12), deep, [0, 0.33 + r * 0.11, 0.04 + r * 0.05]); band.rotation.x = PI / 2 + 0.45; head.add(band); }
+    var horn = mesh(new THREE.ConeGeometry(0.075, 0.7, 12), gold, [0, 0.52, 0.12]); horn.rotation.x = 0.45; head.add(horn);
+    for (var r = 0; r < 5; r++) { var band = mesh(new THREE.TorusGeometry(0.058 - r * 0.01, 0.012, 4, 12), magicMat('#fff3b8', '#c9a000', 0.6), [0, 0.3 + r * 0.1, 0.03 + r * 0.045]); band.rotation.x = PI / 2 + 0.45; head.add(band); }
+    var hornTip = new THREE.Object3D(); hornTip.position.set(0, 0.86, 0.28); head.add(hornTip);
     var mane = [];
-    ['#fff6c8', '#ffd76a', '#fff0a8', '#ffe08a', '#ffd04a', '#fff6c8'].forEach(function (c, i) {   // (a flowing mane down the neck)
-      var m = sphere(0.15 - i * 0.008, goldMat(c, '#6a5000'), [0, 2.45 - i * 0.16, 0.86 - i * 0.12], [0.6, 1, 1.25], 10); u.add(m); mane.push(m);
-    });
+    for (var i = 0; i < 9; i++) {                      // a flowing pastel rainbow mane down the neck
+      var c = MAGIC.mane[i % MAGIC.mane.length];
+      var m = sphere(0.2 - i * 0.007, magicMat(c, c, 0.45), [(i % 2 ? 0.07 : -0.07), 2.52 - i * 0.12, 0.9 - i * 0.1], [0.65, 1, 1.35], 10); u.add(m); mane.push(m);
+    }
     var tail = group([0, 1.45, -0.78]); u.add(tail);
-    ['#fff0a8', '#ffd76a', '#fff6c8', '#ffd04a'].forEach(function (c, i) { tail.add(sphere(0.2 - i * 0.03, goldMat(c, '#6a5000'), [0, -i * 0.16, -i * 0.2], [0.7, 0.8, 1.4], 10)); });
+    MAGIC.mane.forEach(function (c, i) { tail.add(sphere(0.27 - i * 0.025, magicMat(c, c, 0.45), [Math.sin(i) * 0.06, -i * 0.17, -i * 0.23], [0.75, 0.85, 1.5], 10)); });
     var legs = [];
     [[0.25, 0.5], [-0.25, 0.5], [0.25, -0.5], [-0.25, -0.5]].forEach(function (q) {
       var leg = group([q[0], 1.15, q[1]]);
-      leg.add(cyl(0.09, 0.08, 0.72, GOLD.body, [0, -0.36, 0], 8)); leg.children[0].material = body;
-      leg.add(cyl(0.1, 0.1, 0.12, GOLD.hoof, [0, -0.76, 0], 8));
+      leg.add(mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.72, 8), body, [0, -0.36, 0]));
+      leg.add(mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.12, 8), hoof, [0, -0.76, 0]));
       u.add(leg); legs.push(leg);
     });
-    var wsh = new THREE.Shape();                       // a feathered wing: a long leading edge, scalloped feathers behind
+    var wsh = new THREE.Shape();                       // feathered wings: white at the shoulder, lilac and pink at the tips
     wsh.moveTo(0, 0); wsh.quadraticCurveTo(1.1, 0.55, 2.3, 0.35);
     for (var f = 0; f < 6; f++) { var x0 = 2.3 - f * 0.38; wsh.quadraticCurveTo(x0 - 0.05, -0.25 - (f < 3 ? 0.25 : 0.1), x0 - 0.38, -0.05 - f * 0.04); }
     wsh.lineTo(0, -0.25); wsh.lineTo(0, 0);
-    var wgeo = new THREE.ShapeGeometry(wsh, 6); wgeo.rotateX(-PI / 2);
+    var wgeo = new THREE.ShapeGeometry(wsh, 8); wgeo.rotateX(-PI / 2);
+    var wp = wgeo.attributes.position, wc = [], cW = new THREE.Color('#ffffff'), cL = new THREE.Color('#d6c2ff'), cP = new THREE.Color('#ffaedc');
+    for (var v = 0; v < wp.count; v++) { var tx = Math.min(1, Math.max(0, wp.getX(v) / 2.3)), col = tx < 0.6 ? cW.clone().lerp(cL, tx / 0.6) : cL.clone().lerp(cP, (tx - 0.6) / 0.4); wc.push(col.r, col.g, col.b); }
+    wgeo.setAttribute('color', new THREE.Float32BufferAttribute(wc, 3));
+    var wmat = new THREE.MeshToonMaterial({ vertexColors: true, emissive: new THREE.Color('#bfb0ff'), emissiveIntensity: 0.35, side: THREE.DoubleSide });
     var wings = [1, -1].map(function (sd) {
       var w = group([sd * 0.3, 1.78, 0.35]);
-      var m = mesh(wgeo, new THREE.MeshToonMaterial({ color: new THREE.Color('#fff3c4'), emissive: new THREE.Color('#7a6020'), emissiveIntensity: 0.5, side: THREE.DoubleSide }));
-      m.scale.x = sd; w.add(m); u.add(w); return w;
+      var m = mesh(wgeo, wmat); m.scale.set(sd * 1.25, 1, 1.25); w.add(m); u.add(w); return w;
     });
-    outline(u, 1.04);
-    var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffd65a, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
-    glow.scale.set(7, 7, 1); glow.position.set(0, 1.6, 0.2); u.add(glow);
-    u.userData = { wings: wings, legs: legs, tail: tail, mane: mane, head: head, glow: glow };
+    outline(u, 1.035);
+    var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xe8dcff, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));
+    glow.scale.set(9, 9, 1); glow.position.set(0, 1.7, 0.2); u.add(glow);
+    var star = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTexture(), color: 0xfff6c0, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
+    star.scale.set(1.3, 1.3, 1); star.renderOrder = 30; hornTip.add(star);      // (its horn's tip twinkles)
+    u.userData = { wings: wings, legs: legs, tail: tail, mane: mane, head: head, glow: glow, star: star, hornTip: hornTip };
     return u;
   }
-  var _glowTex = null;
+  var _glowTex = null, _starTex = null;
   function glowTexture() {
     if (_glowTex) return _glowTex;
     var c = document.createElement('canvas'); c.width = c.height = 128;
     var g2 = c.getContext('2d'), gr = g2.createRadialGradient(64, 64, 4, 64, 64, 64);
-    gr.addColorStop(0, 'rgba(255,240,170,1)'); gr.addColorStop(0.35, 'rgba(255,214,90,0.45)'); gr.addColorStop(1, 'rgba(255,214,90,0)');
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
     g2.fillStyle = gr; g2.fillRect(0, 0, 128, 128);
     return (_glowTex = new THREE.CanvasTexture(c));
+  }
+  function starTexture() {                             // a four-pointed twinkle
+    if (_starTex) return _starTex;
+    var c = document.createElement('canvas'); c.width = c.height = 128;
+    var g2 = c.getContext('2d');
+    var gr = g2.createRadialGradient(64, 64, 0, 64, 64, 20); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g2.fillStyle = gr; g2.fillRect(0, 0, 128, 128);
+    g2.fillStyle = 'rgba(255,255,255,0.95)';
+    [[0, 1], [1, 0]].forEach(function (d) { g2.beginPath(); g2.moveTo(64 - d[0] * 62, 64 - d[1] * 62); g2.lineTo(64 + d[1] * 7, 64 + d[0] * 7); g2.lineTo(64 + d[0] * 62, 64 + d[1] * 62); g2.lineTo(64 - d[1] * 7, 64 - d[0] * 7); g2.closePath(); g2.fill(); });
+    return (_starTex = new THREE.CanvasTexture(c));
+  }
+  // sparkles: one draw for all of them (THREE.Points, a twinkling star shape in a little shader)
+  function sparkles(S, n) {
+    var pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n), alpha = new Float32Array(n);
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('tint', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('size', new THREE.BufferAttribute(size, 1)); geo.setAttribute('alpha', new THREE.BufferAttribute(alpha, 1));
+    var matl = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uScale: { value: 400 } },
+      vertexShader: 'attribute float size; attribute float alpha; attribute vec3 tint; uniform float uScale; varying float vA; varying vec3 vC;\n' +
+                    'void main() { vA = alpha; vC = tint; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = size * uScale / max(1.0, -mv.z); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'varying float vA; varying vec3 vC;\nvoid main() { vec2 p = gl_PointCoord * 2.0 - 1.0; float r = length(p);\n' +
+                      '  float star = pow(max(0.0, 1.0 - abs(p.x * p.y) * 14.0), 5.0) * max(0.0, 1.0 - r);\n  float core = smoothstep(0.32, 0.0, r);\n' +
+                      '  float a = (core + star) * vA; if (a < 0.01) discard; gl_FragColor = vec4(mix(vC, vec3(1.0), core * 0.7), a); }'
+    });
+    var pts = S.add(new THREE.Points(geo, matl)); pts.frustumCulled = false; pts.renderOrder = 25;
+    var P = [], next = 0, cc = new THREE.Color();
+    for (var i = 0; i < n; i++) P.push({ p: V(0, -999, 0), v: V(0, 0, 0), age: 1, life: 1, s: 0, h: 0 });
+    return {
+      emit: function (at, vel, life, sz, hue) {
+        var q = P[next]; next = (next + 1) % n;
+        q.p.copy(at); q.v.copy(vel); q.age = 0; q.life = life; q.s = sz; q.h = hue === undefined ? R() : hue;
+      },
+      step: function (dt, t) {
+        matl.uniforms.uScale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * PI / 360));
+        for (var i = 0; i < n; i++) {
+          var q = P[i];
+          if (q.age < q.life) { q.age += dt; q.p.addScaledVector(q.v, dt); q.v.multiplyScalar(1 - dt * 0.9); q.v.y -= dt * 0.25; }
+          var k = Math.min(1, q.age / q.life), on = q.age < q.life;
+          pos[i * 3] = q.p.x; pos[i * 3 + 1] = on ? q.p.y : -999; pos[i * 3 + 2] = q.p.z;
+          cc.setHSL(q.h, 0.85, 0.78); col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b;
+          size[i] = q.s * (0.6 + 0.4 * Math.sin(t * 14 + i));                 // (they twinkle)
+          alpha[i] = on ? (k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85) : 0;
+        }
+        geo.attributes.position.needsUpdate = geo.attributes.tint.needsUpdate = geo.attributes.size.needsUpdate = geo.attributes.alpha.needsUpdate = true;
+      },
+      dispose: function () { matl.dispose(); }
+    };
+  }
+  // a rainbow ribbon behind it: seven pastel bands that fade away along the trail
+  function rainbowTrail(S, N, width) {
+    var pos = new Float32Array(N * 2 * 3), uv = new Float32Array(N * 2 * 2), idx = [];
+    for (var i = 0; i < N - 1; i++) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx);
+    var matl = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uFade: { value: 1 } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform float uFade; varying vec2 vUv;\nvec3 hsv(float h) { vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); return mix(vec3(1.0), k, 0.55); }\n' +
+                      'void main() { float band = floor(vUv.y * 7.0) / 7.0; float a = (1.0 - vUv.x) * 0.8 * uFade * smoothstep(0.0, 0.04, vUv.x);\n  gl_FragColor = vec4(hsv(band * 0.8), a); }'
+    });
+    var mesh2 = S.add(new THREE.Mesh(geo, matl)); mesh2.frustumCulled = false; mesh2.renderOrder = 3;
+    var pts = [];
+    return {
+      push: function (p, t) { pts.unshift({ p: p.clone(), t: t }); if (pts.length > N) pts.pop(); },
+      step: function (t, life) {
+        for (var i = 0; i < N; i++) {
+          var q = pts[Math.min(i, pts.length - 1)] || { p: V(0, -999, 0), t: t }, age = Math.min(1, (t - q.t) / life);
+          pos[i * 6] = q.p.x; pos[i * 6 + 1] = q.p.y + width / 2; pos[i * 6 + 2] = q.p.z;
+          pos[i * 6 + 3] = q.p.x; pos[i * 6 + 4] = q.p.y - width / 2; pos[i * 6 + 5] = q.p.z;
+          uv[i * 4] = age; uv[i * 4 + 1] = 1; uv[i * 4 + 2] = age; uv[i * 4 + 3] = 0;
+        }
+        geo.attributes.position.needsUpdate = geo.attributes.uv.needsUpdate = true;
+      },
+      fade: function (k) { matl.uniforms.uFade.value = k; },
+      dispose: function () { matl.dispose(); }
+    };
   }
   function announceText(ev) {                          // "Tomorrow", "In 5 days", "On now"
     return ev.now ? 'On now' : ev.days === 0 ? 'Today' : ev.days === 1 ? 'Tomorrow' : 'In ' + ev.days + ' days';
   }
-  function bannerCanvas(ev, flip) {                    // the towed banner: big, plain and readable from far away
+  function bannerCanvas(ev, flip) {                    // its banner: white, a pastel rainbow edge, big plain words
     var c = document.createElement('canvas'); c.width = 1536; c.height = 320;
     var g2 = c.getContext('2d');
     if (flip) { g2.translate(c.width, 0); g2.scale(-1, 1); }
-    g2.fillStyle = '#fff8e1'; g2.fillRect(0, 0, c.width, c.height);
-    g2.lineWidth = 18; g2.strokeStyle = '#d9a400'; g2.strokeRect(9, 9, c.width - 18, c.height - 18);
-    g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.fillStyle = '#3a2a00';
-    var line1 = (ev ? ev.emoji + ' ' + ev.title : '🎈 No events yet').toUpperCase(), px = 150;
-    do { g2.font = '900 ' + px + 'px system-ui, -apple-system, Segoe UI, sans-serif'; px -= 6; } while (px > 60 && g2.measureText(line1).width > c.width - 90);
-    g2.fillText(line1, c.width / 2, 128);
-    var line2 = ev ? '📣 ' + announceText(ev).toUpperCase() + ' · ' + ev.when + (ev.place ? ' · ' + ev.place : '') : 'PLAN ONE ON NEVET!';
-    px = 74;
-    do { g2.font = '700 ' + px + 'px system-ui, -apple-system, Segoe UI, sans-serif'; px -= 4; } while (px > 36 && g2.measureText(line2).width > c.width - 90);
-    g2.fillStyle = '#7a5600'; g2.fillText(line2, c.width / 2, 246);
+    var bg = g2.createLinearGradient(0, 0, 0, c.height); bg.addColorStop(0, '#ffffff'); bg.addColorStop(1, '#f6f0ff');
+    g2.fillStyle = bg; g2.fillRect(0, 0, c.width, c.height);
+    MAGIC.mane.forEach(function (col, i) { g2.lineWidth = 6; g2.strokeStyle = col; g2.strokeRect(5 + i * 6, 5 + i * 6, c.width - 10 - i * 12, c.height - 10 - i * 12); });
+    g2.lineWidth = 4; g2.strokeStyle = '#e0b400'; g2.strokeRect(44, 44, c.width - 88, c.height - 88);
+    g2.fillStyle = '#ffcf3a';
+    [[80, 80], [c.width - 80, 80], [80, c.height - 80], [c.width - 80, c.height - 80]].forEach(function (q) {   // (little gold stars in the corners)
+      g2.beginPath();
+      for (var k = 0; k < 10; k++) { var rr2 = k % 2 ? 10 : 24, a2 = -PI / 2 + k * PI / 5; g2.lineTo(q[0] + Math.cos(a2) * rr2, q[1] + Math.sin(a2) * rr2); }
+      g2.closePath(); g2.fill();
+    });
+    g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.fillStyle = '#3b1f6b';
+    var line1 = (ev ? ev.emoji + ' ' + ev.title : '🎈 No events yet').toUpperCase(), px = 140;
+    do { g2.font = '900 ' + px + 'px system-ui, -apple-system, Segoe UI, sans-serif'; px -= 6; } while (px > 60 && g2.measureText(line1).width > c.width - 220);
+    g2.fillText(line1, c.width / 2, 132);
+    var line2 = ev ? '✨ ' + announceText(ev).toUpperCase() + ' · ' + ev.when + (ev.place ? ' · ' + ev.place : '') : 'PLAN ONE ON NEVET!';
+    px = 68;
+    do { g2.font = '700 ' + px + 'px system-ui, -apple-system, Segoe UI, sans-serif'; px -= 4; } while (px > 34 && g2.measureText(line2).width > c.width - 220);
+    g2.fillStyle = '#8a4fc2'; g2.fillText(line2, c.width / 2, 238);
     var tex = new THREE.CanvasTexture(c); tex.anisotropy = 4;
     return tex;
   }
@@ -6618,7 +6714,7 @@
     el.className = 'uni-card'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', ev ? ev.title : 'Events');
     el.innerHTML = '<button type="button" class="uni-x" aria-label="Close">✕</button>' +
       '<div class="uni-top"><span class="uni-emoji">' + esc(ev ? ev.emoji : '🎈') + '</span><div><div class="uni-kicker">🦄 ' +
-      (ev ? esc((ev.now ? '🔴 ' : '📣 ') + announceText(ev)) : 'The golden unicorn') + '</div><b class="uni-title">' + esc(ev ? ev.title : 'No events yet') + '</b></div></div>' +
+      (ev ? esc((ev.now ? '🔴 ' : '✨ ') + announceText(ev)) : 'The magic unicorn') + '</div><b class="uni-title">' + esc(ev ? ev.title : 'No events yet') + '</b></div></div>' +
       (ev ? '<p class="uni-meta">' + esc(ev.when + (ev.place ? ' · ' + ev.place : '')) + '</p>' +
             ((ev.going || ev.need) ? '<p class="uni-facts">' + (ev.going ? esc(ev.going) + ' going' : '') + (ev.going && ev.need ? ' · ' : '') + (ev.need ? esc(ev.need) + ' job' + (ev.need === 1 ? '' : 's') + ' need hands' : '') + '</p>' : '')
           : '<p class="uni-meta">Parties, work days and festivals show up here.</p>') +
@@ -6629,11 +6725,11 @@
     UNI.card = el;
     if (window.NevetTime) NevetTime.mark('herald');
   }
-  surprise('unicorn', { emoji: '🦄', title: 'The golden unicorn brings news!', sub: 'Tap the unicorn', weight: 2, look: 38, lookUp: 6.5, lookDist: 44, tilt: 1.24, look2: 'is-gold',
+  surprise('unicorn', { emoji: '🦄', title: 'The magic unicorn brings news!', sub: 'Tap the unicorn', weight: 2, look: 38, lookUp: 6.5, lookDist: 44, tilt: 1.24, look2: 'is-magic',
     when: function () { return (D.announce || []).length > 0; }, build: function (S) {
     var list = D.announce || [], ev = list.length ? list[UNI.ix++ % list.length] : null;
     S.emoji = ev ? ev.emoji : '🦄';
-    S.title = ev ? ev.title : 'The golden unicorn';
+    S.title = ev ? ev.title : 'The magic unicorn';
     S.sub = ev ? '🦄 ' + announceText(ev) + ' · ' + ev.when + (ev.place ? ' · ' + ev.place : '') : 'No events yet: plan one!';
     S.link = { href: ev ? ev.url : (D.eventsUrl || '/events'), text: ev ? (ev.now ? "I'm here →" : 'See →') : 'Events →' };
     var at = S.at = controls.target.clone().setY(0);
@@ -6641,21 +6737,25 @@
     if (away.lengthSq() < 1) away.set(0, 0, -1);
     away.normalize();
     var side = V(-away.z, 0, away.x), UP = V(0, 1, 0);
-    var uni = S.add(makeUnicorn()), US = 2.8;
+    var uni = S.add(makeUnicorn());
     // It flies in, then stays right in front of you with its banner hanging below it, turned to face you, so it's
     // easy to read and tap: bobbing, drifting a little from side to side, a twirl halfway, then off it flies. The
     // banner's size follows the view's width (a phone held upright sees much less from side to side).
     // (where "in front of you" is: a fixed way along the camera's own line of sight, so it stays in the middle of the
     //  screen even if the camera moves)
-    var D_H = 34, halfFov = Math.atan(Math.tan(camera.fov * PI / 360) * camera.aspect);
+    var D_H = 36, halfFov = Math.atan(Math.tan(camera.fov * PI / 360) * camera.aspect);
     var HALF_W = Math.max(5, D_H * Math.tan(halfFov));
+    var US = Math.min(5.2, Math.max(3.7, HALF_W * 0.58));       // (big: about two thirds of an upright phone's width, more on a wide screen)
+    uni.scale.setScalar(US);
+    var SPARK = sparkles(S, 260), TRAIL = rainbowTrail(S, 46, 0.55 * US), _w = V(0, 0, 0);
     var BL = Math.min(12, HALF_W * 1.55), BH = BL * 0.225, DRIFT = Math.min(4, HALF_W * 0.18), T_IN = 4.5, T_OUT = 27;
     var FW = V(0, 0, 0), RT = V(0, 0, 0), HOVER = V(0, 0, 0), FROM = V(0, 0, 0), GONE = V(0, 0, 0);
     function frame() {
       camera.getWorldDirection(FW);
       RT.set(-FW.z, 0, FW.x).normalize();
-      HOVER.copy(camera.position).addScaledVector(FW, D_H).addScaledVector(UP, BH * 0.5 + 1.6 * US * 0.5);
-      HOVER.y = Math.max(BH + 4, HOVER.y);
+      // (the unicorn and its banner together, from the banner's foot to the horn's tip, centred a little below the middle)
+      HOVER.copy(camera.position).addScaledVector(FW, D_H).addScaledVector(UP, -1.625 * US + BH / 2 - 1);
+      HOVER.y = Math.max(BH + 1 - 0.15 * US, HOVER.y);
       FROM.copy(HOVER).addScaledVector(RT, HALF_W + BL + 8).add(V(0, 9, 0)).addScaledVector(FW, 10);
       GONE.copy(HOVER).addScaledVector(RT, -(HALF_W + BL + 26)).add(V(0, 18, 0)).addScaledVector(FW, 30);
     }
@@ -6670,19 +6770,26 @@
     var texF = bannerCanvas(ev, false);
     var cloth = new THREE.PlaneGeometry(1, 1, 20, 1), base = cloth.attributes.position.array.slice();
     var bannerG = S.add(group());
-    bannerG.add(new THREE.Mesh(cloth, new THREE.MeshBasicMaterial({ map: texF, side: THREE.DoubleSide })));
-    var bframe = mesh(new THREE.BoxGeometry(1.04, 0.06, 0.06), mat('#a8741a'), [0, 0.5, 0]); bannerG.add(bframe);   // (a pole along its top)
+    var cl = new THREE.Mesh(cloth, new THREE.MeshBasicMaterial({ map: texF, side: THREE.DoubleSide, depthTest: false })); cl.renderOrder = 22;   // (always in front: nothing on the farm hides the words)
+    bannerG.add(cl);
+    var bframe = mesh(new THREE.BoxGeometry(1.04, 0.06, 0.06), new THREE.MeshBasicMaterial({ color: 0xf2c230, depthTest: false }), [0, 0.5, 0]); bframe.renderOrder = 23; bannerG.add(bframe);   // (a golden pole along its top)
     bannerG.scale.set(BL, BH, 1);
-    var rope = S.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([V(0, 0, 0), V(0, 0, 0), V(0, 0, 0), V(0, 0, 0)]), new THREE.LineBasicMaterial({ color: 0x8a6a1a })));
+    var rope = S.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([V(0, 0, 0), V(0, 0, 0), V(0, 0, 0), V(0, 0, 0)]), new THREE.LineBasicMaterial({ color: 0xe0b400 })));
     var watchers = S.watchers(10);
     S.react(watchers, 'stare', 30);
-    var lines = ['A golden unicorn!', "It's got a message!", 'Look at it sparkle!', 'Is that... for us?'];
+    var lines = ['A real unicorn!', "It's got a message!", 'Look at it sparkle! ✨', 'Is that... for us?', 'Make a wish! 🌈'];
     S.later(3.5, function () { if (watchers[0]) S.say(lines[Math.floor(R() * lines.length)], watchers[0].root.position.clone().setY(2.6), 3); });
     if (ev) S.later(11, function () { if (watchers[1]) S.say(ev.now ? 'It\'s on now! Let\'s go!' : ev.title + '? Count me in!', watchers[1].root.position.clone().setY(2.6), 3.2); S.react(watchers, 'cheer', 8); });
     S.later(T_OUT, function () { S.end((ev ? '🦄 ' + announceText(ev) + ' · ' + ev.when : 'No events yet: plan one!')); });
     S.tap = function (e) {                             // the unicorn or its banner: the event's card
       var hit = screenGap(e, uni.position.clone().setY(uni.position.y + 1.5 * US)) < 110 || screenGap(e, bannerG.position) < Math.max(120, 30 * BL);
-      if (hit) unicornCard(ev, D.eventsUrl || '/events');
+      if (hit) {
+        unicornCard(ev, D.eventsUrl || '/events');
+        for (var k = 0; k < 60; k++) {                 // (a burst of stars)
+          var dir = V(rr(-1, 1), rr(-0.6, 1), rr(-1, 1)).normalize();
+          SPARK.emit(uni.localToWorld(V(0, 1.6, 0.3)), dir.multiplyScalar(rr(3, 8)), rr(0.9, 1.6), rr(0.5, 1.1));
+        }
+      }
       S.tapped = (S.tapped || 0) + (hit ? 1 : 0);
       return hit;
     };
@@ -6706,10 +6813,22 @@
         U.tail.rotation.y = Math.sin(t * 2.2) * 0.35; U.tail.rotation.x = -0.5 + Math.sin(t * 1.7) * 0.15;
         U.mane.forEach(function (m, i) { m.position.x = Math.sin(t * 4 - i * 0.7) * 0.05; });
         U.head.rotation.x = Math.sin(t * 2.6) * 0.08;
-        U.glow.material.opacity = 0.45 + Math.sin(t * 3) * 0.12;
-        if (R() < dt * 14) emit(uni.localToWorld(V(rr(-0.3, 0.3), 1.4, -0.9)), V(rr(-0.6, 0.6), rr(-0.8, 0.4), rr(-0.6, 0.6)), GOLD_SPARK[Math.floor(R() * 3)], 1.4);
+        U.glow.material.opacity = 0.5 + Math.sin(t * 3) * 0.12;                        // a soft aura, slowly changing colour
+        U.glow.material.color.setHSL((t * 0.06) % 1, 0.7, 0.85);
+        U.star.material.rotation = t * 1.5; U.star.scale.setScalar(1.1 + Math.sin(t * 6) * 0.35);
+        // magic: stardust from the hooves, the tail and the wing tips, now and then a twinkle from the horn, and the
+        // rainbow trail behind
+        var nE = Math.round(dt * 70 + R());
+        for (var e = 0; e < nE; e++) {
+          var from = R() < 0.4 ? _w.set(rr(-0.3, 0.3), rr(0.3, 0.5), rr(-0.6, 0.6)) : R() < 0.5 ? _w.set(0, 1.2 + rr(-0.3, 0.2), -1.4) : _w.set((R() < 0.5 ? -1 : 1) * rr(1.6, 2.4), 1.9, rr(-0.3, 0.6));
+          SPARK.emit(uni.localToWorld(from.clone()), V(rr(-0.7, 0.7), rr(-0.9, 0.5), rr(-0.7, 0.7)), rr(1.0, 2.2), rr(0.25, 0.65));
+        }
+        if (R() < dt * 3) SPARK.emit(U.hornTip.getWorldPosition(_w), V(rr(-0.4, 0.4), rr(0.5, 1.4), rr(-0.4, 0.4)), 1.4, 1.2, 0.14);
+        TRAIL.push(uni.localToWorld(V(0, 1.3, -1.1)), t);
+        TRAIL.step(t, 1.8); TRAIL.fade(t > T_OUT + 4 ? Math.max(0, 1 - (t - T_OUT - 4) / 2) : 1);
+        SPARK.step(dt, t);
         // the banner hangs a little behind and below, swinging gently, its face to the camera
-        bannerG.position.set(p.x, p.y - 0.9 - BH / 2 + Math.sin(t * 1.6 - 0.6) * 0.1, p.z);
+        bannerG.position.set(p.x, p.y + 0.15 * US - BH / 2 + Math.sin(t * 1.6 - 0.6) * 0.1, p.z);
         bannerG.rotation.set(0, Math.atan2(camera.position.x - p.x, camera.position.z - p.z) + Math.sin(t * 0.9) * 0.06, Math.sin(t * 1.1) * 0.03);
         var a = cloth.attributes.position;
         for (var vi = 0; vi < a.count; vi++) { var bx = base[vi * 3], by = base[vi * 3 + 1]; a.setZ(vi, Math.sin(bx * 7 - t * 4) * 0.012 * (0.6 - by)); }
@@ -6720,8 +6839,8 @@
         rp.setXYZ(0, l1.x, l1.y, l1.z); rp.setXYZ(1, tailW.x, tailW.y, tailW.z); rp.setXYZ(2, l2.x, l2.y, l2.z); rp.setXYZ(3, tailW.x, tailW.y, tailW.z); rp.needsUpdate = true;
         return t < T_OUT + 6;
       },
-      done: function () { texF.dispose(); },
-      state: function () { return { event: ev ? ev.id : null, title: ev ? ev.title : null, tapped: S.tapped || 0, at: [uni.position.x, uni.position.y + 1.5 * US, uni.position.z], card: !!UNI.card }; }
+      done: function () { texF.dispose(); SPARK.dispose(); TRAIL.dispose(); },
+      state: function () { return { event: ev ? ev.id : null, title: ev ? ev.title : null, tapped: S.tapped || 0, at: [uni.position.x, uni.position.y + 1.5 * US, uni.position.z], card: !!UNI.card, size: US }; }
     };
   } });
 

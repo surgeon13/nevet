@@ -401,8 +401,11 @@ A Flask app served by waitress on port 8000:
   when, place, going, jobs needing hands, a link: the event page, or its join page for guests). On the dashboard
   (`console.html`) it's the `.announce` card above the brain (one item shown, the next every 7 s, dots to choose,
   styles in `style.css`). On the farm it's `data.announce`, used by the `unicorn` surprise in `farm3d.js`: a
-  golden unicorn (`makeUnicorn()`, toon gold with a glow sprite) that hovers a fixed way along the camera's line of
-  sight with a banner (`bannerCanvas()`, sized to the view's width) hanging below it, billboarded to the camera.
+  white unicorn (`makeUnicorn()`: toon white with a lilac glow, a gold horn with a twinkle sprite, a pastel mane,
+  vertex-coloured wings, an aura sprite cycling hue; scaled to the view's width) that hovers a fixed way along the
+  camera's line of sight, with stardust (`sparkles()`: one `THREE.Points` with a star-shaped shader), a rainbow
+  ribbon trail (`rainbowTrail()`) and a banner (`bannerCanvas()`, drawn without depth test so nothing hides it)
+  hanging below it, billboarded to the camera.
   Its `when()` keeps it out of the random pick when there are no events. Its top banner carries a link (`S.link`),
   and a tap on it or its banner opens `.uni-card` (`farm.css`).
 - **The brain's ring** — `console.html` places the nodes evenly by length round an oval (`ovalAngle()`, taller

@@ -599,7 +599,7 @@ farm, with a banner to say what:
 - 🥕 **It's raining vegetables**: one small, smiling cloud rains 90
   tomatoes, carrots and aubergines. They bounce all over, then hop into a
   basket for the market stall.
-- 🦄 **The golden unicorn** brings the news of an event (below), only
+- 🦄 **The magic unicorn** brings the news of an event (below), only
   when there are events.
 
 The creatures are big enough to see easily on a phone (cows, aliens,
@@ -612,16 +612,21 @@ the address, `?surprise=frogs` (or `aliens`, `zombies`, `bubbles`,
 `disco`, `veg`, `unicorn`) starts that one, `?aliens=all` brings every alien extra at
 once, and `?surprises=0` turns them off.
 
-**The golden unicorn** 🦄: when there are events, one of the surprises
-(the likeliest one) is Nevet's messenger: a big golden unicorn with wings
-flies in, sparkling, with a banner hanging below it, turned to face you:
-"🍕 PIZZA NIGHT · 📣 TOMORROW · Mon 21 Dec · 18:00 · the fire pit". It
-stays in the middle of the screen for about 20 seconds, bobbing, drifting
-a little and doing a twirl, then flies off. The banner at the top says it
-too, in gold, with a **See →** button (**I'm here →** when it's on now).
-**Tap the unicorn or its banner** for the event's card: when and where,
-how many are going, how many jobs need hands, and a button to the event.
-Each time it comes it brings the next event.
+**The magic unicorn** 🦄: when there are events, one of the surprises
+(the likeliest one) is Nevet's messenger: a big white unicorn (about two
+thirds of an upright phone's width, more on a bigger screen) with a
+golden horn that twinkles, a pastel rainbow mane and tail, and wings that
+shade from white to lilac and pink. It glows with a soft aura that slowly
+changes colour, leaves a rainbow trail behind it and stardust from its
+hooves, tail and wings. It hangs a banner below it, turned to face you and
+never hidden behind anything: "🍕 PIZZA NIGHT · ✨ TOMORROW · Mon 21 Dec ·
+18:00 · the fire pit". It stays in the middle of the screen for about 20
+seconds, bobbing, drifting a little and doing a twirl, then flies off.
+The banner at the top says it too, with a **See →** button (**I'm here →**
+when it's on now). **Tap the unicorn or its banner** for a burst of stars
+and the event's card: when and where, how many are going, how many jobs
+need hands, and a button to the event. Each time it comes it brings the
+next event.
 
 ## Events: parties, festivals and gatherings
 

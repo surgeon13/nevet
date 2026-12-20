@@ -1,5 +1,17 @@
 # Changelog
 
+## The magic unicorn
+
+- The unicorn that brings the event news is now **bigger and white, and
+  much more magical**: a golden horn that twinkles, a pastel rainbow mane
+  and tail, wings shading from white to lilac and pink, a glowing aura that
+  slowly changes colour, a rainbow trail, and stardust from its hooves,
+  tail and wings. Tapping it gives a burst of stars with the event's card.
+  It's about two thirds of an upright phone's width, it and its banner are
+  centred on the screen, and the banner (white with a pastel rainbow edge)
+  is never hidden behind anything on the farm. Its top banner and card are
+  lilac and white to match.
+
 ## The brain's ring turns again, with the numbers back on the first screen
 
 - The ring round the brain **turns again**, the same way round as before
