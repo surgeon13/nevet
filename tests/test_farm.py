@@ -479,6 +479,48 @@ def test_event_announcements(server):
         browser.close()
 
 
+def test_brain_ring_turns_and_spins(server):
+    """The ring round the brain turns by itself (slowly, the same way round as ever), a sideways drag spins it, the
+    dial buttons bring the highlighted section round to the front, and on a phone the ring and the farm's numbers both
+    fit on the first screen, above the Log button."""
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(args=GL)
+        page = browser.new_page(viewport={"width": 400, "height": 830})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(server + "/login")                                                   # (a member: no welcome box for guests on top)
+        page.fill("input[name=name]", "Michael") if page.locator("input[name=name]").is_visible() else \
+            page.locator(".picker-hero[data-name='Michael']").first.click()
+        page.fill("input[name=password]", PASSWORD)
+        page.locator("button[type=submit]").first.click()
+        page.wait_for_url(lambda u: "/login" not in u)
+        page.goto(f"{server}/")
+        page.evaluate("document.querySelectorAll('dialog[open]').forEach(function (d) { d.close(); })")
+        page.wait_for_function("window.NevetHub", timeout=30000)
+        a = page.evaluate("NevetHub.state()")
+        page.wait_for_timeout(2500)
+        b = page.evaluate("NevetHub.state()")
+        assert b["turn"] > a["turn"]                                                   # (round it goes)
+        box = page.locator("#hub-canvas").bounding_box()
+        y = box["y"] + box["height"] * 0.3
+        page.mouse.move(box["x"] + 60, y); page.mouse.down()
+        for k in range(1, 9):
+            page.mouse.move(box["x"] + 60 + k * 25, y)
+        page.mouse.up()
+        c = page.evaluate("NevetHub.state()")
+        assert c["turn"] - b["turn"] > 0.1                                             # (spun by hand)
+        page.evaluate("hubNav(1)"); page.wait_for_timeout(2500)
+        n = page.evaluate("NevetHub.state()")
+        frac = ((n["turn"] - page.evaluate("current") / n["nodes"]) % 1 + 1) % 1
+        assert min(frac, 1 - frac) < 0.05                                              # (the highlighted one came round to the front)
+        tiles = page.locator(".hub-data .hd-tile")
+        assert tiles.count() == 8
+        last = tiles.nth(7).bounding_box()
+        assert last["y"] + last["height"] <= 830 - 70                                  # (on the first screen, above the Log button)
+        assert not errors, errors
+        browser.close()
+
+
 def _acid_engine():
     """The party synth's engine (kg13-acid-space): CI checks it out next to Nevet, a computer may have it next door."""
     from pathlib import Path

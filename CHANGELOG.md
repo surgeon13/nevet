@@ -1,5 +1,18 @@
 # Changelog
 
+## The brain's ring turns again, with the numbers back on the first screen
+
+- The ring round the brain **turns again**, the same way round as before
+  but slower (once every 95 seconds), with its sections travelling round
+  the oval so it still fits a phone. **Drag sideways to spin it**, flick
+  it to keep it going, and the 1 and 3 buttons (or the arrow keys) bring
+  the highlighted section round to the front.
+- On a phone the ring is sized to fit the first screen together with **the
+  farm in numbers** under it, so nothing sits under the **+ Log** button:
+  growing, germinating, harvested, worm bins, heroes, done today, events
+  and actions, each a link. The event card on top is more compact on a
+  phone.
+
 ## Bigger surprises, and rainbow cows
 
 - **Everything in the surprises is bigger**: the zombie cows (1.8 times),

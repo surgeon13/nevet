@@ -95,9 +95,19 @@ reaching out to every part of Nevet, with little sparks running along
 them. Each round button on a thread opens a section, and every name tag
 carries its own icon: Gallery, Heroes, Plants, Map, Activity, Tags,
 Registers, Games, Music, Network and Events (guests see fewer). They sit
-evenly round an oval that fits your screen (taller on a phone), and the
-ring only rocks slowly, so every tag stays where you saw it. The **Nevet**
-logo at the top always brings you back here.
+evenly round an oval that fits your screen (taller on a phone) and travel
+slowly round it, once every minute and a half. **Drag sideways** on the
+ring to spin it yourself (a flick keeps it going for a moment; the page
+still scrolls up and down), and the 1 and 3 buttons under it (or the arrow
+keys) bring the next section round to the front. On a phone the ring is
+sized so that it and the numbers under it fit on the first screen, clear of
+the **+ Log** button. The **Nevet** logo at the top always brings you back
+here.
+
+Under the ring, **the farm in numbers**: plants growing, germinating and
+harvested, worm bins, heroes, what's been done today, events on now and
+coming up, and all the actions ever logged. Each one is a way in (the
+plants, the heroes, the events, the activity).
 
 **⚙️ Settings** is the gear at the top of every page (for members), next
 to the light/dark switch. It has: **you** (account and password, your
