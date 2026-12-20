@@ -1008,3 +1008,8 @@ th[aria-sort="ascending"] .pw-sort.on::after { content: " ▴"; }
   .announce-dots { margin-top: 0; }
   .announce-dot { height: 14px; }
 }
+
+/* under the ring: how to play with it, then (on a phone) a clear band above the Log button before the numbers */
+.hub-spin-hint { margin: -6px 0 0; font-size: .8rem; color: var(--text-dim); text-align: center; transition: opacity .6s; }
+.hub-spin-hint.used { opacity: .45; }
+@media (max-width: 640px) { .hub-spin-hint { margin-bottom: 108px; } }   /* (the numbers start below the first screen) */

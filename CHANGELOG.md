@@ -1,5 +1,16 @@
 # Changelog
 
+## More room under the brain, and a livelier ring
+
+- On a phone the ring now ends well above the **+ Log** button, with a
+  clear band between them; the farm's numbers start just below the first
+  screen.
+- A line under the ring says how to play with it: drag to spin, tap a name
+  to open it.
+- The ring is livelier again: once round every 70 seconds, with the sparks,
+  the colour waves, the leaves, the petals and the brain's pulse back at
+  their old pace.
+
 ## The magic unicorn
 
 - The unicorn that brings the event news is now **bigger and white, and

@@ -81,6 +81,7 @@
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.6" r="0.6" fill="currentColor"/></svg>
     </button>
   </div>
+  <p class="hub-spin-hint" id="hub-spin-hint">↔ Drag the ring to spin it · tap a name to open it</p>
   {% set n = about.numbers %}
   <div class="hub-data" aria-label="The farm in numbers">
     <a class="hd-tile" href="{{ url_for('assets_page') }}"><span class="hd-ic">🌱</span><b>{{ summary.growing }}</b><small>growing</small></a>
@@ -493,16 +494,16 @@
     return v || fallback;
   }
 
-  (function fitHubHeight() {             // (a phone: the ring, then its numbers, all on the first screen, clear of the Log button)
+  (function fitHubHeight() {             // (a phone: the ring fills the first screen down to a clear band above the Log button)
     if (window.innerWidth >= 640) { wrap.style.height = ''; return; }
     var top = wrap.getBoundingClientRect().top + (window.scrollY || 0);
-    var room = (window.innerHeight || 700) - top - 205;
-    wrap.style.height = Math.round(Math.max(340, Math.min(540, window.innerWidth * 1.3, room))) + 'px';
+    var room = (window.innerHeight || 700) - top - 150;
+    wrap.style.height = Math.round(Math.max(360, Math.min(560, window.innerWidth * 1.35, room))) + 'px';
   })();
   var FOV = 40;
   var ELEVATION = 64 * Math.PI / 180;   // camera looks down on the ring
   var RADIUS = 4.6;                     // distance from brain to nodes (across; an oval, taller on a phone)
-  var TURN = 1 / 95;                    // the ring goes round once every 95 seconds (drag it to spin it yourself)
+  var TURN = 1 / 70;                    // the ring goes round once every 70 seconds (drag it to spin it yourself)
   var ZK = Math.max(0.8, Math.min(1.45, (wrap.clientHeight || 360) / (wrap.clientWidth || 360) * 1.08));   // (flatter on a wide screen)
   var spin = { off: 0, vel: 0, drag: null, moved: false, goal: null };
   var NODE_GAP_PX = 6;                  // clear space between a node's edge and its label
@@ -675,7 +676,7 @@
     'uniform vec3 uBase; uniform vec3 uGlow; uniform float uTime; uniform float uPhase; uniform float uStrength; uniform float uWidth;',
     'varying float vU;',
     'void main() {',
-    '  float head = fract(uTime * 0.09 + uPhase) * 1.7 - 0.35;',
+    '  float head = fract(uTime * 0.15 + uPhase) * 1.7 - 0.35;',
     '  float band = smoothstep(uWidth, 0.0, abs(vU - head));',
     '  float tail = smoothstep(uWidth * 2.0, 0.0, head - vU) * step(vU, head) * 0.25;',
     '  gl_FragColor = vec4(mix(uBase, uGlow, clamp(band + tail, 0.0, 1.0) * uStrength), 1.0);',
@@ -769,7 +770,7 @@
     for (var sp = 0; sp < 2; sp++) {
       var spark = new THREE.Mesh(SPARK_GEO, basic(glowColor(), { transparent: true }));
       B.group.add(spark);
-      satSparks.push({ mesh: spark, curve: threads[sp ? 2 : 0], speed: 0.08 + rnd() * 0.04, offset: rnd() });
+      satSparks.push({ mesh: spark, curve: threads[sp ? 2 : 0], speed: 0.15 + rnd() * 0.06, offset: rnd() });
     }
     B.bud = new THREE.Mesh(BUD_GEO, basic(budColor()));
     var ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.012, 6, 40), basic(vineColor()));
@@ -951,6 +952,8 @@
   canvas.addEventListener('pointerdown', function (ev) {
     spin.drag = { x: ev.clientX, y: ev.clientY, off: spin.off, t: performance.now(), lastX: ev.clientX, lastT: performance.now() };
     spin.moved = false; spin.goal = null;
+    var hint = document.getElementById('hub-spin-hint');
+    if (hint) hint.classList.add('used');
   });
   canvas.addEventListener('pointermove', function (ev) {
     var d = spin.drag;
@@ -1078,11 +1081,11 @@
     satLeaves.forEach(function (list, i) {
       list.forEach(function (lf) {
         if (!lf.userData || lf.userData.baseY === undefined) return;
-        var sway = still ? 0 : Math.sin(t * 0.8 + lf.userData.phase) * 0.1;
+        var sway = still ? 0 : Math.sin(t * 1.3 + lf.userData.phase) * 0.13;
         lf.rotation.y = lf.userData.baseY + sway;
         var lm = lf.children[0];
         if (!still && lm && lm.userData.base) {               // leaves catch the light now and then
-          var shine = Math.max(0, Math.sin(t * 0.5 + lf.userData.phase * 1.9)) * 0.22;
+          var shine = Math.max(0, Math.sin(t * 0.9 + lf.userData.phase * 1.9)) * 0.22;
           lm.material.color.copy(lm.userData.base).lerp(LEAF_LIGHT, shine);
         }
         var show = i === lastSel ? Math.min(1, Math.max(0, (grow - lf.userData.t) * 4)) : 1;
@@ -1091,12 +1094,12 @@
     });
     satPetals.forEach(function (b, i) {
       var open = i === lastSel ? Math.min(1, Math.max(0, (grow - 0.85) / 0.15)) : 0;
-      var target = open * (1 + (still ? 0 : Math.sin(t * 1.2) * 0.04));
+      var target = open * (1 + (still ? 0 : Math.sin(t * 2) * 0.05));
       b.scale.setScalar(Math.max(0.001, b.scale.x + (target - b.scale.x) * 0.25));
-      if (!still) b.rotation.y = t * 0.12;
+      if (!still) b.rotation.y = t * 0.28;
     });
     var poke = Math.max(0, 1 - (t - brainPoke) / 0.45);        // a little bounce when the brain is tapped
-    var pulse = (still ? 1 : 1 + Math.sin(t * 1.1) * 0.04) + Math.sin(poke * Math.PI) * 0.08;
+    var pulse = (still ? 1 : 1 + Math.sin(t * 1.7) * 0.05) + Math.sin(poke * Math.PI) * 0.08;
     hubCore.scale.setScalar(pulse);
     halo.scale.set(3.8 * pulse, 3.8 * pulse, 1);
     if (brainSprite) brainSprite.scale.set(BRAIN_SIZE * pulse, BRAIN_SIZE * pulse, 1);

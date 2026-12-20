@@ -481,8 +481,8 @@ def test_event_announcements(server):
 
 def test_brain_ring_turns_and_spins(server):
     """The ring round the brain turns by itself (slowly, the same way round as ever), a sideways drag spins it, the
-    dial buttons bring the highlighted section round to the front, and on a phone the ring and the farm's numbers both
-    fit on the first screen, above the Log button."""
+    dial buttons bring the highlighted section round to the front, and on a phone there's a clear band between the ring
+    and the Log button, with the farm's numbers after it."""
     with playwright.sync_playwright() as p:
         browser = p.chromium.launch(args=GL)
         page = browser.new_page(viewport={"width": 400, "height": 830})
@@ -516,7 +516,9 @@ def test_brain_ring_turns_and_spins(server):
         tiles = page.locator(".hub-data .hd-tile")
         assert tiles.count() == 8
         last = tiles.nth(7).bounding_box()
-        assert last["y"] + last["height"] <= 830 - 70                                  # (on the first screen, above the Log button)
+        ring = page.locator("#hub-3d-wrap").bounding_box()
+        assert ring["y"] + ring["height"] <= 830 - 72 - 40                            # (a clear band between the ring and the Log button)
+        assert last["y"] > ring["y"] + ring["height"]                                  # (the numbers come after it)
         assert not errors, errors
         browser.close()
 
