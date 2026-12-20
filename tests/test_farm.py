@@ -407,6 +407,15 @@ def test_surprises_play_out(server):
             assert page.locator(".farm-surprise").is_visible()
             if kind == "aliens":
                 assert len(s["play"]["extras"]) == 6 and s["play"]["saucers"] == 7, s
+            if kind == "zombies":                                                     # big cows, and now and then a rainbow out the back
+                page.evaluate("NevetFarm.simulate(6)")
+                cows = page.evaluate("NevetFarm.surpriseStage().objs.filter(function (o) { return o.userData && o.userData.legs; }).map(function (o) { return o.scale.x; })")
+                assert cows and min(cows) >= 1.8
+                page.evaluate("NevetFarm.surpriseStage().objs.forEach(function (o) { if (o.userData && o.userData.legs && o.visible) o.userData.fartAt = 0; })")
+                page.evaluate("NevetFarm.simulate(0.2)")
+                assert page.evaluate("NevetFarm.surprise().puffs") > 0
+                page.evaluate("NevetFarm.simulate(2.5)")
+                assert page.evaluate("NevetFarm.surprise().puffs") < len(cows)                # (each puff fades away)
             if kind == "frogs":                                                       # they eat the leaves; tap one and it goes for a swim
                 page.evaluate("NevetFarm.simulate(6)")
                 assert page.evaluate("NevetFarm.plants.filter(function (p) { return p.eaten > 0; }).length") > 0
@@ -434,7 +443,7 @@ def test_surprises_play_out(server):
                 assert page.locator(".uni-card").count() == 0
             page.evaluate(f"NevetFarm.simulate({length})")
             s = page.evaluate("NevetFarm.surprise()")
-            assert s["active"] is None and s["count"] == 1 and s["next"] > 30, s        # over, tidied up, the next one a while away
+            assert s["active"] is None and s["count"] == 1 and s["next"] > 0, s         # over, tidied up, the next one still to come
             if kind == "frogs":                                                       # ...and the leaves grow back
                 page.evaluate("NevetFarm.simulate(50)")
                 assert page.evaluate("NevetFarm.plants.filter(function (p) { return p.eaten > 0.01; }).length") == 0

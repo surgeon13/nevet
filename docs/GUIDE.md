@@ -567,10 +567,13 @@ farm, with a banner to say what:
   lights** shimmering in the sky, or a **cow** taken up the beam for a
   joyride and brought gently back ("Moo! Again!"). The banner lists what
   came. The camera tilts up to watch the sky.
-- 🧟 **Zombie cow waves**: three waves (6, 10 and 14) of hungry zombie
-  cows shuffle in from the meadows, moaning for grass. The heroes cure
-  them with a splash of fresh water, and each cow turns back to normal,
-  says thank you and trots off happily.
+- 🧟 **Zombie cow waves**: three waves (6, 10 and 14) of big, hungry
+  zombie cows shuffle in from the back of the view, moaning for grass. The
+  heroes cure them with a splash of fresh water, and each cow turns back
+  to normal, says thank you and trots off happily. Every cow lets out a
+  **rainbow** now and then while it's on the farm: a little rainbow arches
+  out behind it with a puff of coloured clouds ("Pfft! 🌈"). The cow on
+  the aliens' joyride does it too, on the way up.
 - 🐸 **Pink flying frogs**: three waves (14, 20 and 26) of pink frogs
   with little wings fly in and land on the garden beds, and they eat the
   leaves: each plant they sit on is munched down to a stalk. The heroes
@@ -589,8 +592,12 @@ farm, with a banner to say what:
 - 🦄 **The golden unicorn** brings the news of an event (below), only
   when there are events.
 
-The heroes nearby stop to stare, point and cheer, and the camera turns to
-watch (until you drag it yourself). ⋯ › **Surprise!** starts one now. In
+The creatures are big enough to see easily on a phone (cows, aliens,
+frogs, chickens and vegetables are all bigger now), they come in where
+the camera can see them, and the speech bubbles stay the same readable
+size however far away the camera is. The heroes nearby stop to stare,
+point and cheer, and the camera turns to watch (until you drag it
+yourself). ⋯ › **Surprise!** starts one now. In
 the address, `?surprise=frogs` (or `aliens`, `zombies`, `bubbles`,
 `disco`, `veg`, `unicorn`) starts that one, `?aliens=all` brings every alien extra at
 once, and `?surprises=0` turns them off.

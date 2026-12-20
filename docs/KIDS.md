@@ -79,7 +79,8 @@ Tap a hero to follow them, and they'll wave at you! 👋
 
 **Surprises! ✨** Every couple of minutes something funny happens on the
 farm. A portal opens in the sky and flying saucers come out for the
-pumpkins 🛸, zombie cows want the lettuce 🧟🐄, pink flying frogs come to
+pumpkins 🛸, zombie cows want the lettuce 🧟🐄 (and every cow lets out a
+rainbow 🌈 now and then: pfft!), pink flying frogs come to
 eat the leaves 🐸 (tap a frog and it flies off for a swim in the pond!),
 bubbles float everywhere 🫧 (tap them to pop them!), chickens have a disco
 🪩, and a little cloud rains vegetables 🥕🍅.

@@ -1,5 +1,18 @@
 # Changelog
 
+## Bigger surprises, and rainbow cows
+
+- **Everything in the surprises is bigger**: the zombie cows (1.8 times),
+  the alien gardeners, the pink frogs, the disco chickens (in wider rings),
+  the falling vegetables and their basket, and the bubbles. The cows and
+  frogs now come in from the back of the view, so even a phone held
+  upright sees them the whole way, and the speech bubbles keep the same
+  readable size at any distance (and there are fewer of them at once).
+- **🌈 Rainbow cows**: every cow lets out a rainbow at random moments
+  while it's on the farm, a little rainbow arching out behind it (turned
+  to face you) with a puff of coloured clouds and the odd "Pfft! 🌈" or
+  "Excuse moo!". The alien joyride cow is rainbow-powered on the way up.
+
 ## A tidier main screen, the golden unicorn, and Settings
 
 - **What's on, in one clear place**: the flying pink pop-up is gone. The
