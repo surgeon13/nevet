@@ -10,8 +10,8 @@ What's kept, per day (farm_db's tables):
                                                        of the farm ('farm.party', 'farm.space', 'farm.synth'...).
   screen_hours(day, hour, seconds)                     everyone together: the hours of the day Nevet is busy.
   hero_looks(day, hero_id, seconds, visits)            time spent on each hero's own page, but not who was looking.
-  usage_marks(day, grower_id, mark, count, best)       moments: trips into space (best: how far out), taps on the
-                                                       chaos herald, butterfly nudges.
+  usage_marks(day, grower_id, mark, count, best)       moments: trips into space (best: how far out), taps on
+                                                       event announcements (the bar over the brain, the unicorn).
 
 It stays on this Nevet: never shared with linked Nevets, never XP and never a race (no leaderboard of screen time).
 Everyone sees their own numbers and the farm's totals; admins see each person's (parents, their kids'). Deleting a
@@ -72,9 +72,9 @@ ENDPOINTS = {
     "tills_page": "registers", "pos_page": "registers", "wallet_page": "registers",
     "network_page": "network", "cards_import": "network",
     "tags_page": "tags", "tags_print": "tags", "tag_landing": "tags",
-    "account": "settings", "recycle_bin": "settings", "logs_page": "settings",
+    "account": "settings", "recycle_bin": "settings", "logs_page": "settings", "settings_page": "settings",
 }
-MARKS = {"space", "herald", "butterfly"}
+MARKS = {"space", "herald"}     # (herald: a tap on an event announcement)
 SPACE_LEVEL_NAMES = ["Over the farm", "Into the clouds", "Above the clouds", "The sky turns dark", "The edge of space",
                      "Where the space station flies", "Planet Nevet", "Planet Nevet and the Moon", "The inner planets",
                      "The Solar System", "Among the stars", "The Milky Way"]      # (NevetSpace.levels, in order)
@@ -274,7 +274,7 @@ def summary(days=30, me=None, admin=False):
         "hours": [{"hour": h, "seconds": hours.get(h, 0)} for h in range(24)],
         "weekdays": [{"day": n, "seconds": s} for n, s in zip(("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"), weekdays)],
         "space_trips": mark_n.get("space", 0), "space_best": space_best,
-        "herald_taps": mark_n.get("herald", 0), "butterflies": mark_n.get("butterfly", 0),
+        "herald_taps": mark_n.get("herald", 0),
     }
     top_h = max(out["hours"], key=lambda r: r["seconds"]) if total else None
     out["busiest_hour"] = top_h["hour"] if top_h and top_h["seconds"] else None

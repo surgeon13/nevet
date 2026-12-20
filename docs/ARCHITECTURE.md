@@ -392,17 +392,25 @@ A Flask app served by waitress on port 8000:
 - **Time on Nevet** — `static/js/nevet-time.js` (on every page for members and guests, not the kiosk) counts
   seconds while the page is visible and in use (idle after 5 min, 20 on the farm), by place (`body[data-place]`,
   from `usage.ENDPOINTS`), by part of the farm (`NevetTime.part('party')`), the hero page being looked at, and marks
-  (`NevetTime.mark('space', {best})`, `herald`, `butterfly`). It sends every 30 s (`fetch`) and on `pagehide`
+  (`NevetTime.mark('space', {best})`, `herald` for a tap on an event announcement). It sends every 30 s (`fetch`) and on `pagehide`
   (`sendBeacon`, form data with `_csrf`) to `POST /api/time`; a failed send is merged back. `usage.py` checks it
   (known places only, at most 900 s a report, the farm's parts never more than the farm) and adds it up per day in
   `screen_time` (guests as grower 0, one report per 10 s per address), `screen_hours`, `hero_looks` (a visit only
   counts someone else's page) and `usage_marks`. `summary()` and `features()` feed `/numbers`. Never XP.
-- **The chaos herald** — `static/js/event-herald.js`, `NevetHerald.start({scene, camera, canvas, events, ...})` on
-  the brain (`console.html`) and the farm. The events are `_herald()` in `app.py` (`events.soon`, 60 days, 8 at
-  most: title, emoji, when, place, going, jobs needing hands, a link). The badge (a canvas sprite) flies the Lorenz
-  attractor (σ 10, ρ 28, β 8/3, RK4), its twin starts 0.01 away; the logistic map (r = 3.99) picks when, which event
-  and which line. Taps are caught in the capture phase and stopped, so they don't reach the scene. Its card is
-  `.herald-card` (`static/herald.css`).
+- **Event announcements** — `_announce()` in `app.py` (`events.soon`, 60 days, 8 at most: title, emoji, a short
+  when, place, going, jobs needing hands, a link: the event page, or its join page for guests). On the dashboard
+  (`console.html`) it's the `.announce` card above the brain (one item shown, the next every 7 s, dots to choose,
+  styles in `style.css`). On the farm it's `data.announce`, used by the `unicorn` surprise in `farm3d.js`: a
+  golden unicorn (`makeUnicorn()`, toon gold with a glow sprite) that hovers a fixed way along the camera's line of
+  sight with a banner (`bannerCanvas()`, sized to the view's width) hanging below it, billboarded to the camera.
+  Its `when()` keeps it out of the random pick when there are no events. Its top banner carries a link (`S.link`),
+  and a tap on it or its banner opens `.uni-card` (`farm.css`).
+- **The brain's ring** — `console.html` places the nodes evenly by length round an oval (`ovalAngle()`, taller
+  on a portrait screen: `ZK` from the canvas's aspect), the camera fitted so every label fits wherever the slow sway
+  (`SWAY`, ±0.1 rad) takes it; overlapping labels are pushed apart each frame.
+- **Settings** — `/settings` (`settings.html`), linked from the gear in `base.html`'s top bar; `sysinfo.py` reads
+  the git commit straight from `.git`, the device (`/proc/device-tree/model`, or Termux from `$PREFIX`), uptime,
+  Python, the database's size and free space.
 - **Fights** — `fights.py` keeps `hero_fights` (kind, ref, at, a < b, winner or NULL for a draw), worked out from
   the games' own records by `sync()`: game matches past the `fights_match` mark (arena bouts from their data,
   football from `game_players`) and tables finished since `fights_tables`. The first sync reads all the history.
@@ -414,7 +422,7 @@ A Flask app served by waitress on port 8000:
   emotes and moving item effects); all of it runs in the viewer's
   browser, not on the Pi.
 - **System logs (`/logs`)** — tails watchdog, capture, web app and
-  update logs every 5 seconds.
+  update logs every 5 seconds. Reached from Settings › System.
 - **Traffic** — `traffic.py` counts every response (requests, bytes in
   and out) per day, by type and by home network / Tailscale, buffers the
   counts in memory and writes them to the `web_traffic` table every 30 s

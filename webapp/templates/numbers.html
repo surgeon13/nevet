@@ -94,7 +94,7 @@
   <div class="nu-tile"><span class="nu-ic">🃏</span><b>{{ f.holdem }}</b><small>Hold'em tables · {{ f.players }} player{{ 's' if f.players != 1 }} at the tables</small></div>
   <div class="nu-tile"><span class="nu-ic">🥊</span><b>{{ fx.fights }}</b><small>fights between heroes{% if fx.draws %} · {{ fx.draws }} draw{{ 's' if fx.draws != 1 }}{% endif %}{% if fx.pair %} · most: {{ fx.pair.names | join(' & ') }} ({{ fx.pair.n }}){% endif %} · <a href="{{ url_for('stats') }}#fights">records</a></small></div>
   <div class="nu-tile"><span class="nu-ic">🚀</span><b>{{ s.space_trips }}</b><small>trips into space</small></div>
-  <div class="nu-tile"><span class="nu-ic">🦋</span><b>{{ s.herald_taps }}</b><small>events caught from the chaos herald · {{ s.butterflies }} butterfly nudge{{ 's' if s.butterflies != 1 }}</small></div>
+  <div class="nu-tile"><span class="nu-ic">📣</span><b>{{ s.herald_taps }}</b><small>taps on event announcements (the bar over the brain, the golden unicorn)</small></div>
   <div class="nu-tile"><span class="nu-ic">🎈</span><b>{{ f.events }}</b><small>events · {{ f.rsvps }} going · {{ f.checkins }} checked in</small></div>
   <div class="nu-tile"><span class="nu-ic">🧾</span><b>{{ f.sales }}</b><small>sales at the registers{% if admin and f.sales_cents %} · {{ '%.2f' | format(f.sales_cents / 100) }}{% endif %}</small></div>
   <div class="nu-tile"><span class="nu-ic">🏷️</span><b>{{ f.scans }}</b><small>tag and QR scans</small></div>

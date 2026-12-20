@@ -8,7 +8,6 @@
 <title>Nevet — The farm</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='farm.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='herald.css') }}">
 <script>
   (function () { try { if (localStorage.getItem('nevet-theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); localStorage.setItem('nevet-farm-visited', '1'); } catch (e) {} })();
 </script>
@@ -224,7 +223,6 @@
 <script src="{{ url_for('static', filename='js/farm-worlds.js') }}"></script>
 <script src="{{ url_for('static', filename='js/farm-land.js') }}"></script>
 <script src="{{ url_for('static', filename='js/farm-space.js') }}"></script>
-<script src="{{ url_for('static', filename='js/event-herald.js') }}"></script>
 {% if time_place %}<script src="{{ url_for('static', filename='js/nevet-time.js') }}"></script>{% endif %}
 <script src="{{ url_for('static', filename='js/farm3d.js') }}"></script>
 </body>

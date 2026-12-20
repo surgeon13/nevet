@@ -50,7 +50,8 @@ other pages redirect to `/login?why=members`.
 | GET | `/gallery` | Photos/videos grouped by date |
 | GET | `/media/<path>` | One media file (guarded to stay inside `CAMERA_BASE_DIR`) |
 | GET | `/leaderboards` | The Leaderboards tab (`/stats` still works): the hero ranking by XP with a podium (`?period=7`, `30` or `all`: XP earned in that time), top fives (most active, steadiest rhythm, harvest, strongest fighters, glory, goals, inviters), the mud arena (glory, records, the tournament's bracket, the hall of champions), football, the latest matches, and the stats other programs send |
-| GET | `/logs` | System logs (watchdog, capture, web app, updates), refreshes every 5s |
+| GET | `/settings` | ⚙️ Settings (members; the gear in the top bar): you, the look, this farm (more for admins), System (the logs and `sysinfo.facts()`: version from `.git`, device, uptime, Python, database size, free space) |
+| GET | `/logs` | System logs (watchdog, capture, web app, updates), refreshes every 5s; under Settings › System |
 | GET | `/healthz` | `ok` when the app and database respond (used by the watchdog and updater) |
 | GET | `/powers` | How fighting powers work: the formula, exponential levels, the fractal rhythm, the Mandelbrot set with every hero on it, the bout rules and everyone's powers |
 | GET | `/api/games/now` | `?mode=campfire`: the current and next slot of the mud tournament (a bout or the champion's `ceremony`); `?mode=play`: the current and next football match. Made on first ask (JSON: `now`, `mode`, `arena`, `football`, `timing`, `tournament`). Each bout has its `round`, `bout` of `bouts`, `stage` (group / semi / final), `advance` (who goes through), `style`, `fighters` (id, name, corner, level, effective power, spirit) and `events` (`t` seconds from the bell, `a` attacker, `d` defender, `m` move, `r` hit / ko / dodge / slip, `p` points); each match its `teams` (the keeper last), `keepers`, `events` (`t` from kick-off, `type` goal / save / miss, `team`, `by`, `assist`, `keeper`) and `score` |
@@ -366,7 +367,7 @@ migrated automatically by `webapp/farm_db.py`:
 | `screen_time` | Time on Nevet per `day` × `grower_id` (0 = guests) × `place` (or `farm.<part>`): `seconds`, `visits` |
 | `screen_hours` | Everyone's seconds per `day` × `hour` |
 | `hero_looks` | Time spent on each hero's page per `day` × `hero_id`: `seconds`, `visits` (someone else's visits only) |
-| `usage_marks` | Moments per `day` × `grower_id` × `mark` (space, herald, butterfly): `count`, `best` (the furthest space level) |
+| `usage_marks` | Moments per `day` × `grower_id` × `mark` (`space`, `herald` = a tap on an event announcement): `count`, `best` (the furthest space level) |
 | `hero_fights` | Every fight between two heroes: `kind` (arena, football, chess, chess4, holdem), `ref` (the match or table), `at` (when it ended), `a` < `b`, `winner` (a, b or NULL for a draw) |
 | `web_traffic` | Data the web app moved, per `day` × `kind` (media / static / page / api) × `via` (lan / tailscale / internet): `requests`, `bytes_in`, `bytes_out`. Requests from the Pi itself aren't counted |
 

@@ -1,5 +1,27 @@
 # Changelog
 
+## A tidier main screen, the golden unicorn, and Settings
+
+- **What's on, in one clear place**: the flying pink pop-up is gone. The
+  dashboard now has a card right above the brain for the event that's on
+  now (in gold, with **I'm here**) or coming up next, with when, where,
+  who's going and the jobs that need hands. With several events it shows
+  the next every few seconds; the dots pick one. Tap it to open the event.
+- **🦄 The golden unicorn** brings the news on the farm: one of the random
+  surprises (the likeliest one, and only when there are events). A big
+  golden winged unicorn flies in and hovers in the middle of the screen
+  with a banner below it ("🍕 PIZZA NIGHT · 📣 TOMORROW · ..."), sized to
+  fit a phone; the top banner says it too with a **See →** button. Tap the
+  unicorn for the event's card.
+- **The brain's ring is tidier**: the buttons sit evenly round an oval that
+  fits the screen (taller on a phone, which also gets a taller ring), and
+  it no longer spins, only rocks slowly, so nothing moves out from under
+  your finger. The sparks and glows are calmer too.
+- **⚙️ Settings**: a gear at the top of every page (for members) opens one
+  page for your account, the look, this farm (admins: visitors, invite
+  code, the farm's name, the recycle bin) and **System**, which moved off
+  the ring: the live logs and facts about the computer Nevet runs on.
+
 ## Fights, numbers, the chaos herald and a lot more surprises
 
 - **🥊 Fights**: every hero now has a record against every other hero,

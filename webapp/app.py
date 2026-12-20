@@ -15,6 +15,7 @@ from logging_config import setup_logging, LOGS_DIR
 import about
 import usage
 import fights
+import sysinfo
 import activity_views as av
 import auth
 import farm_db
@@ -294,18 +295,18 @@ def hub():
         about=about.info(),
         events_now=events.happening(),
         events_next=events.upcoming(days=60),
-        events_soon=_events_for_dashboard(g.user["id"]), herald=_herald(),
+        events_soon=_events_for_dashboard(g.user["id"]), announce=_announce(),
         board=leaderboards.dashboard(g.user["id"]), catalog=heroes.catalog(),
     )
 
 
-def _herald():
-    """What the chaos herald announces on the dashboard's brain and the farm (event-herald.js): what's on now and
-    the next events (60 days), how many are going and how many jobs still need hands."""
+def _announce():
+    """The events announced on the dashboard (the bar above the brain) and on the farm (the golden unicorn): what's
+    on now and the next events (60 days), how many are going and how many jobs still need hands."""
     out = []
     for ev in events.soon(limit=8, days=60):
         need = sum(t["open"] for t in events.tasks(ev["id"]) if not t["done"])
-        out.append({"id": ev["id"], "title": ev["title"], "emoji": ev["kind_info"]["emoji"], "when": ev["when"],
+        out.append({"id": ev["id"], "title": ev["title"], "emoji": ev["kind_info"]["emoji"], "when": f"{ev['start']:%a %-d %b · %H:%M}",
                     "days": ev["days_to"], "now": ev["phase"] == "now", "place": ev.get("place") or "",
                     "going": ev["expected"], "need": need,
                     "url": url_for("event_join", event_id=ev["id"], v=1) if g.viewer else url_for("event_page", event_id=ev["id"])})
@@ -1432,6 +1433,13 @@ def api_games_now():
     tournament, ?mode=play for football. The farm calls this while it shows that activity; each match is made the
     first time someone asks for it."""
     return jsonify(games.now_playing(mode=request.args.get("mode", "play")))
+
+
+@app.route("/settings")
+def settings_page():
+    """⚙️ Settings, for everything that isn't the garden: your account, the look, this farm (admins), and System
+    (the live logs and a few facts about the computer Nevet runs on). The gear at the top of every page."""
+    return render_template("settings.html", facts=sysinfo.facts(farm_db.DB_PATH), logs=list(LOG_FILES))
 
 
 @app.route("/logs")
@@ -3176,7 +3184,7 @@ def farm_page():
         "synth": {"url": url_for("api_synth"), "member": not g.viewer, "admin": bool(g.user.get("is_admin")) and not g.viewer},   # its patterns (synth.py)
         "music": None if g.viewer else {"url": url_for("api_music", part="party"), "api": url_for("api_music"), "page": url_for("music_page")},   # what the party's speaker plays
         "space": _space_data(),                                          # zoomed all the way out (farm-space.js)
-        "herald": _herald(), "plan": None if g.viewer else url_for("event_new"),   # the chaos herald's events (event-herald.js)
+        "announce": _announce(), "eventsUrl": url_for("events_page"),   # the events the golden unicorn announces (a surprise in farm3d.js)
         "map": garden_map.farm_layout(),          # the garden map in metres (None: nothing drawn yet)
         "week": numbers["week"],                  # for the chalkboard
         "monthFeedings": numbers["month_feedings"],

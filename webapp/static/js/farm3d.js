@@ -5560,10 +5560,15 @@
     wrap.appendChild(el);
     return el;
   })();
-  function showBanner(def, sub) {
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function showBanner(def, sub, S) {
     if (!surpriseBanner) return;
-    surpriseBanner.innerHTML = '<span class="fs-emoji">' + def.emoji + '</span><span><b>' + def.title + '</b><small>' + (sub || '') + '</small></span>';
+    var link = S && S.link;                            // (the unicorn's: straight to the event)
+    surpriseBanner.className = 'farm-surprise' + (def.look2 ? ' ' + def.look2 : '');
+    surpriseBanner.innerHTML = '<span class="fs-emoji">' + esc(S && S.emoji || def.emoji) + '</span><span><b>' + esc(S && S.title || def.title) + '</b><small>' + esc(sub || '') + '</small></span>' +
+      (link ? '<a class="fs-go" href="' + esc(link.href) + '">' + esc(link.text) + '</a>' : '');
     surpriseBanner.hidden = false;
+    if (link) surpriseBanner.querySelector('.fs-go').addEventListener('click', function () { if (window.NevetTime) NevetTime.mark('herald'); });
   }
   var HEART_MAT = new THREE.MeshBasicMaterial({ color: 0xff5fa2 }), SLIME_MAT = new THREE.MeshBasicMaterial({ color: 0x9dff7a });
   function surpriseSpot() {                            // somewhere open near what the heroes are doing, where the camera looks
@@ -5580,7 +5585,7 @@
     if (SUR.active) return false;
     var ids = Object.keys(SURPRISES);
     if (!id || !SURPRISES[id]) {                       // a random one, not the same as last time when there's a choice
-      var pool = ids.filter(function (k) { return k !== SUR.last || ids.length < 2; }), total = 0;
+      var pool = ids.filter(function (k) { return (k !== SUR.last || ids.length < 2) && (!SURPRISES[k].when || SURPRISES[k].when()); }), total = 0;
       pool.forEach(function (k) { total += SURPRISES[k].weight || 1; });
       var roll = R() * total;
       id = pool[0];
@@ -5612,11 +5617,11 @@
       }
       S.later(T, then);
     };
-    S.banner = function (sub) { showBanner(def, sub); };
-    S.end = function (text) { S.ended = true; showBanner(def, text); };
+    S.banner = function (sub) { showBanner(def, sub, S); };
+    S.end = function (text) { S.ended = true; showBanner(def, text, S); };
     S.play = def.build(S);
     SUR.active = S; SUR.last = id; SUR.count++;
-    showBanner(def, def.sub);
+    showBanner(def, S.sub || def.sub, S);
     if (!calm && !VIEW && (!userTouched || clockNow() - userTouched > 5)) lookAtSurprise(S);
     return true;
   }
@@ -6463,6 +6468,204 @@
     };
   } });
 
+  // --- the golden unicorn: Nevet's messenger. When there are events, it's one of the surprises (and the likeliest):
+  // a big golden winged unicorn flies slow loops over the farm towing a banner with what's on ("🍕 PIZZA NIGHT ·
+  // TOMORROW"), then flies off into the distance. The banner at the top says it too, with a button to the event;
+  // tap the unicorn or its banner for the event's card. ?surprise=unicorn brings it now.
+  var GOLD = { body: '#f6c63f', light: '#ffe58a', deep: '#d39a12', hoof: '#a8741a', horn: '#fff4cf' };
+  var GOLD_SPARK = [0xffe27a, 0xfff6c8, 0xffc93c].map(function (c) { return new THREE.MeshBasicMaterial({ color: c }); });
+  function goldMat(c, glow) { return new THREE.MeshToonMaterial({ color: new THREE.Color(c), emissive: new THREE.Color(glow || '#5a3d00'), emissiveIntensity: 0.55 }); }
+  function makeUnicorn() {
+    var u = group(), body = goldMat(GOLD.body), light = goldMat(GOLD.light, '#6a5000'), deep = goldMat(GOLD.deep), ink = mat('#2a1d00');
+    u.add(mesh(new THREE.SphereGeometry(0.55, 20, 14), body, [0, 1.4, 0])).scale.set(1, 1, 1);
+    u.children[0].scale.set(0.85, 0.8, 1.45);
+    u.add(sphere(0.45, body, [0, 1.52, 0.55], null, 16));
+    var neck = mesh(new THREE.CylinderGeometry(0.2, 0.3, 0.85, 12), body, [0, 1.85, 0.78]); neck.rotation.x = 0.55; u.add(neck);
+    var head = group([0, 2.25, 1.05]); u.add(head);
+    head.add(sphere(0.32, body, [0, 0, 0], [0.85, 0.9, 1.25], 16));
+    head.add(sphere(0.22, light, [0, -0.12, 0.33], [1, 0.85, 1.1], 14));
+    [1, -1].forEach(function (sd) {
+      head.add(rot(mesh(new THREE.ConeGeometry(0.07, 0.2, 6), body, [sd * 0.14, 0.3, -0.1]), 0, 0, sd * -0.25));
+      head.add(sphere(0.058, ink, [sd * 0.19, 0.08, 0.2], null, 8));
+      head.add(sphere(0.02, mat('#ffffff'), [sd * 0.2, 0.11, 0.25], null, 6));
+      head.add(sphere(0.05, mat('#ffb38a'), [sd * 0.2, -0.08, 0.27], [1, 0.7, 0.6], 8));
+      head.add(sphere(0.025, ink, [sd * 0.08, -0.12, 0.54], null, 6));
+    });
+    var horn = mesh(new THREE.ConeGeometry(0.07, 0.62, 10), goldMat(GOLD.horn, '#806a2a'), [0, 0.5, 0.12]); horn.rotation.x = 0.45; head.add(horn);
+    for (var r = 0; r < 4; r++) { var band = mesh(new THREE.TorusGeometry(0.055 - r * 0.011, 0.012, 4, 12), deep, [0, 0.33 + r * 0.11, 0.04 + r * 0.05]); band.rotation.x = PI / 2 + 0.45; head.add(band); }
+    var mane = [];
+    ['#fff6c8', '#ffd76a', '#fff0a8', '#ffe08a', '#ffd04a', '#fff6c8'].forEach(function (c, i) {   // (a flowing mane down the neck)
+      var m = sphere(0.15 - i * 0.008, goldMat(c, '#6a5000'), [0, 2.45 - i * 0.16, 0.86 - i * 0.12], [0.6, 1, 1.25], 10); u.add(m); mane.push(m);
+    });
+    var tail = group([0, 1.45, -0.78]); u.add(tail);
+    ['#fff0a8', '#ffd76a', '#fff6c8', '#ffd04a'].forEach(function (c, i) { tail.add(sphere(0.2 - i * 0.03, goldMat(c, '#6a5000'), [0, -i * 0.16, -i * 0.2], [0.7, 0.8, 1.4], 10)); });
+    var legs = [];
+    [[0.25, 0.5], [-0.25, 0.5], [0.25, -0.5], [-0.25, -0.5]].forEach(function (q) {
+      var leg = group([q[0], 1.15, q[1]]);
+      leg.add(cyl(0.09, 0.08, 0.72, GOLD.body, [0, -0.36, 0], 8)); leg.children[0].material = body;
+      leg.add(cyl(0.1, 0.1, 0.12, GOLD.hoof, [0, -0.76, 0], 8));
+      u.add(leg); legs.push(leg);
+    });
+    var wsh = new THREE.Shape();                       // a feathered wing: a long leading edge, scalloped feathers behind
+    wsh.moveTo(0, 0); wsh.quadraticCurveTo(1.1, 0.55, 2.3, 0.35);
+    for (var f = 0; f < 6; f++) { var x0 = 2.3 - f * 0.38; wsh.quadraticCurveTo(x0 - 0.05, -0.25 - (f < 3 ? 0.25 : 0.1), x0 - 0.38, -0.05 - f * 0.04); }
+    wsh.lineTo(0, -0.25); wsh.lineTo(0, 0);
+    var wgeo = new THREE.ShapeGeometry(wsh, 6); wgeo.rotateX(-PI / 2);
+    var wings = [1, -1].map(function (sd) {
+      var w = group([sd * 0.3, 1.78, 0.35]);
+      var m = mesh(wgeo, new THREE.MeshToonMaterial({ color: new THREE.Color('#fff3c4'), emissive: new THREE.Color('#7a6020'), emissiveIntensity: 0.5, side: THREE.DoubleSide }));
+      m.scale.x = sd; w.add(m); u.add(w); return w;
+    });
+    outline(u, 1.04);
+    var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffd65a, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+    glow.scale.set(7, 7, 1); glow.position.set(0, 1.6, 0.2); u.add(glow);
+    u.userData = { wings: wings, legs: legs, tail: tail, mane: mane, head: head, glow: glow };
+    return u;
+  }
+  var _glowTex = null;
+  function glowTexture() {
+    if (_glowTex) return _glowTex;
+    var c = document.createElement('canvas'); c.width = c.height = 128;
+    var g2 = c.getContext('2d'), gr = g2.createRadialGradient(64, 64, 4, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(255,240,170,1)'); gr.addColorStop(0.35, 'rgba(255,214,90,0.45)'); gr.addColorStop(1, 'rgba(255,214,90,0)');
+    g2.fillStyle = gr; g2.fillRect(0, 0, 128, 128);
+    return (_glowTex = new THREE.CanvasTexture(c));
+  }
+  function announceText(ev) {                          // "Tomorrow", "In 5 days", "On now"
+    return ev.now ? 'On now' : ev.days === 0 ? 'Today' : ev.days === 1 ? 'Tomorrow' : 'In ' + ev.days + ' days';
+  }
+  function bannerCanvas(ev, flip) {                    // the towed banner: big, plain and readable from far away
+    var c = document.createElement('canvas'); c.width = 1536; c.height = 320;
+    var g2 = c.getContext('2d');
+    if (flip) { g2.translate(c.width, 0); g2.scale(-1, 1); }
+    g2.fillStyle = '#fff8e1'; g2.fillRect(0, 0, c.width, c.height);
+    g2.lineWidth = 18; g2.strokeStyle = '#d9a400'; g2.strokeRect(9, 9, c.width - 18, c.height - 18);
+    g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.fillStyle = '#3a2a00';
+    var line1 = (ev ? ev.emoji + ' ' + ev.title : '🎈 No events yet').toUpperCase(), px = 150;
+    do { g2.font = '900 ' + px + 'px system-ui, -apple-system, Segoe UI, sans-serif'; px -= 6; } while (px > 60 && g2.measureText(line1).width > c.width - 90);
+    g2.fillText(line1, c.width / 2, 128);
+    var line2 = ev ? '📣 ' + announceText(ev).toUpperCase() + ' · ' + ev.when + (ev.place ? ' · ' + ev.place : '') : 'PLAN ONE ON NEVET!';
+    px = 74;
+    do { g2.font = '700 ' + px + 'px system-ui, -apple-system, Segoe UI, sans-serif'; px -= 4; } while (px > 36 && g2.measureText(line2).width > c.width - 90);
+    g2.fillStyle = '#7a5600'; g2.fillText(line2, c.width / 2, 246);
+    var tex = new THREE.CanvasTexture(c); tex.anisotropy = 4;
+    return tex;
+  }
+  var UNI = { ix: 0, card: null };
+  function unicornCard(ev, fallback) {                 // the event's card, in the same place every time
+    if (!wrap) return;
+    if (UNI.card) UNI.card.remove();
+    var el = document.createElement('div');
+    el.className = 'uni-card'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', ev ? ev.title : 'Events');
+    el.innerHTML = '<button type="button" class="uni-x" aria-label="Close">✕</button>' +
+      '<div class="uni-top"><span class="uni-emoji">' + esc(ev ? ev.emoji : '🎈') + '</span><div><div class="uni-kicker">🦄 ' +
+      (ev ? esc((ev.now ? '🔴 ' : '📣 ') + announceText(ev)) : 'The golden unicorn') + '</div><b class="uni-title">' + esc(ev ? ev.title : 'No events yet') + '</b></div></div>' +
+      (ev ? '<p class="uni-meta">' + esc(ev.when + (ev.place ? ' · ' + ev.place : '')) + '</p>' +
+            ((ev.going || ev.need) ? '<p class="uni-facts">' + (ev.going ? esc(ev.going) + ' going' : '') + (ev.going && ev.need ? ' · ' : '') + (ev.need ? esc(ev.need) + ' job' + (ev.need === 1 ? '' : 's') + ' need hands' : '') + '</p>' : '')
+          : '<p class="uni-meta">Parties, work days and festivals show up here.</p>') +
+      '<a class="uni-go" href="' + esc(ev ? ev.url : fallback) + '">' + (ev ? (ev.now ? "🙌 I'm here →" : 'See the event →') : 'Events →') + '</a>';
+    wrap.appendChild(el);
+    el.querySelector('.uni-x').addEventListener('click', function () { el.remove(); UNI.card = null; });
+    el.querySelector('.uni-go').addEventListener('click', function () { if (window.NevetTime) NevetTime.mark('herald'); });
+    UNI.card = el;
+    if (window.NevetTime) NevetTime.mark('herald');
+  }
+  surprise('unicorn', { emoji: '🦄', title: 'The golden unicorn brings news!', sub: 'Tap the unicorn', weight: 2, look: 38, lookUp: 6.5, lookDist: 44, tilt: 1.24, look2: 'is-gold',
+    when: function () { return (D.announce || []).length > 0; }, build: function (S) {
+    var list = D.announce || [], ev = list.length ? list[UNI.ix++ % list.length] : null;
+    S.emoji = ev ? ev.emoji : '🦄';
+    S.title = ev ? ev.title : 'The golden unicorn';
+    S.sub = ev ? '🦄 ' + announceText(ev) + ' · ' + ev.when + (ev.place ? ' · ' + ev.place : '') : 'No events yet: plan one!';
+    S.link = { href: ev ? ev.url : (D.eventsUrl || '/events'), text: ev ? (ev.now ? "I'm here →" : 'See →') : 'Events →' };
+    var at = S.at = controls.target.clone().setY(0);
+    var away = V(at.x - camera.position.x, 0, at.z - camera.position.z);
+    if (away.lengthSq() < 1) away.set(0, 0, -1);
+    away.normalize();
+    var side = V(-away.z, 0, away.x), UP = V(0, 1, 0);
+    var uni = S.add(makeUnicorn()), US = 2.8;
+    // It flies in, then stays right in front of you with its banner hanging below it, turned to face you, so it's
+    // easy to read and tap: bobbing, drifting a little from side to side, a twirl halfway, then off it flies. The
+    // banner's size follows the view's width (a phone held upright sees much less from side to side).
+    // (where "in front of you" is: a fixed way along the camera's own line of sight, so it stays in the middle of the
+    //  screen even if the camera moves)
+    var D_H = 34, halfFov = Math.atan(Math.tan(camera.fov * PI / 360) * camera.aspect);
+    var HALF_W = Math.max(5, D_H * Math.tan(halfFov));
+    var BL = Math.min(12, HALF_W * 1.55), BH = BL * 0.225, DRIFT = Math.min(4, HALF_W * 0.18), T_IN = 4.5, T_OUT = 27;
+    var FW = V(0, 0, 0), RT = V(0, 0, 0), HOVER = V(0, 0, 0), FROM = V(0, 0, 0), GONE = V(0, 0, 0);
+    function frame() {
+      camera.getWorldDirection(FW);
+      RT.set(-FW.z, 0, FW.x).normalize();
+      HOVER.copy(camera.position).addScaledVector(FW, D_H).addScaledVector(UP, BH * 0.5 + 1.6 * US * 0.5);
+      HOVER.y = Math.max(BH + 4, HOVER.y);
+      FROM.copy(HOVER).addScaledVector(RT, HALF_W + BL + 8).add(V(0, 9, 0)).addScaledVector(FW, 10);
+      GONE.copy(HOVER).addScaledVector(RT, -(HALF_W + BL + 26)).add(V(0, 18, 0)).addScaledVector(FW, 30);
+    }
+    function P(t, out) {
+      if (t < T_IN) { var k = t / T_IN, e = 1 - Math.pow(1 - Math.max(0, k), 3); return out.copy(FROM).lerp(HOVER, e).setY(FROM.y + (HOVER.y - FROM.y) * e + Math.sin(k * PI) * 2); }
+      var h = t - T_IN, sx = Math.sin(h * 0.45) * DRIFT, bob = Math.sin(h * 1.6) * 0.4;
+      out.copy(HOVER).addScaledVector(RT, sx).setY(HOVER.y + bob);
+      if (t > T_OUT) { var k2 = Math.min(1, (t - T_OUT) / 5), e2 = k2 * k2; out.lerp(GONE, e2); }
+      return out;
+    }
+    // the banner: hung below it on two ropes, always turned to face the camera
+    var texF = bannerCanvas(ev, false);
+    var cloth = new THREE.PlaneGeometry(1, 1, 20, 1), base = cloth.attributes.position.array.slice();
+    var bannerG = S.add(group());
+    bannerG.add(new THREE.Mesh(cloth, new THREE.MeshBasicMaterial({ map: texF, side: THREE.DoubleSide })));
+    var bframe = mesh(new THREE.BoxGeometry(1.04, 0.06, 0.06), mat('#a8741a'), [0, 0.5, 0]); bannerG.add(bframe);   // (a pole along its top)
+    bannerG.scale.set(BL, BH, 1);
+    var rope = S.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([V(0, 0, 0), V(0, 0, 0), V(0, 0, 0), V(0, 0, 0)]), new THREE.LineBasicMaterial({ color: 0x8a6a1a })));
+    var watchers = S.watchers(10);
+    S.react(watchers, 'stare', 30);
+    var lines = ['A golden unicorn!', "It's got a message!", 'Look at it sparkle!', 'Is that... for us?'];
+    S.later(3.5, function () { if (watchers[0]) S.say(lines[Math.floor(R() * lines.length)], watchers[0].root.position.clone().setY(2.6), 3); });
+    if (ev) S.later(11, function () { if (watchers[1]) S.say(ev.now ? 'It\'s on now! Let\'s go!' : ev.title + '? Count me in!', watchers[1].root.position.clone().setY(2.6), 3.2); S.react(watchers, 'cheer', 8); });
+    S.later(T_OUT, function () { S.end((ev ? '🦄 ' + announceText(ev) + ' · ' + ev.when : 'No events yet: plan one!')); });
+    S.tap = function (e) {                             // the unicorn or its banner: the event's card
+      var hit = screenGap(e, uni.position.clone().setY(uni.position.y + 1.5 * US)) < 110 || screenGap(e, bannerG.position) < Math.max(120, 30 * BL);
+      if (hit) unicornCard(ev, D.eventsUrl || '/events');
+      S.tapped = (S.tapped || 0) + (hit ? 1 : 0);
+      return hit;
+    };
+    var p = V(0, 0, 0), q = V(0, 0, 0), tailW = V(0, 0, 0), yawNow = null;
+    return {
+      step: function (t, dt) {
+        frame(); P(t, p); P(t + 0.08, q);
+        uni.position.copy(p);
+        var mx = q.x - p.x, mz = q.z - p.z, moving = Math.hypot(mx, mz) > 0.02;
+        // facing: along its flight, in three-quarter view towards you while it hovers; a full twirl halfway through
+        var toCam = Math.atan2(camera.position.x - p.x, camera.position.z - p.z);
+        var want = moving ? Math.atan2(mx, mz) : yawNow === null ? toCam : yawNow;
+        if (t > T_IN && t < T_OUT) want = want + Math.atan2(Math.sin(toCam - want), Math.cos(toCam - want)) * 0.35;
+        if (yawNow === null) yawNow = want;
+        yawNow += Math.atan2(Math.sin(want - yawNow), Math.cos(want - yawNow)) * Math.min(1, dt * 3);
+        var twirl = t > 15 && t < 17.5 ? (t - 15) / 2.5 * TAU : 0;
+        uni.rotation.set(-(q.y - p.y) * 0.8, yawNow + twirl, Math.sin(t * 1.3) * 0.08, 'YXZ');
+        var U = uni.userData, flap = Math.sin(t * 5.2);
+        U.wings.forEach(function (w, i) { w.rotation.z = (i ? -1 : 1) * (0.25 + flap * 0.65); });
+        U.legs.forEach(function (l, i) { l.rotation.x = (i < 2 ? -0.9 : 0.8) + Math.sin(t * 3 + i) * 0.15; });
+        U.tail.rotation.y = Math.sin(t * 2.2) * 0.35; U.tail.rotation.x = -0.5 + Math.sin(t * 1.7) * 0.15;
+        U.mane.forEach(function (m, i) { m.position.x = Math.sin(t * 4 - i * 0.7) * 0.05; });
+        U.head.rotation.x = Math.sin(t * 2.6) * 0.08;
+        U.glow.material.opacity = 0.45 + Math.sin(t * 3) * 0.12;
+        if (R() < dt * 14) emit(uni.localToWorld(V(rr(-0.3, 0.3), 1.4, -0.9)), V(rr(-0.6, 0.6), rr(-0.8, 0.4), rr(-0.6, 0.6)), GOLD_SPARK[Math.floor(R() * 3)], 1.4);
+        // the banner hangs a little behind and below, swinging gently, its face to the camera
+        bannerG.position.set(p.x, p.y - 0.9 - BH / 2 + Math.sin(t * 1.6 - 0.6) * 0.1, p.z);
+        bannerG.rotation.set(0, Math.atan2(camera.position.x - p.x, camera.position.z - p.z) + Math.sin(t * 0.9) * 0.06, Math.sin(t * 1.1) * 0.03);
+        var a = cloth.attributes.position;
+        for (var vi = 0; vi < a.count; vi++) { var bx = base[vi * 3], by = base[vi * 3 + 1]; a.setZ(vi, Math.sin(bx * 7 - t * 4) * 0.012 * (0.6 - by)); }
+        a.needsUpdate = true;
+        var l1 = bannerG.localToWorld(V(-0.42, 0.5, 0)), l2 = bannerG.localToWorld(V(0.42, 0.5, 0));
+        uni.localToWorld(tailW.set(0, 1.05, 0));
+        var rp = rope.geometry.attributes.position;
+        rp.setXYZ(0, l1.x, l1.y, l1.z); rp.setXYZ(1, tailW.x, tailW.y, tailW.z); rp.setXYZ(2, l2.x, l2.y, l2.z); rp.setXYZ(3, tailW.x, tailW.y, tailW.z); rp.needsUpdate = true;
+        return t < T_OUT + 6;
+      },
+      done: function () { texF.dispose(); },
+      state: function () { return { event: ev ? ev.id : null, title: ev ? ev.title : null, tapped: S.tapped || 0, at: [uni.position.x, uni.position.y + 1.5 * US, uni.position.z], card: !!UNI.card }; }
+    };
+  } });
+
   // ---------------------------------------------------------------- camera
   var focusTarget = null, focusUntil = 0, follow = null, focusDist = null, focusTilt = null;
   function viewDistance() { return (camera.aspect < 0.8 ? 27 : camera.aspect < 1.2 ? 22 : 17) * ((ACTS && ACTS[current] && ACTS[current].view) || 1); }   // (the arena and the stage need a wider look)
@@ -6916,14 +7119,6 @@
   }
 
   var TIME = { part: null, best: -1, out: false };      // (what the farm last told nevet-time.js)
-
-  // The chaos herald (event-herald.js): now and then it flies over the farm on the Lorenz attractor to announce
-  // what's on in Nevet's events. Tap it for the event. Not up in space.
-  var HERALD_AT = V(0, 0, 0), HERALD_UP = V(0, 14, 0);   // (it flies round whatever the camera's looking at)
-  var HERALD = window.NevetHerald ? NevetHerald.start({ scene: scene, camera: camera, canvas: renderer.domElement, events: D.herald || [],
-    follow: function () { return HERALD_AT.copy(controls.target).add(HERALD_UP); }, scale: 0.95, vscale: 0.42, size: 6,
-    member: !!D.plan, planUrl: D.plan, first: 25, every: [60, 150],
-    active: function () { return camDist() < FAR_FARM; } }) : null;
 
   // Far out: the farm hands over to space (farm-space.js), with the clouds in between (farm-veil), and a label says
   // where you are, with a way back down and a way further out.

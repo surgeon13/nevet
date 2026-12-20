@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui with context %}
 {% block title %}Nevet — Dashboard{% endblock %}
-{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='events.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='herald.css') }}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='events.css') }}">{% endblock %}
 {% block viewer_banner %}{% endblock %}
 {% block content %}
 {% if viewer %}
@@ -36,6 +36,44 @@
 </div>
 
 <div class="hub-wrap">
+  {% if announce %}
+  <div class="announce" id="announce" aria-live="polite" aria-label="Events coming up">
+    {% for a in announce %}
+    <a class="announce-item{{ ' is-now' if a.now }}" href="{{ a.url }}" data-i="{{ loop.index0 }}"{% if not loop.first %} hidden{% endif %}>
+      <span class="announce-emoji" aria-hidden="true">{{ a.emoji }}</span>
+      <span class="announce-text">
+        <span class="announce-kicker">{% if a.now %}🔴 On now{% elif a.days == 0 %}📣 Today{% elif a.days == 1 %}📣 Tomorrow{% else %}📣 In {{ a.days }} days{% endif %}</span>
+        <b class="announce-title">{{ a.title }}</b>
+        <span class="announce-meta">{{ a.when }}{% if a.place %} · {{ a.place }}{% endif %}{% if a.going %} · {{ a.going }} going{% endif %}{% if a.need %} · {{ a.need }} job{{ 's' if a.need != 1 }} need hands{% endif %}</span>
+      </span>
+      <span class="announce-go">{% if a.now %}I'm here{% else %}See{% endif %} →</span>
+    </a>
+    {% endfor %}
+    {% if announce | length > 1 %}
+    <div class="announce-dots" role="tablist" aria-label="Choose an event">
+      {% for a in announce %}<button type="button" class="announce-dot{{ ' on' if loop.first }}" data-i="{{ loop.index0 }}" aria-label="{{ a.title }}"></button>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+  {% if announce | length > 1 %}
+  <script>
+  (function () {                                       // one event at a time, the next every few seconds (tap a dot to choose)
+    var box = document.getElementById('announce'), items = box.querySelectorAll('.announce-item'), dots = box.querySelectorAll('.announce-dot'), i = 0, hold = false;
+    function show(k) {
+      i = (k + items.length) % items.length;
+      items.forEach(function (a, j) { a.hidden = j !== i; });
+      dots.forEach(function (d, j) { d.classList.toggle('on', j === i); });
+    }
+    dots.forEach(function (d) { d.addEventListener('click', function () { show(+d.dataset.i); hold = true; }); });
+    box.addEventListener('pointerenter', function () { hold = true; });
+    box.addEventListener('pointerleave', function () { hold = false; });
+    var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!still) setInterval(function () { if (!hold && !document.hidden) show(i + 1); }, 7000);
+  })();
+  </script>
+  {% endif %}
+  {% if announce %}<script>document.getElementById('announce').addEventListener('click', function (e) { if (e.target.closest('.announce-item') && window.NevetTime) NevetTime.mark('herald'); });</script>{% endif %}
   <div class="hub-3d-wrap" id="hub-3d-wrap">
     <canvas id="hub-canvas"></canvas>
     <a class="hub-farm-hint" id="hub-farm-hint" href="{{ url_for('farm_page') }}" hidden>Tap the brain to visit the farm</a>
@@ -246,15 +284,6 @@
       <span class="node-ic">{{ ui.icon('pulse', 22) }}</span>Activity<span class="node-sub">Who did what</span>
     </a>
     {% if viewer %}
-    <a class="node-card is-locked" data-label="System 🔒" data-icon="{{ ICON_PATHS['gear'] }}" href="{{ url_for('login', why='members', next=url_for('logs_page')) }}">
-      <span class="node-ic">{{ ui.icon('gear', 22) }}</span>System 🔒<span class="node-sub">For members</span>
-    </a>
-    {% else %}
-    <a class="node-card" data-label="System" data-icon="{{ ICON_PATHS['gear'] }}" href="{{ url_for('logs_page') }}">
-      <span class="node-ic">{{ ui.icon('gear', 22) }}</span>System<span class="node-sub">Live system logs</span>
-    </a>
-    {% endif %}
-    {% if viewer %}
     <a class="node-card is-locked" data-label="Tags 🔒" data-icon="{{ ICON_PATHS['tag'] }}" href="{{ url_for('login', why='members', next=url_for('tags_page')) }}">
       <span class="node-ic">{{ ui.icon('tag', 22) }}</span>Tags 🔒<span class="node-sub">For members</span>
     </a>
@@ -431,7 +460,6 @@
   })();
 </script>
 <script src="{{ url_for('static', filename='js/three.min.js') }}"></script>
-<script src="{{ url_for('static', filename='js/event-herald.js') }}"></script>
 {% if board.top %}
 <script src="{{ url_for('static', filename='js/hero3d.js') }}"></script>
 <script>
@@ -459,8 +487,10 @@
   }
 
   var FOV = 40;
-  var ELEVATION = 58 * Math.PI / 180;   // camera looks down on the ring
-  var RADIUS = 4.6;                     // distance from brain to nodes
+  var ELEVATION = 64 * Math.PI / 180;   // camera looks down on the ring
+  var RADIUS = 4.6;                     // distance from brain to nodes (across; an oval, taller on a phone)
+  var SWAY = 0.1;                       // the ring only rocks this far (radians), slowly: every label stays put
+  var ZK = Math.max(0.8, Math.min(1.45, (wrap.clientHeight || 360) / (wrap.clientWidth || 360) * 1.08));   // (flatter on a wide screen)
   var NODE_GAP_PX = 6;                  // clear space between a node's edge and its label
   var LABEL_PX = 28;                    // label pill height on screen, in CSS pixels
 
@@ -631,7 +661,7 @@
     'uniform vec3 uBase; uniform vec3 uGlow; uniform float uTime; uniform float uPhase; uniform float uStrength; uniform float uWidth;',
     'varying float vU;',
     'void main() {',
-    '  float head = fract(uTime * 0.16 + uPhase) * 1.7 - 0.35;',
+    '  float head = fract(uTime * 0.09 + uPhase) * 1.7 - 0.35;',
     '  float band = smoothstep(uWidth, 0.0, abs(vU - head));',
     '  float tail = smoothstep(uWidth * 2.0, 0.0, head - vU) * step(vU, head) * 0.25;',
     '  gl_FragColor = vec4(mix(uBase, uGlow, clamp(band + tail, 0.0, 1.0) * uStrength), 1.0);',
@@ -675,12 +705,22 @@
   }
   function tanAngle(tan) { return Math.atan2(-tan.z, tan.x); }
 
+  // the nodes sit on an oval, evenly spaced along it (by length, so none bunch up where it curves most)
+  function ovalPoint(a) { return new THREE.Vector3(Math.cos(a) * RADIUS, 0, Math.sin(a) * RADIUS * ZK); }
+  var OVAL_N = 720, ovalLen = [0];
+  for (var oi = 1, prevP = ovalPoint(Math.PI / 2); oi <= OVAL_N; oi++) {
+    var op = ovalPoint(Math.PI / 2 + oi / OVAL_N * Math.PI * 2);
+    ovalLen.push(ovalLen[oi - 1] + op.distanceTo(prevP)); prevP = op;
+  }
+  function ovalAngle(f) {                              // the angle a fraction f of the way round (0 = at the front)
+    var want = f * ovalLen[OVAL_N], lo = 0, hi = OVAL_N;
+    while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (ovalLen[mid] < want) lo = mid; else hi = mid; }
+    return Math.PI / 2 + hi / OVAL_N * Math.PI * 2;
+  }
+
   // faint garden path joining the nodes
   var ringPts = [];
-  for (var k = 0; k <= 96; k++) {
-    var ra = k / 96 * Math.PI * 2;
-    ringPts.push(new THREE.Vector3(Math.cos(ra) * RADIUS, -0.02, Math.sin(ra) * RADIUS));
-  }
+  for (var k = 0; k <= 96; k++) ringPts.push(ovalPoint(k / 96 * Math.PI * 2).setY(-0.02));
   var path = new THREE.Line(new THREE.BufferGeometry().setFromPoints(ringPts),
     new THREE.LineDashedMaterial({ color: borderColor, dashSize: 0.18, gapSize: 0.22, transparent: true, opacity: 0.5 }));
   path.computeLineDistances();
@@ -715,7 +755,7 @@
     for (var sp = 0; sp < 2; sp++) {
       var spark = new THREE.Mesh(SPARK_GEO, basic(glowColor(), { transparent: true }));
       B.group.add(spark);
-      satSparks.push({ mesh: spark, curve: threads[sp ? 2 : 0], speed: 0.16 + rnd() * 0.06, offset: rnd() });
+      satSparks.push({ mesh: spark, curve: threads[sp ? 2 : 0], speed: 0.08 + rnd() * 0.04, offset: rnd() });
     }
     B.bud = new THREE.Mesh(BUD_GEO, basic(budColor()));
     var ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.012, 6, 40), basic(vineColor()));
@@ -734,11 +774,10 @@
     bgroup.userData = { phase: i * 1.37 };
     group.add(bgroup);
     satBranches.push(bgroup);
-    // start with node 0 at the front, facing the viewer
-    var angle = Math.PI / 2 + (i / nodes.length) * Math.PI * 2;
-    var dx = Math.cos(angle), dz = Math.sin(angle);
-    var x = dx * RADIUS, z = dz * RADIUS;
-    var dir = new THREE.Vector3(dx, 0, dz);
+    // node 0 at the front, facing the viewer; the rest evenly round the oval
+    var angle = ovalAngle(i / nodes.length);
+    var x = Math.cos(angle) * RADIUS, z = Math.sin(angle) * RADIUS * ZK;
+    var dir = new THREE.Vector3(x, 0, z).normalize(), dx = dir.x, dz = dir.z;
     var geom = { i: i, n: nodes.length, dir: dir, side: new THREE.Vector3(-dz, 0, dx), bend: i % 2 ? 1 : -1,
                  from: dir.clone().multiplyScalar(1.5), to: new THREE.Vector3(x, 0, z),
                  tip: new THREE.Vector3(x, 0, z).sub(dir.clone().multiplyScalar(0.3)) };
@@ -810,24 +849,24 @@
     return { x: nx, y: ny + dir * (nodePx + NODE_GAP_PX + hh), hw: hw, hh: hh, nz: _n.z };
   }
 
-  // Zoom out only as far as needed: every label, at every point of the
-  // rotation, must stay fully inside the canvas.
+  // Zoom out only as far as needed: every label, wherever the gentle sway
+  // takes it, must stay fully inside the canvas.
   function fitCamera() {
     var w = wrap.clientWidth, h = wrap.clientHeight;
-    var aspects = satLabels.map(function (l) { return l.userData.aspect; });
-    var maxAspect = Math.max.apply(null, aspects);
     var pts = [];
-    for (var k = 0; k < 36; k++) {
-      var a = k / 36 * Math.PI * 2;
-      pts.push(new THREE.Vector3(Math.cos(a) * RADIUS, 0, Math.sin(a) * RADIUS));
-    }
-    var M = 6;
+    satLabels.forEach(function (l) {
+      var p = l.userData.node.position;
+      [-SWAY, 0, SWAY].forEach(function (a) {
+        pts.push({ p: new THREE.Vector3(p.x * Math.cos(a) + p.z * Math.sin(a), 0, -p.x * Math.sin(a) + p.z * Math.cos(a)), aspect: l.userData.aspect });
+      });
+    });
+    var M = 8;
     for (var d = 6; d < 120; d += 0.2) {
       camera.position.set(0, Math.sin(ELEVATION) * d, Math.cos(ELEVATION) * d);
       camera.lookAt(0, 0, 0);
       camera.updateMatrixWorld();
-      var ok = pts.every(function (p) {
-        var r = labelRect(p, maxAspect, w, h);
+      var ok = pts.every(function (q) {
+        var r = labelRect(q.p, q.aspect, w, h);
         return r.x - r.hw >= M && r.x + r.hw <= w - M && r.y - r.hh >= M && r.y + r.hh <= h - M;
       });
       if (ok) return;
@@ -958,17 +997,12 @@
     lastSel = idx;
   };
 
-  // the chaos herald: now and then it flies round the brain to announce what's on (event-herald.js)
-  if (window.NevetHerald) NevetHerald.start({ scene: scene, camera: camera, canvas: canvas, events: {{ herald | tojson }},
-    center: new THREE.Vector3(0, 0.3, 0), scale: 0.19, size: 1.05, member: {{ 'false' if viewer else 'true' }},
-    planUrl: "{{ url_for('event_new') }}", first: 6, every: [30, 90] });
-
   var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var clock = new THREE.Clock();
   function animate() {
     requestAnimationFrame(animate);
     var t = clock.getElapsedTime();
-    if (!still) group.rotation.y = t * 0.12;
+    if (!still) group.rotation.y = Math.sin(t * 0.06) * SWAY;      // a slow rock, not a spin: the labels stay where you saw them
     // the highlighted vine grows out from the brain, then its leaves and flower open
     var grow = still ? 1 : Math.min(1, (t - growStart) / 0.9);
     satLines.forEach(function (l) {
@@ -984,17 +1018,17 @@
     });
     if (!still) satBranches.forEach(function (br) {           // each branch sways a little from its root
       var ph = br.userData.phase;
-      br.rotation.y = Math.sin(t * 0.55 + ph) * 0.022;
-      br.rotation.x = Math.sin(t * 0.4 + ph * 1.3) * 0.012;
+      br.rotation.y = Math.sin(t * 0.3 + ph) * 0.018;
+      br.rotation.x = Math.sin(t * 0.22 + ph * 1.3) * 0.01;
     });
     satLeaves.forEach(function (list, i) {
       list.forEach(function (lf) {
         if (!lf.userData || lf.userData.baseY === undefined) return;
-        var sway = still ? 0 : Math.sin(t * 1.4 + lf.userData.phase) * 0.13;
+        var sway = still ? 0 : Math.sin(t * 0.8 + lf.userData.phase) * 0.1;
         lf.rotation.y = lf.userData.baseY + sway;
         var lm = lf.children[0];
         if (!still && lm && lm.userData.base) {               // leaves catch the light now and then
-          var shine = Math.max(0, Math.sin(t * 0.9 + lf.userData.phase * 1.9)) * 0.22;
+          var shine = Math.max(0, Math.sin(t * 0.5 + lf.userData.phase * 1.9)) * 0.22;
           lm.material.color.copy(lm.userData.base).lerp(LEAF_LIGHT, shine);
         }
         var show = i === lastSel ? Math.min(1, Math.max(0, (grow - lf.userData.t) * 4)) : 1;
@@ -1003,12 +1037,12 @@
     });
     satPetals.forEach(function (b, i) {
       var open = i === lastSel ? Math.min(1, Math.max(0, (grow - 0.85) / 0.15)) : 0;
-      var target = open * (1 + (still ? 0 : Math.sin(t * 2) * 0.04));
+      var target = open * (1 + (still ? 0 : Math.sin(t * 1.2) * 0.04));
       b.scale.setScalar(Math.max(0.001, b.scale.x + (target - b.scale.x) * 0.25));
-      if (!still) b.rotation.y = t * 0.3;
+      if (!still) b.rotation.y = t * 0.12;
     });
     var poke = Math.max(0, 1 - (t - brainPoke) / 0.45);        // a little bounce when the brain is tapped
-    var pulse = (still ? 1 : 1 + Math.sin(t * 1.8) * 0.05) + Math.sin(poke * Math.PI) * 0.08;
+    var pulse = (still ? 1 : 1 + Math.sin(t * 1.1) * 0.04) + Math.sin(poke * Math.PI) * 0.08;
     hubCore.scale.setScalar(pulse);
     halo.scale.set(3.8 * pulse, 3.8 * pulse, 1);
     if (brainSprite) brainSprite.scale.set(BRAIN_SIZE * pulse, BRAIN_SIZE * pulse, 1);

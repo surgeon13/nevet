@@ -84,9 +84,10 @@ eat the leaves 🐸 (tap a frog and it flies off for a swim in the pond!),
 bubbles float everywhere 🫧 (tap them to pop them!), chickens have a disco
 🪩, and a little cloud rains vegetables 🥕🍅.
 
-**A badge flying round the farm? 📣** That's the chaos herald telling you
-about a party or event that's coming. Tap it for a funny message! The
-🦋 button nudges it a tiny bit, and then it flies a whole new way.
+**A golden unicorn! 🦄** When a party or event is coming, a golden unicorn
+with wings flies over the farm carrying a banner that says what it is and
+when. Tap the unicorn to see more! On the first page, the card at the top
+tells you about the next events too.
 
 **Fights 🥊:** your hero page shows how many fights you won and lost in the
 mud ring, at football and at chess, and against whom. It's just for fun:

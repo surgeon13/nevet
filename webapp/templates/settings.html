@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Settings · Nevet{% endblock %}
+{% block content %}
+<div class="set-head">
+  <h2>⚙️ Settings</h2>
+  <p class="muted">Everything that isn't the garden. The gear at the top of every page brings you back here.</p>
+</div>
+
+<section class="set-group" aria-labelledby="set-you">
+  <h3 id="set-you">You</h3>
+  <div class="set-grid">
+    <a class="set-card" href="{{ url_for('account') }}#password"><span class="set-ic">🔑</span><b>Account and password</b><small>Change your password</small></a>
+    <a class="set-card" href="{{ url_for('grower_page', grower_id=current_user.id) }}"><span class="set-ic">🦸</span><b>Your hero</b><small>Your look, powers, fights and time</small></a>
+    <a class="set-card" href="{{ url_for('hero_card', grower_id=current_user.id) }}"><span class="set-ic">🪪</span><b>Your hero card</b><small>Take your hero to another Nevet</small></a>
+    <a class="set-card" href="{{ url_for('account') }}#invite"><span class="set-ic">💌</span><b>Invite friends</b><small>Your own link and QR code</small></a>
+    <a class="set-card" href="{{ url_for('wallet_page') }}"><span class="set-ic">👛</span><b>Wallet</b><small>Top up and spend at the registers</small></a>
+  </div>
+</section>
+
+<section class="set-group" aria-labelledby="set-look">
+  <h3 id="set-look">Look</h3>
+  <div class="set-grid">
+    <button type="button" class="set-card" onclick="toggleNevetTheme()"><span class="set-ic">🌗</span><b>Light or dark</b><small>Switch the colours (this phone or computer)</small></button>
+  </div>
+</section>
+
+<section class="set-group" aria-labelledby="set-farm">
+  <h3 id="set-farm">This farm</h3>
+  <div class="set-grid">
+    <a class="set-card" href="{{ url_for('numbers_page') }}"><span class="set-ic">📊</span><b>Nevet in numbers</b><small>Time on Nevet and what gets used</small></a>
+    <a class="set-card" href="{{ url_for('network_page') }}"><span class="set-ic">🌐</span><b>Network</b><small>Linked Nevets and their heroes</small></a>
+    {% if current_user.is_admin %}
+    <a class="set-card" href="{{ url_for('account') }}#visitors"><span class="set-ic">👀</span><b>Visitors</b><small>Who may look around without an account</small></a>
+    <a class="set-card" href="{{ url_for('account') }}#invite-code"><span class="set-ic">🎟️</span><b>The farm's invite code</b><small>And who joined with it</small></a>
+    <a class="set-card" href="{{ url_for('account') }}#cards"><span class="set-ic">🏷️</span><b>The farm's name</b><small>On hero cards from here</small></a>
+    <a class="set-card" href="{{ url_for('recycle_bin') }}"><span class="set-ic">🗑️</span><b>Recycle bin</b><small>Deleted heroes: restore or remove for good</small></a>
+    {% endif %}
+  </div>
+</section>
+
+<section class="set-group" aria-labelledby="set-system">
+  <h3 id="set-system">System</h3>
+  <div class="set-grid">
+    <a class="set-card" href="{{ url_for('logs_page') }}"><span class="set-ic">🖥️</span><b>Live system logs</b><small>{{ logs | join(', ') }}: refreshed every 5 seconds</small></a>
+  </div>
+  <dl class="set-facts">
+    {% for k, v in facts %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endfor %}
+  </dl>
+</section>
+
+<form method="post" action="{{ url_for('logout') }}" class="set-out">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <button class="btn btn-ghost" type="submit">Log out</button>
+</form>
+{% endblock %}

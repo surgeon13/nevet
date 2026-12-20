@@ -391,14 +391,14 @@ def test_holdem_phones_and_the_table_screen(server):
 
 def test_surprises_play_out(server):
     """The farm's random events (the alien invasion, zombie cow waves, pink flying frogs, the bubble storm, the chicken
-    disco, the vegetable rain) run from start to end without a JavaScript error, say so in the banner, and clean up after
+    disco, the vegetable rain, the golden unicorn with the news) run from start to end without a JavaScript error, say so in the banner, and clean up after
     themselves. ?surprises=0 keeps them away."""
     with playwright.sync_playwright() as p:
         browser = p.chromium.launch(args=GL)
         page = browser.new_page(viewport={"width": 900, "height": 640})
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
-        for kind, length in (("aliens", 30), ("zombies", 100), ("frogs", 110), ("bubbles", 50), ("disco", 30), ("veg", 45)):
+        for kind, length in (("aliens", 30), ("zombies", 100), ("frogs", 110), ("bubbles", 50), ("disco", 30), ("veg", 45), ("unicorn", 40)):
             page.goto(f"{server}/farm?act=harvest&surprise={kind}" + ("&aliens=all" if kind == "aliens" else ""))
             page.wait_for_function("window.NevetFarm && NevetFarm.heroes && NevetFarm.heroes.length > 0", timeout=60000)
             page.evaluate("NevetFarm.simulate(6)")
@@ -419,6 +419,19 @@ def test_surprises_play_out(server):
                 assert tapped in (True, None)
                 if tapped:
                     assert page.evaluate("NevetFarm.surprise().play.tapped") == 1
+            if kind == "unicorn":                                                     # the event on its banner; tap it for the event's card
+                assert s["play"]["title"] and page.locator(".farm-surprise .fs-go").is_visible()
+                page.evaluate("NevetFarm.simulate(4)")
+                assert page.evaluate("""() => {
+                    var S = NevetFarm.surpriseStage(), a = S.play.state().at;
+                    var v = new THREE.Vector3(a[0], a[1], a[2]).project(NevetFarm.camera), r = NevetFarm.renderer.domElement.getBoundingClientRect();
+                    return S.tap({ clientX: r.left + (v.x + 1) / 2 * r.width, clientY: r.top + (1 - v.y) / 2 * r.height });
+                }""") is True
+                card = page.locator(".uni-card")
+                assert card.is_visible() and card.locator(".uni-title").inner_text().strip() == s["play"]["title"]
+                assert card.locator(".uni-go").get_attribute("href")
+                card.locator(".uni-x").click()
+                assert page.locator(".uni-card").count() == 0
             page.evaluate(f"NevetFarm.simulate({length})")
             s = page.evaluate("NevetFarm.surprise()")
             assert s["active"] is None and s["count"] == 1 and s["next"] > 30, s        # over, tidied up, the next one a while away
@@ -434,34 +447,25 @@ def test_surprises_play_out(server):
         browser.close()
 
 
-def test_chaos_herald(server):
-    """The chaos herald announces Nevet's events on the brain and on the farm: it flies its Lorenz path, a tap gives
-    its card (the event, a funny line), the butterfly nudge changes its future, and the card closes."""
+def test_event_announcements(server):
+    """Events are announced in one clear place above the brain (not a pop-up flying round): a card for what's on now
+    and coming up, one at a time, with dots to choose, each a link to its event."""
     with playwright.sync_playwright() as p:
         browser = p.chromium.launch(args=GL)
-        page = browser.new_page(viewport={"width": 900, "height": 640})
+        page = browser.new_page(viewport={"width": 390, "height": 844})
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
-        for url in (f"{server}/", f"{server}/farm?act=harvest&surprises=0"):
-            page.goto(url)
-            page.wait_for_function("window.NevetHerald && NevetHerald.last", timeout=60000)
-            page.evaluate("document.querySelectorAll('dialog[open]').forEach(function (d) { d.close(); })")
-            page.evaluate("NevetHerald.last.show(0)")
-            page.wait_for_timeout(800)
-            s = page.evaluate("NevetHerald.last.state()")
-            assert s["on"] and s["event"] is not None and s["line"], s
-            a = page.evaluate("NevetHerald.last.where().toArray()")
-            page.wait_for_timeout(600)
-            b = page.evaluate("NevetHerald.last.where().toArray()")
-            assert a != b                                                             # (it flies)
-            page.evaluate("NevetHerald.last.catch()")
-            card = page.locator(".herald-card")
-            assert card.is_visible() and card.locator(".hc-title").inner_text().strip()
-            card.get_by_role("button", name="🦋 Nudge").click()
-            s = page.evaluate("NevetHerald.last.state()")
-            assert s["caught"] == 1 and s["nudges"] == 1 and s["card"], s
-            card.locator(".hc-x").click()
-            assert page.locator(".herald-card").count() == 0
+        page.goto(f"{server}/")
+        box = page.locator("#announce")
+        assert box.is_visible()
+        first = box.locator(".announce-item:not([hidden])")
+        assert first.count() == 1 and first.locator(".announce-title").inner_text().strip()
+        assert "/e/" in first.get_attribute("href") or "/events/" in first.get_attribute("href")
+        dots = box.locator(".announce-dot")
+        if dots.count() > 1:
+            dots.nth(1).click()
+            assert box.locator(".announce-item:not([hidden])").get_attribute("data-i") == "1"
+        assert page.locator(".herald-card").count() == 0 and not page.evaluate("'NevetHerald' in window")
         assert not errors, errors
         browser.close()
 

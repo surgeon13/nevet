@@ -7,7 +7,7 @@
 
   <form method="post" class="auth-section">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-    <h3>Change password</h3>
+    <h3 id="password">Change password</h3>
     {% if message %}<p class="auth-note" role="status">{{ message }}</p>{% endif %}
     {% if error %}<p class="hero-error" role="alert">{{ error }}</p>{% endif %}
     <label class="hero-field">
@@ -32,7 +32,7 @@
   {% if invite %}
   <form method="post" class="auth-section">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-    <h3>The farm's invite code</h3>
+    <h3 id="invite-code">The farm's invite code</h3>
     <p class="auth-sub">People who reach Nevet from the internet (not your home WiFi or your Tailscale devices) need an invite code to sign up. This is the farm's own code, used by the welcome screen and posters. Every player also has a personal link above, which also shows who invited each new hero.</p>
     <p class="invite-code" aria-label="Invite code">{{ invite }}</p>
     <button type="submit" name="action" value="new_invite" class="btn btn-ghost" onclick="return confirm('Make a new code? The old one stops working.');">Make a new code</button>
@@ -41,7 +41,7 @@
   {% if current_user.is_admin %}
   <form method="post" class="auth-section">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-    <h3>Visitors without an account</h3>
+    <h3 id="visitors">Visitors without an account</h3>
     <p class="auth-sub">Visitors can look around as guests: the dashboard's brain, the 3D farm, the farm story, leaderboards, heroes, plants,
       activity and events. They can't change anything, and they never see notes, family connections, groups, invite codes, tags,
       the garden map or the system pages.</p>
@@ -53,7 +53,7 @@
   </form>
   <form method="post" class="auth-section">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-    <h3>🪪 This farm on hero cards</h3>
+    <h3 id="cards">🪪 This farm on hero cards</h3>
     <p class="auth-sub">Players can take their hero to other Nevet farms with a hero card, signed by this farm's key, and bring
       cards from other farms (<a href="{{ url_for('cards_import') }}">Bring a hero card</a>). Other farms see this name and the
       key's fingerprint <code>{{ site.fingerprint }}</code> (tell them, so they know it's really you). To link with other
@@ -65,7 +65,7 @@
   {% endif %}
   {% if invite_log %}
   <div class="auth-section">
-    <h3>Invite log</h3>
+    <h3 id="invite-log">Invite log</h3>
     <p class="auth-sub">Who opened whose invite link, who joined through whom, and who was added. The whole tree is on the <a href="{{ url_for('time_page', view='tree') }}">mother tree</a>.</p>
     <ul class="invite-log">
       {% for e in invite_log %}<li><span class="muted">{{ e.at[5:16].replace('T', ' ') }}</span> {{ e.text }}{% if e.place %} <span class="muted">· {{ {'local': 'on the Pi', 'lan': 'home WiFi', 'tailscale': 'Tailscale', 'internet': 'internet'}.get(e.place, e.place) }}</span>{% endif %}</li>{% endfor %}

@@ -82,13 +82,31 @@ try again later.
 
 ## The dashboard: your home page
 
-The first page you see. In the middle is the **brain**: fine threads of
-mushroom roots (mycelium) reaching out to every part of Nevet, with little
-sparks running along them. Each round button on a thread opens a section,
-and every name tag carries its own icon: Gallery, Heroes, Plants, Map,
-Activity, System, Tags and Events. On a phone the tags slide apart so none
-of them cover each other. The **Nevet** logo at the top always brings you
-back here.
+The first page you see. Right at the top, above the brain, is **what's
+on**: one clear card for an event that's on now (🔴, in gold) or coming
+up (📣 today, tomorrow, in 5 days), with when, where, how many are going
+and how many jobs need hands. Tap it to open the event (**I'm here** when
+it's on now). With more than one event, the card shows the next one every
+few seconds (it waits while your finger or mouse is on it), and the dots
+under it let you pick one.
+
+In the middle is the **brain**: fine threads of mushroom roots (mycelium)
+reaching out to every part of Nevet, with little sparks running along
+them. Each round button on a thread opens a section, and every name tag
+carries its own icon: Gallery, Heroes, Plants, Map, Activity, Tags,
+Registers, Games, Music, Network and Events (guests see fewer). They sit
+evenly round an oval that fits your screen (taller on a phone), and the
+ring only rocks slowly, so every tag stays where you saw it. The **Nevet**
+logo at the top always brings you back here.
+
+**⚙️ Settings** is the gear at the top of every page (for members), next
+to the light/dark switch. It has: **you** (account and password, your
+hero, your hero card, your invite link, your wallet), **the look** (light
+or dark), **this farm** (Nevet in numbers and the network; admins also
+get visitors, the farm's invite code, its name on hero cards and the
+recycle bin) and **System**: the live system logs and a few facts about
+the computer Nevet runs on (Nevet's version, a Raspberry Pi or an Android
+phone, how long it's been up, the database's size and the free space).
 
 **Today at the farm** sits at the top. It shows what people logged today
 (like "Dror watered the whole garden · 05:41") and what needs doing:
@@ -132,7 +150,7 @@ for the last 7 or 30 days or all time:
   how often others looked at your hero.
 - **The newer parts of Nevet**: songs played and added, synth patterns,
   chess games, Hold'em tables, fights between heroes, trips into space,
-  events caught from the chaos herald and butterfly nudges, events and
+  taps on event announcements (over the brain and the unicorn's), events and
   check-ins, sales at the registers (amounts for admins only), tag scans,
   new heroes and linked Nevets.
 - **Everyone's time** (admins only): each hero's time, and the guests'.
@@ -568,26 +586,25 @@ farm, with a banner to say what:
 - 🥕 **It's raining vegetables**: one small, smiling cloud rains 90
   tomatoes, carrots and aubergines. They bounce all over, then hop into a
   basket for the market stall.
+- 🦄 **The golden unicorn** brings the news of an event (below), only
+  when there are events.
 
 The heroes nearby stop to stare, point and cheer, and the camera turns to
 watch (until you drag it yourself). ⋯ › **Surprise!** starts one now. In
 the address, `?surprise=frogs` (or `aliens`, `zombies`, `bubbles`,
-`disco`, `veg`) starts that one, `?aliens=all` brings every alien extra at
+`disco`, `veg`, `unicorn`) starts that one, `?aliens=all` brings every alien extra at
 once, and `?surprises=0` turns them off.
 
-**The chaos herald** 📣: every minute or two a little badge flies over
-the farm (and over the brain on the dashboard) announcing an event that's
-coming up or on now: "🎈 Pizza night · 📣 tomorrow!". It flies the path
-of the **Lorenz attractor**, the famous butterfly-shaped path of chaos
-theory, with a faint purple twin that starts a hair's breadth away: watch
-them fly together, then apart (the butterfly effect). When it comes, which
-event and which joke are picked by the logistic map, another bit of chaos.
-**Tap it** for confetti and a card: the event, when and where, how many
-are going and which jobs need hands, a funny line ("The worms voted. It's
-unanimous: you're coming."), **See the event** (or **🙌 I'm here** when
-it's on now) and **🦋 Nudge**, which moves the herald by a millionth so you
-can watch its whole future change. With no events coming up, members get
-**🎈 Plan an event**.
+**The golden unicorn** 🦄: when there are events, one of the surprises
+(the likeliest one) is Nevet's messenger: a big golden unicorn with wings
+flies in, sparkling, with a banner hanging below it, turned to face you:
+"🍕 PIZZA NIGHT · 📣 TOMORROW · Mon 21 Dec · 18:00 · the fire pit". It
+stays in the middle of the screen for about 20 seconds, bobbing, drifting
+a little and doing a twirl, then flies off. The banner at the top says it
+too, in gold, with a **See →** button (**I'm here →** when it's on now).
+**Tap the unicorn or its banner** for the event's card: when and where,
+how many are going, how many jobs need hands, and a button to the event.
+Each time it comes it brings the next event.
 
 ## Events: parties, festivals and gatherings
 
