@@ -12,7 +12,7 @@
         <item name="android:statusBarColor">@color/page</item>
         <item name="android:navigationBarColor">#000000</item>
     </style>
-    <style name="Nevet.Settings" parent="android:Theme.Material.Light">
+    <style name="Nevet.Settings" parent="android:Theme.Material.Light.DarkActionBar">
         <item name="android:colorPrimary">@color/leaf</item>
         <item name="android:colorPrimaryDark">#2f6639</item>
         <item name="android:colorAccent">@color/leaf</item>

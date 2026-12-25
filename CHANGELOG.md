@@ -1,5 +1,20 @@
 # Changelog
 
+## Nevet as an app
+
+- **An Android app** with the whole farm inside: the pages and Nevet's own
+  server in one APK, no Termux needed. It starts with the phone, keeps
+  running behind a notification, updates itself from the tested `stable`
+  version and goes back if a version can't start. It can also show another
+  Nevet, such as the one on the Pi. Get it from **Settings > Nevet on your
+  phone**; see [Nevet on an Android phone](docs/ANDROID.md).
+- **On the iPhone's home screen**: Nevet has an icon now and opens full
+  screen. Settings shows how.
+- When the farm is out of reach, installed copies say so and come back by
+  themselves.
+- `nevet backup` in Termux makes **one zip** with the photos in it, and the
+  app can bring that farm in.
+
 ## More room under the brain, and a livelier ring
 
 - On a phone the ring now ends well above the **+ Log** button, with a

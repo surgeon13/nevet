@@ -18,7 +18,7 @@ install.
 | **Play**: join, make a hero, log what I did | [Player guide](docs/GUIDE.md) |
 | **Show a child** how it works | [Nevet for kids](docs/KIDS.md) |
 | **Set up or look after** the station in the garden | [Station guide](docs/STATION.md) |
-| Run it on an **Android phone** instead | [Nevet on a phone](docs/ANDROID.md) |
+| Run it on an **Android phone** instead: the Nevet app, or Termux | [Nevet on a phone](docs/ANDROID.md) |
 | Take **payments** (cards, Bit, crypto, wallets) | [Payments](docs/PAYMENTS.md) |
 | **Fix** something that isn't working | [Troubleshooting](docs/TROUBLESHOOTING.md) |
 | **Change the code** | [Architecture](docs/ARCHITECTURE.md) and [API reference](docs/API.md) |
@@ -150,7 +150,11 @@ past. The
 [station guide](docs/STATION.md) walks through every step, including the
 camera, opening Nevet from outside the garden and the welcome screen.
 
-**On an Android phone** (in the free Termux app), one line installs it
+**On an Android phone**, install the
+[Nevet app](https://github.com/surgeon13/nevet/releases/download/android/nevet.apk):
+the whole farm is inside it.
+
+Or, in the free Termux app, one line installs it
 from GitHub and keeps it updated:
 
 ```bash

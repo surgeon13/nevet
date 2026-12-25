@@ -2,15 +2,23 @@
 
 Nevet doesn't need a Raspberry Pi. An Android phone can be the station
 instead: a spare phone on a charger in the shed, or the phone in your
-pocket for a garden party. It runs in **Termux**, a free app that gives
-Android a small Linux terminal. Nevet comes straight from GitHub, and the
-phone keeps itself up to date from the same tested `stable` branch the Pi
-follows.
+pocket for a garden party. There are two ways:
 
-It was set up for a **Samsung Galaxy Note 10**, and works the same on any
-phone with Android 7 or newer.
+- **The Nevet app** (the easy one): one file to install, with everything
+  in it. Start here.
+- **Termux**, a free app that gives Android a small Linux terminal: for
+  those who want a command line, and for garden photos with the phone's
+  camera.
+
+Both follow the same tested `stable` branch as the Pi, by themselves, and
+work on any 64-bit phone with Android 7 or newer.
 
 **Contents**
+
+- [The Nevet app](#the-nevet-app)
+- [Moving from Termux to the app](#moving-from-termux-to-the-app)
+
+With Termux:
 
 1. [Step by step on a Galaxy Note 10](#step-by-step-on-a-galaxy-note-10)
 2. [If the install gets stuck](#if-the-install-gets-stuck)
@@ -22,6 +30,60 @@ phone with Android 7 or newer.
 8. [What's different from the Pi](#whats-different-from-the-pi)
 9. [Can GitHub run it by itself?](#can-github-run-it-by-itself)
 10. [When something goes wrong](#when-something-goes-wrong)
+
+## The Nevet app
+
+1. On the phone, open
+   **[nevet.apk](https://github.com/surgeon13/nevet/releases/download/android/nevet.apk)**
+   and download it.
+2. Open the downloaded file. The first time, Android asks to let the
+   browser install apps: allow it, go back, and tap **Install**. (Play
+   Protect may say it doesn't know the app: it isn't from the Play Store.)
+3. Open **Nevet**. The first start takes up to a minute. Allow the
+   notification, and make the first account: it becomes the admin.
+4. If the phone is the station, open **Settings** (the gear) **> App
+   settings > Let it run without battery limits**, and keep it on a
+   charger.
+
+While it runs, the phone shows a **Nevet is running** notification, with
+the address for the others on the Wi-Fi and a **Stop** button. The app's
+settings are under the gear in Nevet:
+
+| Setting | What it does |
+|---|---|
+| Which Nevet | This phone's own farm, or another Nevet (a Pi, another phone) in a full-screen app |
+| Start with the phone | On unless you turn it off |
+| Others on the Wi-Fi can join | Off: only this phone can open it |
+| Stay awake | Keeps answering with the screen off |
+| Update by itself | New tested versions, when nobody has used it for ten minutes. One that can't start is dropped and the one before it runs |
+| Save a backup / Bring a farm in | The whole farm in one zip: heroes, logs, settings, photos |
+
+**Uninstalling the app deletes its farm**, so save a backup first. The
+backup holds the settings and passwords too (scrambled, but still): keep
+it private. The app updates Nevet itself, but now and then the app needs a
+newer one: "Get the newer app" shows up in its settings. Install it over
+the old one, and the farm stays.
+
+The app has no garden camera yet (Termux can take photos on a timer), and
+payment keys go in through a backup's `env.txt`.
+
+**How it's built and signed.** GitHub builds it from `android/`, tries it
+on an emulator, and publishes it (`.github/workflows/android.yml`). The
+signing key, `android/nevet-public.p12`, is in the repository, so anyone
+could sign an app that installs over this one: only install it from the
+link above. For a key of your own, add the repository secrets
+`NEVET_KEYSTORE_BASE64` (a PKCS12 file), `NEVET_KEYSTORE_PASSWORD` and
+`NEVET_KEY_ALIAS`. Changing the key means a backup, an uninstall, and
+bringing the farm back in.
+
+## Moving from Termux to the app
+
+1. In Termux: `nevet update`, then `nevet backup`. It makes
+   `nevet-backup-….zip` in the phone's **Nevet** folder.
+2. In the app: **App settings > Bring a farm in**, and choose that file.
+3. Look round the farm. When all is well, in Termux: `nevet boot off` and
+   `nevet stop`. (While both run, the app uses port 8001. Restart it after
+   stopping Termux to get 8000 back.)
 
 ## Step by step on a Galaxy Note 10
 
@@ -301,6 +363,8 @@ nevet backup
 The first time, Android asks to let Termux use the phone's storage
 (say yes, then run `nevet backup` again). Backups go to the **Nevet**
 folder in the phone's storage, where you can copy them to a computer.
+Each is one zip with the farm, the settings and the photos, and the Nevet
+app can [take it in](#moving-from-termux-to-the-app).
 
 The phone runs **its own farm**: it doesn't sync with a Pi. To move the
 Pi's farm onto the phone (with the Pi's Nevet stopped, so nothing

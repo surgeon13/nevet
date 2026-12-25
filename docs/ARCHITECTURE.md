@@ -67,6 +67,8 @@ nevet/                      <- this repo, cloned wherever you like
 │   └── static/
 ├── tests/                    pytest: every page, the code, actions, the 3D farm (headless)
 ├── .github/workflows/        check.yml: runs the tests on every push; moves "stable" when main passes
+├── android/                  the Nevet app: Kotlin shell (service, web view, settings) round the same Python server;
+│                             nevet_main.py runs, updates, backs up and restores it, bundle.py packs webapp/
 ├── termux/                   Nevet on an Android phone: install.sh (one line from GitHub) and
 │                              nevet.sh (runs the app, restarts it, follows "stable", phone camera)
 ├── systemd/                  unit file templates (__USER__/__HOME__/__REPO_DIR__
@@ -412,7 +414,7 @@ A Flask app served by waitress on port 8000:
   on a portrait screen: `ZK` from the canvas's aspect), the camera fitted so every label fits wherever the slow sway
   (`SWAY`, ±0.1 rad) takes it; overlapping labels are pushed apart each frame.
 - **Settings** — `/settings` (`settings.html`), linked from the gear in `base.html`'s top bar; `sysinfo.py` reads
-  the git commit straight from `.git`, the device (`/proc/device-tree/model`, or Termux from `$PREFIX`), uptime,
+  the git commit straight from `.git`, the device (`/proc/device-tree/model`, Termux from `$PREFIX`, or `NEVET_DEVICE` in the Android app, whose commit comes from a `VERSION` file), uptime,
   Python, the database's size and free space.
 - **Fights** — `fights.py` keeps `hero_fights` (kind, ref, at, a < b, winner or NULL for a draw), worked out from
   the games' own records by `sync()`: game matches past the `fights_match` mark (arena bouts from their data,
