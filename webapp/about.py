@@ -3,9 +3,11 @@ numbers, which version is running, and what's new in the latest update."""
 import re
 import socket
 import subprocess
+from datetime import datetime
 from pathlib import Path
 
 import farm_db
+import sysinfo
 
 REPO_DIR = Path(__file__).resolve().parent.parent
 CHANGELOG = REPO_DIR / "CHANGELOG.md"
@@ -37,9 +39,13 @@ def version():
         commit, _, date = _git("log", "-1", "--format=%h|%cs").partition("|")
         url = _git("config", "--get", "remote.origin.url")
         m = re.match(r"(?:https://|git@)github\.com[/:]([^/]+/[^/]+?)(?:\.git)?$", url)
+        packed = {} if commit else sysinfo.packaged()          # (the Android app: no git, a VERSION file instead)
+        if packed.get("commit"):
+            commit = packed["commit"][:7]
+            date = datetime.fromtimestamp(packed.get("time") or 0).strftime("%Y-%m-%d")
         _cache.update(version_key=key, version={
             "commit": commit or "unknown", "date": date,
-            "repo": f"https://github.com/{m.group(1)}" if m else "",
+            "repo": f"https://github.com/{m.group(1)}" if m else f"https://github.com/{packed['repo']}" if packed.get("repo") else "",
         })
     return _cache["version"]
 

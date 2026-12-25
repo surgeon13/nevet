@@ -24,6 +24,41 @@
   </div>
 </section>
 
+<section class="set-group" aria-labelledby="set-phone" id="phone">
+  <h3 id="set-phone">Nevet on your phone</h3>
+  {% if in_app %}
+  <div class="set-grid">
+    <a class="set-card" href="nevet-app://settings"><span class="set-ic">📱</span><b>App settings</b><small>Start with the phone, backups, which Nevet to open</small></a>
+  </div>
+  {% else %}
+  <div class="set-grid">
+    <button type="button" class="set-card" id="set-install" hidden><span class="set-ic">⬇️</span><b>Install Nevet</b><small>Its own icon and window on this device</small></button>
+    <a class="set-card" href="{{ apk_url }}"><span class="set-ic">🤖</span><b>Android app</b><small>Download nevet.apk: runs a Nevet of its own, or opens this one</small></a>
+  </div>
+  <details class="set-how" id="set-iphone"><summary>🍏 iPhone and iPad: put Nevet on the home screen</summary>
+    <ol>
+      <li>Open <b>{{ reach }}</b> in <b>Safari</b>, on the farm's WiFi.</li>
+      <li>Tap <b>Share</b> (the square with the arrow), then <b>Add to Home Screen</b> and <b>Add</b>.</li>
+      <li>Open Nevet from its new icon and log in once: it's full screen, like any app.</li>
+    </ol></details>
+  <details class="set-how"><summary>🤖 Android without the app: a shortcut</summary>
+    <ol>
+      <li>Open <b>{{ reach }}</b> in <b>Chrome</b>.</li>
+      <li>Tap <b>⋮</b>, then <b>Add to Home screen</b>.</li>
+      <li>Over the farm's WiFi (http) the shortcut opens in Chrome. For full screen, use the Android app: in it, choose
+        <b>Another Nevet</b> and type the address above.</li>
+    </ol></details>
+  <script>
+    (function () {                                     // (a browser that can install it says so)
+      var b = document.getElementById('set-install'), ask = null;
+      window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ask = e; b.hidden = false; });
+      b.addEventListener('click', function () { if (ask) { ask.prompt(); ask = null; b.hidden = true; } });
+      if (/iPhone|iPad/.test(navigator.userAgent)) document.getElementById('set-iphone').open = true;
+    })();
+  </script>
+  {% endif %}
+</section>
+
 <section class="set-group" aria-labelledby="set-farm">
   <h3 id="set-farm">This farm</h3>
   <div class="set-grid">

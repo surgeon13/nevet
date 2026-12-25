@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#6fb8ec">
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>Nevet — The farm</title>
+{% include "_app_head.html" %}
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='farm.css') }}">
 <script>

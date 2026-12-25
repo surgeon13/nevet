@@ -1,4 +1,5 @@
 """A few plain facts about the computer Nevet runs on, for Settings › System (no extra packages, nothing sent)."""
+import json
 import os
 import platform
 import shutil
@@ -9,9 +10,22 @@ STARTED = time.time()
 REPO = Path(__file__).resolve().parent.parent
 
 
+def packaged():
+    """The VERSION file the Android app keeps next to the code it runs (there's no git on it): {"commit", "time",
+    "branch"}, or {}."""
+    try:
+        return json.loads((REPO / "VERSION").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
 def version():
-    """The code's git commit (short) and branch, read straight from .git (no git command needed)."""
+    """The code's git commit (short) and branch, read straight from .git (no git command needed), or from VERSION in
+    the Android app."""
     git = REPO / ".git"
+    if not git.exists():
+        v = packaged()
+        return {"commit": str(v.get("commit", ""))[:7], "branch": v.get("branch", "")}
     try:
         head = (git / "HEAD").read_text().strip()
         if head.startswith("ref: "):
@@ -31,7 +45,9 @@ def version():
 
 
 def device():
-    """What it's running on: a Raspberry Pi (its model), Termux on Android, or another computer."""
+    """What it's running on: a Raspberry Pi (its model), the Android app or Termux on a phone, or another computer."""
+    if os.environ.get("NEVET_DEVICE"):               # (the Android app says which phone)
+        return os.environ["NEVET_DEVICE"]
     if "com.termux" in os.environ.get("PREFIX", ""):
         return "Android phone (Termux)"
     try:

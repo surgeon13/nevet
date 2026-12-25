@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="leaf">#3c8049</color>
+    <color name="page">#f4f7f2</color>
+    <color name="ink">#22301f</color>
+    <color name="soft">#5d6b59</color>
+    <color name="card">#ffffff</color>
+    <style name="Nevet" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">@color/leaf</item>
+        <item name="android:colorAccent">@color/leaf</item>
+        <item name="android:windowBackground">@color/page</item>
+        <item name="android:statusBarColor">@color/page</item>
+        <item name="android:navigationBarColor">#000000</item>
+    </style>
+    <style name="Nevet.Settings" parent="android:Theme.Material.Light">
+        <item name="android:colorPrimary">@color/leaf</item>
+        <item name="android:colorPrimaryDark">#2f6639</item>
+        <item name="android:colorAccent">@color/leaf</item>
+        <item name="android:windowBackground">@color/page</item>
+    </style>
+</resources>

@@ -203,24 +203,37 @@ boot() {
     esac
 }
 
-backup() {                                     # a safe copy of the databases (sqlite's own backup) on the phone's storage
+backup() {                                     # one zip: safe copies of the databases (sqlite's own backup), settings, photos
     local dest base="$HOME/storage/shared"
     if [ ! -d "$base" ]; then
         have termux-setup-storage && { say "Allow Termux to use the phone's storage, then run nevet backup again."; termux-setup-storage; return 1; }
         base="$HOME"
     fi
-    dest="$base/Nevet/backup-$(date +%Y-%m-%d_%H-%M)"; mkdir -p "$dest"
-    python3 - "$dest" "${FARM_DB:-$HOME/webapp/farm.db}" "$STATS_DB" <<'PY'
-import sqlite3, sys, os
-dest = sys.argv[1]
-for src in sys.argv[2:]:
-    if os.path.exists(src):
-        out = os.path.join(dest, os.path.basename(src))
-        a, b = sqlite3.connect(src), sqlite3.connect(out)
-        a.backup(b); b.close(); a.close()
-        print("  saved", out)
+    mkdir -p "$base/Nevet"
+    dest="$base/Nevet/nevet-backup-$(date +%Y-%m-%d_%H-%M).zip"
+    # (the Android app reads this same file: App settings > Bring a farm in)
+    python3 - "$dest" "${FARM_DB:-$HOME/webapp/farm.db}" "$STATS_DB" "$REPO_DIR/.env" "$CAMERA_BASE_DIR" <<'PY' || { say "${R}The backup failed.${N}"; return 1; }
+import datetime, json, os, sqlite3, sys, tempfile, zipfile
+from pathlib import Path
+dest, farm, stats, env, media = sys.argv[1:6]
+with zipfile.ZipFile(dest + ".part", "w", zipfile.ZIP_DEFLATED) as z, tempfile.TemporaryDirectory() as tmp:
+    z.writestr("nevet-backup.json", json.dumps({"made": datetime.datetime.now().isoformat(timespec="seconds"), "from": "termux"}))
+    for src, name in ((farm, "farm.db"), (stats, "game_stats.db")):
+        if os.path.exists(src):
+            out = os.path.join(tmp, name)
+            a, b = sqlite3.connect(src), sqlite3.connect(out)
+            a.backup(b); b.close(); a.close()
+            z.write(out, name)
+    if os.path.exists(env):
+        z.write(env, "env.txt")
+    n = 0
+    for kind in ("photos", "videos"):
+        for f in sorted((Path(media) / kind).rglob("*")):
+            if f.is_file():
+                z.write(f, str(f.relative_to(media)), zipfile.ZIP_STORED); n += 1
+os.replace(dest + ".part", dest)
+print("  the farm, its settings and", n, "photos and videos")
 PY
-    [ -f "$REPO_DIR/.env" ] && cp "$REPO_DIR/.env" "$dest/env.txt"
     say "${G}Backed up to${N} $dest"
 }
 

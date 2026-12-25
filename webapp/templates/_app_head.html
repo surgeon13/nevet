@@ -1,0 +1,16 @@
+{# Nevet as an app on a phone's home screen: its icon, its name, full screen (docs/ANDROID.md, "Nevet as an app") #}
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icons/nevet.svg') }}">
+<link rel="icon" type="image/png" sizes="48x48" href="{{ url_for('static', filename='icons/favicon-48.png') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
+<link rel="manifest" href="{{ url_for('manifest') }}">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nevet">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>
+  // The offline page (sw.js). Browsers only allow it over https or on the phone that runs Nevet itself; the Android
+  // app has its own waiting screen, so it does without.
+  if ('serviceWorker' in navigator && window.isSecureContext && !/NevetApp/.test(navigator.userAgent)) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register({{ url_for('service_worker') | tojson }}).catch(function () {}); });
+  }
+</script>

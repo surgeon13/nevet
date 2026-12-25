@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Nevet{% endblock %}</title>
+<meta name="theme-color" content="#ffffff" id="nevet-theme-color">
+{% include "_app_head.html" %}
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 {% block head %}{% endblock %}
 <script>
@@ -12,6 +14,7 @@
   (function() {
     if (localStorage.getItem('nevet-theme') === 'dark') {
       document.documentElement.setAttribute('data-theme', 'dark');
+      document.getElementById('nevet-theme-color').content = '#16221a';     // (the phone's status bar, in the app)
     }
   })();
 </script>
@@ -84,6 +87,7 @@
       localStorage.setItem('nevet-theme', 'dark');
     }
     updateNevetThemeIcon();
+    document.getElementById('nevet-theme-color').content = root.getAttribute('data-theme') === 'dark' ? '#16221a' : '#ffffff';
     document.dispatchEvent(new Event('nevet-theme-changed'));
   }
   updateNevetThemeIcon();

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f8f3">
+<title>Nevet is out of reach</title>
+<style>
+  :root { --bg: #f6f8f3; --ink: #22301f; --dim: #5d6b58; --accent: #4c9a5b; }
+  [data-theme="dark"] { --bg: #0f1712; --ink: #e8f0e6; --dim: #a3b3a0; --accent: #6bbf59; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    padding: 24px; box-sizing: border-box; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  svg { width: 104px; height: 104px; }
+  h1 { font-size: 1.4rem; margin: 20px 0 6px; }
+  p { margin: 0 0 8px; color: var(--dim); max-width: 34ch; line-height: 1.45; }
+  button { margin-top: 14px; font: inherit; font-weight: 700; color: #fff; background: var(--accent); border: 0; border-radius: 999px; padding: 12px 22px; }
+</style>
+</head>
+<body>
+<script>try { if (localStorage.getItem('nevet-theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) {}</script>
+{{ icon | safe }}
+<h1>Can't reach Nevet</h1>
+<p>Is this phone on the farm's WiFi, and is Nevet running?</p>
+<p>This page comes back to life by itself as soon as Nevet answers.</p>
+<button type="button" onclick="location.reload()">Try again</button>
+<script>
+  setInterval(function () {
+    if (document.hidden) return;
+    fetch('/healthz', { cache: 'no-store' }).then(function (r) { if (r.ok) location.reload(); }).catch(function () {});
+  }, 4000);
+</script>
+</body>
+</html>

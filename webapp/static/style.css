@@ -985,6 +985,11 @@ th[aria-sort="ascending"] .pw-sort.on::after { content: " ▴"; }
 .set-facts dt { font-size: .78rem; color: var(--text-dim); }
 .set-facts dd { margin: 2px 0 0; font-weight: 600; word-break: break-word; }
 .set-out { margin: 26px 0 10px; }
+.set-card[hidden] { display: none; }
+.set-how { margin-top: 10px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-card); padding: 10px 14px; }
+.set-how summary { cursor: pointer; font-weight: 600; }
+.set-how ol { margin: 10px 0 4px; padding-left: 20px; line-height: 1.5; }
+.set-how li { margin: 4px 0; word-break: break-word; }
 
 /* the farm in numbers, under the brain (console.html) */
 .hub-data { width: 100%; max-width: 640px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }

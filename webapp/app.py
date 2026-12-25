@@ -79,12 +79,13 @@ traffic_counter = traffic.TrafficCounter(farm_db.get_conn).install(app)
 # Pages anyone can open without logging in. Visitors without an account can also look around a set of pages
 # as viewers (viewers.ENDPOINTS: the brain, the farm, the story, leaderboards...), but can't change anything.
 PUBLIC_ENDPOINTS = {"login", "register", "join", "invite_link", "event_join", "healthz", "static", "api_add_stats", "api_map_geojson", "api_tag_scan",
-                    "cards_import", "api_site", "api_places_feed", "api_pay_webhook", "pay_test", "pay_done", "api_net_sync"}
+                    "cards_import", "api_site", "api_places_feed", "api_pay_webhook", "pay_test", "pay_done", "api_net_sync",
+                    "manifest", "service_worker", "offline"}
 # their own API key (or the Pi itself), a provider's signature, another Nevet's signature:
 CSRF_EXEMPT = {"api_add_stats", "api_tag_scan", "api_pay_webhook", "api_net_sync"}
 # A device turned into a self-service register (kiosk.py) is signed out and can only open these (and the static files):
 KIOSK_ENDPOINTS = {"kiosk_page", "kiosk_exit", "api_kiosk", "api_kiosk_order", "api_kiosk_payment"}
-KIOSK_ALSO = {"static", "healthz", "api_pay_webhook", "pay_test", "pay_done", "api_net_sync"}
+KIOSK_ALSO = {"static", "healthz", "api_pay_webhook", "pay_test", "pay_done", "api_net_sync", "manifest", "service_worker", "offline"}
 
 LOG_FILES = {
     "watchdog": LOGS_DIR / "watchdog.log",
@@ -1435,11 +1436,44 @@ def api_games_now():
     return jsonify(games.now_playing(mode=request.args.get("mode", "play")))
 
 
+# ---------- Nevet as an app on a phone's home screen ----------
+APK_URL = "https://github.com/surgeon13/nevet/releases/download/android/nevet.apk"     # (built by .github/workflows/android.yml)
+
+
+@app.route("/manifest.webmanifest")
+def manifest():
+    """The app's name, icon and colours for the phone's home screen, with shortcuts on a long press."""
+    icon = lambda f, size, purpose="any": {"src": url_for("static", filename=f"icons/{f}"), "sizes": f"{size}x{size}", "type": "image/png", "purpose": purpose}
+    short = lambda name, url: {"name": name, "url": url, "icons": [icon("icon-192.png", 192)]}
+    r = jsonify({"id": "/", "name": "Nevet", "short_name": "Nevet", "description": "The community garden, its heroes and its farm",
+                 "start_url": "/", "scope": "/", "display": "standalone", "background_color": "#f6f8f3", "theme_color": "#4c9a5b",
+                 "icons": [icon("icon-192.png", 192), icon("icon-512.png", 512), icon("maskable-512.png", 512, "maskable")],
+                 "shortcuts": [short("The farm", url_for("farm_page")), short("Events", url_for("events_page")), short("Map", url_for("map_page"))]})
+    r.mimetype = "application/manifest+json"
+    return r
+
+
+@app.route("/sw.js")
+def service_worker():
+    """The offline page's service worker (static/js/sw.js), with this version's name in it so an update replaces it."""
+    js = (Path(app.static_folder) / "js" / "sw.js").read_text(encoding="utf-8")
+    r = app.response_class(js.replace("__VERSION__", sysinfo.version()["commit"] or "1"), mimetype="text/javascript")
+    r.headers["Cache-Control"] = "no-cache"
+    return r
+
+
+@app.route("/offline")
+def offline():
+    """What a phone shows when Nevet can't be reached (kept on the phone by the service worker)."""
+    return render_template("offline.html", icon=(Path(app.static_folder) / "icons" / "nevet.svg").read_text(encoding="utf-8"))
+
+
 @app.route("/settings")
 def settings_page():
     """⚙️ Settings, for everything that isn't the garden: your account, the look, this farm (admins), and System
     (the live logs and a few facts about the computer Nevet runs on). The gear at the top of every page."""
-    return render_template("settings.html", facts=sysinfo.facts(farm_db.DB_PATH), logs=list(LOG_FILES))
+    return render_template("settings.html", facts=sysinfo.facts(farm_db.DB_PATH), logs=list(LOG_FILES), apk_url=APK_URL,
+                           in_app="NevetApp" in (request.user_agent.string or ""), reach=kiosk.reachable_root(request.url_root))
 
 
 @app.route("/logs")
@@ -2938,7 +2972,7 @@ app.jinja_env.filters["powerbar"] = _powerbar
 
 def _tag_base():
     """Where tag links point: the address saved on the Tags page, NEVET_JOIN_URL, or this site."""
-    base = farm_db.get_setting("tag_base_url") or os.environ.get("NEVET_JOIN_URL") or request.url_root
+    base = farm_db.get_setting("tag_base_url") or os.environ.get("NEVET_JOIN_URL") or kiosk.reachable_root(request.url_root)
     return base.rstrip("/") + "/"
 
 
