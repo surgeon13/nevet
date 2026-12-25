@@ -50,10 +50,14 @@ jobs:
           export NEVET_VERSION_CODE="$(git rev-list --count HEAD)"
           cd android
           set -o pipefail
-          if ! gradle --no-daemon --stacktrace :app:assembleRelease 2>&1 | tee build.log; then
-            echo "::error title=Build::$(grep -vE '^\s+at |^> Task|^$' build.log | grep -E 'e: |error|rror:|wrong|\* What|Could not|Failed|>' | head -40 | cut -c1-400 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
-            exit 1
-          fi
+          built=""
+          for try in 1 2 3; do             # (the libraries' servers have a bad moment now and then)
+            if gradle --no-daemon --stacktrace :app:assembleRelease 2>&1 | tee build.log; then built=yes; break; fi
+            why="$(grep -E '^e: |rror: ' build.log | head -20; sed -n '/What went wrong/,/^\* Try/p' build.log | head -30)"
+            echo "::warning title=Build, try $try::$(echo "$why" | cut -c1-400 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+            sleep 20
+          done
+          [ -n "$built" ] || { echo "::error title=Build::$(echo "$why" | cut -c1-400 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
           mkdir -p ../out && cp app/build/outputs/apk/release/app-release.apk ../out/nevet.apk
           ls -la ../out
       - name: Let the emulator use the machine
