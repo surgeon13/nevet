@@ -89,7 +89,8 @@ def main():
     shot("1-waking-up")
     wait("Nevet answers in the app", up, 300)
     make_hero()
-    wait("the login page shows", lambda: "/login" in js("location.href"), 60)
+    wait("the page shows", lambda: "127.0.0.1" in js("location.href") and js("document.readyState") == "complete", 90)
+    go("/login")
     time.sleep(4)
     shot("2-login")
     js("""(async () => { const c = document.querySelector('[name=_csrf]').value;

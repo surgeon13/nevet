@@ -412,9 +412,13 @@ class MainActivity : Activity() {
     private fun bars(c: Int) {
         window.statusBarColor = c
         val light = Color.red(c) * 0.3 + Color.green(c) * 0.59 + Color.blue(c) * 0.11 > 150
+        var dark = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR           // (dark icons on a light bar)
+        if (Build.VERSION.SDK_INT >= 26) {
+            window.navigationBarColor = c
+            dark = dark or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
         val v = window.decorView
-        v.systemUiVisibility = if (light) v.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-        else v.systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+        v.systemUiVisibility = if (light) v.systemUiVisibility or dark else v.systemUiVisibility and dark.inv()
     }
 
     @Suppress("DEPRECATION")
