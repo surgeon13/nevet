@@ -61,6 +61,7 @@ nevet/                      <- this repo, cloned wherever you like
 │   ├── network.py             linked Nevets swap signed feeds (/api/net/sync): shared heroes, kept up to date
 │   ├── chess.py, tables.py    chess rules (two and four players) and the games corner's tables
 │   ├── holdem.py              Texas Hold'em: dealing, betting, side pots, hands; each phone sees only its own cards
+│   ├── durak.py, plots.py     Durak and Plots & Sprouts (the property game), with the computer's players
 │   ├── places.py, pos.py      venues, points of sale and service, supplies, the control room; the register
 │   ├── payments.py            payment records, PayPlus / BTCPay / payment links / test checkout, wallets
 │   ├── templates/

@@ -95,7 +95,9 @@ in one go.
   together on one tablet: two players, or four on a cross-shaped board (in
   teams or free-for-all), with every rule kept on the station and a live
   chess table on the 3D farm. 🃏 **Texas Hold'em** with play chips: your
-  cards on your phone, one screen in the middle is the table.
+  cards on your phone, one screen in the middle is the table. 🤡 **Durak**
+  and 🏡 **Plots & Sprouts** (Nevet's own property game) for two to six,
+  or you against the computer. Every game is saved to continue later.
 - 🎵 **Music**: share Bandcamp, SoundCloud and Mixcloud links, listen on
   your phone, and run the party from a queue everyone adds to, played by
   one speaker device (the music streams from the services; the station

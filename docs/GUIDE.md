@@ -27,7 +27,7 @@ page on a phone, you can play. Younger players: there's a
 11. [Our farm story (Time)](#our-farm-story-time)
 12. [XP and levels](#xp-and-levels)
 13. [Powers and game stats](#powers-and-game-stats)
-14. [The games corner: chess](#the-games-corner-chess)
+14. [The games corner: chess, cards and Plots & Sprouts](#the-games-corner-chess-cards-and-plots--sprouts)
     - [Texas Hold'em](#texas-holdem)
 15. [Music: Bandcamp, SoundCloud, Mixcloud and the party speaker](#music-bandcamp-soundcloud-mixcloud-and-the-party-speaker)
 16. [Small questions](#small-questions)
@@ -972,12 +972,24 @@ live passport; tick **Keep the same look on all my Nevets** and a new look on
 one changes the others. A Nevet behind home WiFi still sends and receives:
 it calls the others.
 
-## The games corner: chess
+## The games corner: chess, cards and Plots & Sprouts
 
 **🎲 Games** (on the home page, the 3D farm's toolbar, or the chess table in
 the play park) is where heroes play each other. Members play; visitors
 don't see it. Games never give XP or powers (those only come from garden
 work): they give wins, shown on the Games page.
+
+**Games are saved** after every move. Close the page, log out or restart
+the station: the game is under **Continue** at the top of Games, exactly
+as you left it, for as long as you like. (Only tables that never started
+are cleared away, after two days.)
+
+**On your own?** Durak and Plots & Sprouts can be played against one to
+five computer players: tap **🤖** and a number. With friends, you can add
+computer players to fill the table. They only go by what a person in
+their seat could see, and they wait while nobody has the game open. If a
+friend walks away, anyone can tap **Play for them** after 45 seconds, and
+a player who leaves for good is replaced by the computer.
 
 - **Chess** for two: tap **I'm White** or **I'm Black**. The other player
   opens Games on their phone (or scans the QR code on the table) and taps
@@ -1037,6 +1049,42 @@ the table can **fold for them** after 45 seconds.
 Admins choose who can play card games, at the bottom of the Games page:
 **everyone**, **grown-ups only** (heroes nobody is a parent of in Family),
 or **off**.
+
+### Durak
+
+Two to six players, 36 cards, each on their own phone. Get rid of your
+cards: the last one holding any is the **durak** (the fool).
+
+1. The lowest trump attacks first, with any card. The next player beats it
+   with a higher card of its suit, or with a trump (the suit under the
+   pack).
+2. Everyone but the defender may add cards of the ranks already on the
+   table: up to six, and never more than the defender can answer.
+3. All beaten: the cards are gone and the defender attacks. Can't beat
+   them: take them all, and the next player attacks.
+4. Everyone draws back up to six while the pack lasts.
+
+Choose **Throw-in** (as above) or **Passing**, where the defender may add a
+card of the same rank and pass the attack on to the next player. Cards you
+can play stand up from your hand: tap one to play it. If it could beat
+several, tap the one you mean. No chips, no stakes, so it's open to
+everyone, whatever the card games setting is.
+
+### Plots & Sprouts
+
+Nevet's own property game, round a board of 32 squares of the farm, for two
+to six players with pretend seeds 🌰.
+
+- Roll and walk. **Buy** the free plot you land on, or leave it to an
+  **auction**. On someone else's plot you pay **rent**. Tap any square to
+  see what it costs.
+- Own a **whole colour** and its rent doubles, and you can grow **sprouts**
+  there: four, then a big tree. Tap your plot to grow, sell or lend it out.
+- On your turn, offer anyone a **trade**: plots, seeds, or both.
+- 🦄 is news from the farm (zombie cows, flying frogs, a harvest party). In
+  the 🐖 mud pit you wait for a double, pay 50, or use rubber boots.
+- **Short** game: the richest after 15 rounds wins. **Full** game: until
+  one player is left.
 
 ## Music: Bandcamp, SoundCloud, Mixcloud and the party speaker
 

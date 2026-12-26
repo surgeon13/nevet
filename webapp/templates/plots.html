@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Nevet — Plots &amp; Sprouts{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf_token() }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='chess.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='pos.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='cards.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='durak.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='plots.css') }}">{% endblock %}
+{% block fab %}{% endblock %}
+{% block content %}
+<div class="ps" id="ps" data-api="{{ url_for('api_table', tid=t.id) }}">
+  <div class="hd-head">
+    <a class="btn btn-ghost btn-small" href="{{ url_for('games_page') }}">‹ Games</a>
+    <h2>🏡 Plots &amp; Sprouts</h2>
+    <button type="button" class="btn btn-ghost btn-small" id="ps-help-btn" aria-expanded="false" aria-controls="ps-help">? Rules</button>
+  </div>
+  <div class="panel dk-help" id="ps-help" hidden>
+    <ul>
+      <li>Roll, walk, and <b>buy</b> the free plot you land on. Leave it, and everyone may bid for it.</li>
+      <li>On someone else's plot you pay <b>rent</b>. Tap any square to see what it costs.</li>
+      <li>Own a <b>whole colour</b> and its rent doubles, and you can grow <b>sprouts</b> there, evenly: four 🌱, then a big 🌳.</li>
+      <li>🛤️ Paths pay 25, 50, 100 or 200 by how many you own. 💧☀️ pay 4 times the dice, or 10 times with both.</li>
+      <li>Passing the 🚪 gate brings {{ board.gate }} seeds. Doubles roll again; three in a row and you're stuck in the mud.</li>
+      <li>In the 🐖 mud: roll a double, pay {{ board.fee }}, or use rubber boots 🥾. The third time you're pulled out for {{ board.fee }}.</li>
+      <li>Short of seeds? Tap your plots to <b>sell sprouts</b> (half price) or <b>lend a plot out</b> (half price; it earns nothing until you take it back for a tenth more).</li>
+      <li>On your turn you can offer anyone a <b>trade</b>. Can't pay at all: you're out, and whoever you owe gets everything.</li>
+      <li>{% if t.mode == 'short' %}After 15 rounds the richest wins: seeds, plots and sprouts together.{% else %}The last one left wins.{% endif %} Seeds are pretend.</li>
+    </ul>
+  </div>
+  <p class="hd-status" id="ps-status" role="status" aria-live="polite"></p>
+  <div id="ps-wait"></div>
+  <div class="ps-board" id="ps-board" hidden></div>
+  <div id="ps-acts" class="ps-acts"></div>
+  <div id="ps-body"></div>
+  <div class="hd-join" id="ps-join" hidden>
+    <div class="cg-qr">{{ qr_svg | safe }}</div>
+    <p>Friends scan this (or open <b>Games</b>) on their own phone and tap <b>Sit here</b>.</p>
+  </div>
+  <dialog class="ps-sheet" id="ps-sheet"></dialog>
+  <div class="pos-toast" id="ps-toast" hidden role="status"></div>
+</div>
+<script>window.NEVET_TABLE = {{ view | tojson }}; window.NEVET_BOARD = {{ board | tojson }}; window.NEVET_CATALOG = {{ catalog | tojson }};</script>
+<script src="{{ url_for('static', filename='js/three.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/nevet3d.js') }}"></script>
+<script src="{{ url_for('static', filename='js/hero3d.js') }}"></script>
+<script src="{{ url_for('static', filename='js/plots.js') }}"></script>
+{% endblock %}

@@ -10,18 +10,28 @@ Games never give XP or powers (those only grow from garden work): they give resu
 import json
 import secrets
 import threading
+import time
 from datetime import datetime, timedelta
 
 import chess
+import durak
 import farm_db
 import holdem
+import plots
 
 GAMES = {
     "chess": {"name": "Chess", "emoji": "♟️", "seats": 2, "about": "Two players, the usual rules."},
     "chess4": {"name": "Chess for four", "emoji": "♞", "seats": 4, "about": "Four players on a cross-shaped board: in teams, or everyone for themselves."},
     "holdem": {"name": "Texas Hold'em", "emoji": "🃏", "seats": 8, "min": 2, "cards": True,
                "about": "Two to eight players, play chips only. Your cards on your phone; one screen is the table."},
+    "durak": {"name": "Durak", "emoji": "🤡", "seats": 6, "min": 2, "cards": True,
+              "about": "Two to six players, or you against the computer. Get rid of your cards: the last one holding any is the durak."},
+    "plots": {"name": "Plots & Sprouts", "emoji": "🏡", "seats": 6, "min": 2,
+              "about": "Buy plots, grow sprouts on them, collect rent and trade. Two to six players, or you against the computer."},
 }
+BOT_GAMES = {"durak": durak, "plots": plots}          # games the computer can play too: these modules work the same way
+HANDS = ("holdem", "durak", "plots")  # each player's own phone, one seat each, started by a tap (not when it's full)
+BOT_S = 1                   # how long the computer "thinks" before a move, times the game's own pace
 CARDS_MODES = {"all": "Everyone", "adults": "Grown-ups only (not anyone's child in Family)", "off": "Off"}
 WAIT_S = 45                 # a player who hasn't moved for this long can be folded for by whoever set up the table
 MODES = {"teams": "Teams: Red and Yellow against Blue and Green", "ffa": "Free-for-all: points for every piece taken"}
@@ -34,7 +44,7 @@ def _now():
 
 
 def _seat_names(game):
-    if game == "holdem":
+    if game in HANDS:
         return [f"Seat {i + 1}" for i in range(GAMES[game]["seats"])]
     return [s["name"] for s in chess.seats(game)]
 
@@ -57,8 +67,8 @@ def can_play_cards(user_id):
     return True
 
 
-def create(game, mode, user_id, sit=None):
-    """A new table. sit: a seat number to take, or "all" (one device, everyone takes turns)."""
+def create(game, mode, user_id, sit=None, bots=0):
+    """A new table. sit: a seat number to take, or "all" (one device, everyone takes turns). bots: computer players."""
     if game not in GAMES:
         raise ValueError("No such game.")
     if game == "holdem":
@@ -66,6 +76,9 @@ def create(game, mode, user_id, sit=None):
             raise ValueError("Card games are off here." if cards_mode() == "off" else "Card games here are for grown-ups.")
         st, sit = {"street": "lobby"}, (None if sit == "all" else sit)
         mode = "chips"
+    elif game in BOT_GAMES:
+        st = {"street": "lobby", "bots": max(0, min(int(bots or 0), GAMES[game]["seats"] - 1)), "mode": mode if mode in BOT_GAMES[game].MODES else next(iter(BOT_GAMES[game].MODES))}
+        sit = 0                                       # (whoever sets it up plays)
     else:
         st = chess.new(game, mode)
     conn = farm_db.get_conn()
@@ -129,15 +142,15 @@ def take_seat(tid, seat, user_id):
         if conn.execute("SELECT 1 FROM game_seats WHERE table_id = ? AND seat = ?", (tid, seat)).fetchone():
             conn.close()
             raise ValueError("Someone is already sitting there.")
-        if t["game"] == "holdem":
+        if t["game"] in HANDS:
             if conn.execute("SELECT 1 FROM game_seats WHERE table_id = ? AND grower_id = ?", (tid, user_id)).fetchone():
                 conn.close()
                 raise ValueError("One seat each: your cards are yours.")
-            if not can_play_cards(user_id):
+            if t["game"] == "holdem" and not can_play_cards(user_id):
                 conn.close()
                 raise ValueError("Card games here are for grown-ups.")
         conn.execute("INSERT INTO game_seats (table_id, seat, grower_id, joined_at) VALUES (?, ?, ?, ?)", (tid, seat, user_id, _now()))
-        full = t["game"] != "holdem" and conn.execute("SELECT COUNT(*) FROM game_seats WHERE table_id = ?", (tid,)).fetchone()[0] >= t["seats"]
+        full = t["game"] not in HANDS and conn.execute("SELECT COUNT(*) FROM game_seats WHERE table_id = ?", (tid,)).fetchone()[0] >= t["seats"]
         _bump(conn, tid, status="playing" if full else None)
         conn.commit()
         conn.close()
@@ -178,8 +191,10 @@ def start(tid, user_id):
     """Cards: deal the first hand, once at least two are sitting (any of them, or whoever set up the table)."""
     with _lock:
         t = get(tid)
-        if not t or t["game"] != "holdem" or t["status"] != "waiting":
+        if not t or t["game"] not in HANDS or t["status"] != "waiting":
             raise ValueError("That game has already started.")
+        if t["game"] in BOT_GAMES:
+            return _start_bots(t, user_id)
         if len(t["seat_rows"]) < GAMES["holdem"]["min"]:
             raise ValueError("Wait for at least one more player.")
         if t["created_by"] != user_id and not my_seats(t, user_id):
@@ -190,6 +205,131 @@ def start(tid, user_id):
         conn.commit()
         conn.close()
         return get(tid)
+
+
+# ---------------------------------------------------------------- games the computer can play too (durak.py, plots.py)
+def _start_bots(t, user_id):
+    if user_id not in [r["grower_id"] for r in t["seat_rows"]]:
+        raise ValueError("Only a player can start it.")
+    taken = [r["seat"] for r in t["seat_rows"]]
+    free = [s for s in range(t["seats"]) if s not in taken]
+    n = min(len(free), t["state"].get("bots", 0))
+    if len(taken) + n < 2:
+        n = 1                                         # (nobody else came: the computer plays)
+    st = BOT_GAMES[t["game"]].new(taken, {s: k for k, s in enumerate(free[:n])}, t["mode"])
+    conn = farm_db.get_conn()
+    _bump(conn, t["id"], st, status="playing")
+    conn.commit()
+    conn.close()
+    return get(t["id"])
+
+
+def _save_bots(t, st):
+    conn = farm_db.get_conn()
+    _bump(conn, t["id"], st, status="over" if st["over"] else None, ended=st["over"])
+    if st["over"]:
+        res = BOT_GAMES[t["game"]].results(st)
+        for row in t["seat_rows"]:
+            conn.execute("UPDATE game_seats SET result = ? WHERE table_id = ? AND seat = ?", (res[row["seat"]], t["id"], row["seat"]))
+    conn.commit()
+    conn.close()
+    return get(t["id"])
+
+
+def set_bots(tid, user_id, n):
+    """How many computer players join when the game starts (any player at the table)."""
+    with _lock:
+        t = get(tid)
+        if not t or t["game"] not in BOT_GAMES or t["status"] != "waiting" or not my_seats(t, user_id):
+            raise ValueError("Only a player can do that, before the game starts.")
+        st = dict(t["state"], bots=max(0, min(int(n), t["seats"] - len(t["seat_rows"]))))
+        conn = farm_db.get_conn()
+        _bump(conn, tid, st)
+        conn.commit()
+        conn.close()
+
+
+def again(tid, user_id):
+    """Another game with the same rules and as many computer players: a new table with whoever asked sitting at it. The
+    others see it on the old one and sit down. One hero alone: it starts at once. Returns the new table's id."""
+    t = get(tid)
+    if not t or t["game"] not in BOT_GAMES or t["status"] != "over" or not my_seats(t, user_id):
+        raise ValueError("Finish this game first.")
+    then = get(t["state"].get("next") or 0)
+    if then:
+        return then["id"]
+    bots = sum(1 for p in t["state"]["players"] if p["bot"] is not None and not p["left"])
+    new = create(t["game"], t["mode"], user_id, bots=bots)
+    if len(t["seat_rows"]) == 1:
+        start(new, user_id)
+    with _lock:
+        conn = farm_db.get_conn()
+        _bump(conn, tid, dict(t["state"], next=new))
+        conn.commit()
+        conn.close()
+    return new
+
+
+def tick(t):
+    """The computer players' moves, one at a time and at a pace people can follow: made when a phone at the table asks
+    what's new (so a game nobody looks at stands still). Returns the table as it is now."""
+    def due(x):
+        st = x["state"]
+        if x["game"] not in BOT_GAMES or x["status"] != "playing":
+            return None
+        game = BOT_GAMES[x["game"]]
+        alone = not game.heroes_in(st)                # (every hero is out already: it goes on faster)
+        if time.time() - st["ts"] < game.PACE * (BOT_S / 3 if alone else BOT_S):
+            return None
+        st = game.bot_step(st)
+        for _ in range(game.FAST if alone else 0):
+            st = game.bot_step(st) or st if st and not st["over"] else st
+        return st
+    if not due(t):
+        return t
+    with _lock:
+        t = get(t["id"])                              # (another phone may have asked a moment ago)
+        st = due(t) if t else None
+        return _save_bots(t, st) if st else t
+
+
+def _act_bots(t, user_id, action, data):
+    st, mine, game = t["state"], my_seats(t, user_id), BOT_GAMES[t["game"]]
+    if not mine:
+        raise ValueError("You aren't playing in this game.")
+    me = next(p for p in st["players"] if p["seat"] == mine[0])
+    if action == "play_for":                          # someone walked away: the computer makes this one move for them
+        waited = time.time() - st["ts"]
+        if waited < WAIT_S:
+            raise ValueError(f"Give them {int(WAIT_S - waited) + 1} more seconds.")
+        for seat in [s for s in game.waiting(st) if s != mine[0]]:
+            st = game.bot_step(st, seat) or st
+        return st
+    if me["bot"] is not None:
+        raise ValueError("You left this game.")
+    if action == "leave":
+        st = game.leave(st, mine[0])
+        if not any(p["bot"] is None for p in st["players"]):                       # nobody left to watch: play it out
+            while not st["over"]:
+                st = game.bot_step(st)
+        return st
+    return game.play(st, mine[0], action, data)
+
+
+def _view_bots(t, user_id):
+    game = BOT_GAMES[t["game"]]
+    st, mine = t["state"], my_seats(t, user_id)
+    seats = [{"seat": r["seat"], "who": r["name"], "hero": r["grower_id"], "result": r["result"],
+              "appearance": json.loads(r["appearance"]) if r["appearance"] else None} for r in t["seat_rows"]]
+    for p in st.get("players", []):
+        if p["bot"] is not None and not p["left"]:
+            name, emoji = durak.BOTS[p["bot"]]
+            seats.append({"seat": p["seat"], "who": name, "emoji": emoji, "bot": True, "hero": None, "result": None, "appearance": None})
+    out = {"id": t["id"], "game": t["game"], "mode": t["mode"], "status": t["status"], "version": t["version"], "seats": seats, "mine": mine,
+           "creator": t["created_by"] == user_id, "wait_s": WAIT_S, "max": t["seats"], "bots": st.get("bots", 0), "table": None}
+    if t["status"] != "waiting":
+        out["table"] = game.private(st, mine[0]) if mine else game.public(st)
+    return out
 
 
 def _act_cards(t, user_id, action, data, is_admin=False):
@@ -230,6 +370,8 @@ def act(tid, user_id, action, data, is_admin=False):
             raise ValueError("The game isn't on." if t["status"] == "waiting" else "The game is over.")
         mine = my_seats(t, user_id)
         st = t["state"]
+        if t["game"] in BOT_GAMES:
+            return _save_bots(t, _act_bots(t, user_id, action, data if isinstance(data, dict) else {}))
         if t["game"] == "holdem":
             st = _act_cards(t, user_id, action, data, is_admin)
             conn = farm_db.get_conn()
@@ -294,12 +436,15 @@ def _results(conn, t, st):
 
 
 def lobby(user_id=None):
-    """Tables waiting for players, games being played, and the latest results."""
+    """The user's own games to go on with (kept for as long as it takes), tables waiting for players, the others' games
+    being played (of the last week), and the latest results."""
     tidy()
     conn = farm_db.get_conn()
-    rows = conn.execute("SELECT * FROM game_tables WHERE status != 'over' OR ended_at >= ? ORDER BY status = 'over', updated_at DESC LIMIT 40",
-                        ((datetime.now() - timedelta(days=7)).isoformat(timespec="seconds"),)).fetchall()
-    out = {"waiting": [], "playing": [], "over": []}
+    week = (datetime.now() - timedelta(days=7)).isoformat(timespec="seconds")
+    rows = conn.execute("SELECT * FROM game_tables t WHERE status = 'waiting' OR updated_at >= ? "
+                        "OR (status = 'playing' AND EXISTS (SELECT 1 FROM game_seats s WHERE s.table_id = t.id AND s.grower_id = ?)) "
+                        "ORDER BY status = 'over', updated_at DESC LIMIT 80", (week, user_id)).fetchall()
+    out = {"mine": [], "waiting": [], "playing": [], "over": []}
     for r in rows:
         seats = conn.execute("SELECT s.seat, s.grower_id, s.result, g.name FROM game_seats s JOIN growers g ON g.id = s.grower_id "
                              "WHERE s.table_id = ? ORDER BY s.seat", (r["id"],)).fetchall()
@@ -308,14 +453,20 @@ def lobby(user_id=None):
         if r["game"] == "holdem":
             st = {"moves": st.get("hand_no", 0), "turn": st["players"][st["turn"]]["seat"] if st.get("turn") is not None else None,
                   "result": {"winners": [st["winner"]], "how": "the last one with chips", "draw": False} if st.get("winner") is not None else None}
+        bots, turns = {}, None
+        if r["game"] in BOT_GAMES:
+            bots = {p["seat"]: "🤖 " + durak.BOTS[p["bot"]][0] for p in st.get("players", []) if p["bot"] is not None and not p["left"]}
+            turns = BOT_GAMES[r["game"]].waiting(st) if "players" in st else []
+            who = {**bots, **{s["seat"]: s["name"] for s in seats}}
+            st = {"moves": st.get("round", 0), "turn": None, "result": {"how": BOT_GAMES[r["game"]].summary(st, who), "draw": False} if st.get("over") else None}
         item = {"id": r["id"], "game": r["game"], "info": GAMES[r["game"]], "mode": r["mode"], "status": r["status"],
-                "seats": [{"seat": i, "color": names[i], "who": next((s["name"] for s in seats if s["seat"] == i), None),
+                "seats": [{"seat": i, "color": names[i], "who": next((s["name"] for s in seats if s["seat"] == i), bots.get(i)),
                            "result": next((s["result"] for s in seats if s["seat"] == i), None)} for i in range(r["seats"])
-                          if r["game"] != "holdem" or any(s["seat"] == i for s in seats)],
+                          if r["game"] not in HANDS or i in bots or any(s["seat"] == i for s in seats)],
                 "moves": st.get("moves", 0), "updated": r["updated_at"], "result": st.get("result"),
                 "mine": any(s["grower_id"] == user_id for s in seats),
-                "my_turn": r["status"] == "playing" and any(s["grower_id"] == user_id and s["seat"] == st["turn"] for s in seats)}
-        out[r["status"]].append(item)
+                "my_turn": r["status"] == "playing" and any(s["grower_id"] == user_id and (s["seat"] in turns if turns is not None else s["seat"] == st["turn"]) for s in seats)}
+        out["mine" if item["mine"] and r["status"] == "playing" else r["status"]].append(item)
     conn.close()
     out["over"] = out["over"][:10]
     return out
@@ -364,6 +515,8 @@ def view(t, user_id, screen=False):
     Cards: a player's own two cards only; the table screen (screen=True) never gets anyone's."""
     if t["game"] == "holdem":
         return _view_cards(t, user_id, screen)
+    if t["game"] in BOT_GAMES:
+        return _view_bots(t, user_id)
     st = t["state"]
     names = _seat_names(t["game"])
     mine = my_seats(t, user_id)

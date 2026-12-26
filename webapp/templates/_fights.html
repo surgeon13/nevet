@@ -34,10 +34,10 @@
     </tr>
     {% endfor %}
   </table></div>
-  <p class="muted fx-note">Every mud bout, football match{% if not viewer %}, chess game and Hold'em table{% endif %} where {{ 'you' if is_me else 'they' }} met another hero.
+  <p class="muted fx-note">Every mud bout, football match{% if not viewer %}, chess game, card game and board game{% endif %} where {{ 'you' if is_me else 'they' }} met another hero.
     Ratio = wins for each loss. <a href="{{ url_for('stats') }}#fights">Everyone's record</a></p>
   {% else %}
-  <p class="muted">No fights yet. Wrestle in the mud at the farm's Campfire dance, play football in the Play park{% if not viewer %}, or sit down for chess or Hold'em in <a href="{{ url_for('games_page') }}">Games</a>{% endif %}.</p>
+  <p class="muted">No fights yet. Wrestle in the mud at the farm's Campfire dance, play football in the Play park{% if not viewer %}, or sit down for chess or cards in <a href="{{ url_for('games_page') }}">Games</a>{% endif %}.</p>
   {% endif %}
 </section>
 {% endmacro %}
@@ -45,7 +45,7 @@
 {% macro fight_everyone(board, grid, when) %}
 <h3 class="lb-section" id="fights">🥊 Fights: everyone's record</h3>
 {% if board %}
-<p class="muted" style="margin-top: 0;">Every time two heroes meet ({{ 'mud bouts and football' if viewer else 'mud bouts, football, chess and Hold\'em' }}), one beats the other or it's a draw.
+<p class="muted" style="margin-top: 0;">Every time two heroes meet ({{ 'mud bouts and football' if viewer else 'mud bouts, football, chess and cards' }}), one beats the other or it's a draw.
   Ratio = wins for each loss; best ratio first · {{ when }}.</p>
 <div class="board-wrap"><table class="history-table board-table fx-table fx-board">
   <tr><th>#</th><th>Hero</th><th>Ratio</th><th>Fights</th><th>Won–lost–drawn</th><th></th><th>Won</th><th>Opponents</th></tr>

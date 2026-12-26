@@ -91,7 +91,7 @@
   <div class="nu-tile"><span class="nu-ic">🎵</span><b>{{ f.songs_played }}</b><small>songs played at the party · {{ f.songs_added }} added</small></div>
   <div class="nu-tile"><span class="nu-ic">🎹</span><b>{{ f.patterns }}</b><small>synth patterns saved · {{ f.patterns_shared }} shared</small></div>
   <div class="nu-tile"><span class="nu-ic">♟️</span><b>{{ f.chess }}</b><small>chess games finished</small></div>
-  <div class="nu-tile"><span class="nu-ic">🃏</span><b>{{ f.holdem }}</b><small>Hold'em tables · {{ f.players }} player{{ 's' if f.players != 1 }} at the tables</small></div>
+  <div class="nu-tile"><span class="nu-ic">🃏</span><b>{{ f.holdem }}</b><small>Hold'em tables · {{ f.durak }} of Durak · {{ f.plots }} of Plots &amp; Sprouts · {{ f.players }} player{{ 's' if f.players != 1 }} at the tables</small></div>
   <div class="nu-tile"><span class="nu-ic">🥊</span><b>{{ fx.fights }}</b><small>fights between heroes{% if fx.draws %} · {{ fx.draws }} draw{{ 's' if fx.draws != 1 }}{% endif %}{% if fx.pair %} · most: {{ fx.pair.names | join(' & ') }} ({{ fx.pair.n }}){% endif %} · <a href="{{ url_for('stats') }}#fights">records</a></small></div>
   <div class="nu-tile"><span class="nu-ic">🚀</span><b>{{ s.space_trips }}</b><small>trips into space</small></div>
   <div class="nu-tile"><span class="nu-ic">📣</span><b>{{ s.herald_taps }}</b><small>taps on event announcements (the bar over the brain, the golden unicorn)</small></div>

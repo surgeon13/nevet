@@ -1,0 +1,52 @@
+/* Plots & Sprouts (plots.html): the walk round the farm, what you may do, the players and their plots */
+.ps { max-width: 760px; margin: 0 auto; }
+.ps-board { position: relative; display: grid; grid-template: repeat(9, 1fr) / repeat(9, 1fr); gap: 2px; aspect-ratio: 1; margin: 8px -6px; padding: 5px; border-radius: 20px;
+  background: #cfe3b8; border: 5px solid #7a5233; }
+.ps-sq { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 6px;
+  background: #fbf8ec; color: #26331f; font: inherit; font-size: 17px; line-height: 1; cursor: pointer; overflow: hidden; }
+.ps-sq.plain { background: #e6f0d6; } .ps-sq.corner { background: #dcebc6; font-size: 23px; } .ps-sq.mud { background: #c9a783; }
+.ps-band { position: absolute; left: 0; right: 0; top: 0; height: 24%; display: flex; align-items: center; justify-content: center; color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; font-size: 8px; }
+.ps-sq .em { margin-top: 22%; } .ps-sq.plain .em, .ps-sq.corner .em { margin-top: 0; }
+.ps-sq .nm { display: none; }
+.ps-own { position: absolute; inset: auto 0 0; height: 5px; }
+.ps-sq.lent .em { opacity: .35; } .ps-sq.lent::after { content: '⏸'; position: absolute; font-size: 11px; bottom: 6px; right: 2px; }
+.ps-sq.here { box-shadow: 0 0 0 2px #e69138 inset; }
+.ps-sq:focus-visible { outline: 3px solid #1a73e8; z-index: 3; }
+.ps-mid { grid-area: 2 / 2 / 9 / 9; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px; border-radius: 14px; text-align: center; color: #26331f;
+  background: radial-gradient(circle at 50% 35%, #f2f8e4, #b9d79b); }
+.ps-mid h3 { margin: 0; font-size: 19px; color: #2f6a3a; } .ps-mid .round { font-size: 13px; font-weight: 700; color: #4b6340; }
+.ps-dice { display: flex; gap: 10px; }
+.ps-die { width: 44px; height: 44px; border-radius: 10px; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,.25); display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 7px; }
+.ps-die i { width: 8px; height: 8px; margin: auto; border-radius: 50%; background: #2f6a3a; }
+.ps-news { max-width: 100%; padding: 8px 10px; border-radius: 12px; background: #fff8e0; border: 1px solid #e3cf8a; font-size: 14px; font-weight: 600; }
+.ps-last { font-size: 14px; font-weight: 600; min-height: 2.4em; display: grid; place-items: center; }
+.ps-tok { position: absolute; z-index: 4; width: 21px; height: 21px; margin: -11px 0 0 -11px; display: grid; place-items: center; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5);
+  color: #fff; font-size: 11px; font-weight: 800; pointer-events: none; }
+.ps-tok.on { width: 27px; height: 27px; margin: -14px 0 0 -14px; font-size: 14px; z-index: 5; }
+.ps-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; min-height: 56px; }
+.ps-acts .hd-act { flex: 1 1 120px; min-height: 54px; font-size: 17px; padding: 6px 10px; }
+.ps-acts .hd-act.second { background: var(--bg-card); color: var(--text); border: 2px solid var(--border); }
+.ps-acts .note { flex: 1 1 100%; margin: 0; font-weight: 600; }
+.ps-players { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; }
+.ps-p { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 4px 8px; padding: 7px 10px; border-radius: 14px; background: var(--bg-card); border: 2px solid var(--border); }
+.ps-p.on { border-color: #e69138; box-shadow: 0 0 0 1px #e69138 inset; } .ps-p.gone { opacity: .5; }
+.ps-dot { width: 16px; height: 16px; border-radius: 50%; }
+.ps-p b { display: block; } .ps-p small { color: var(--text-dim); } .ps-cash { font-weight: 800; font-size: 17px; white-space: nowrap; text-align: right; }
+.ps-chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
+.ps-chip { min-width: 34px; min-height: 34px; padding: 3px 5px 5px; border: 0; border-bottom: 5px solid; border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; font-size: 15px; cursor: pointer; }
+.ps-chip.lent { opacity: .45; } .ps-chip.can { box-shadow: 0 0 0 2px var(--accent); } .ps-chip[aria-pressed=true] { box-shadow: 0 0 0 3px #e69138; }
+.ps-chip sub { font-size: 10px; font-weight: 800; }
+.ps-sheet { width: min(440px, calc(100vw - 24px)); max-height: 86vh; overflow: auto; padding: 16px; border: 0; border-radius: 20px; background: var(--bg-card); color: var(--text); box-shadow: 0 10px 40px rgba(0,0,0,.4); }
+.ps-sheet::backdrop { background: rgba(0,0,0,.45); }
+.ps-sheet h3 { margin: 0 0 2px; padding: 10px 12px; border-radius: 12px; } .ps-sheet h4 { margin: 12px 0 6px; }
+.ps-sheet table { width: 100%; margin: 8px 0; border-collapse: collapse; } .ps-sheet td { padding: 5px 4px; border-bottom: 1px solid var(--border); } .ps-sheet td:last-child { text-align: right; font-weight: 700; }
+.ps-sheet tr.now td { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.ps-sheet .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .ps-sheet .row .btn { flex: 1; min-height: 48px; }
+.ps-sheet input[type=number] { width: 120px; min-height: 44px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-size: 16px; }
+.ps-deal { padding: 10px 14px; border-radius: 16px; background: var(--bg-card); border: 2px solid #e69138; flex: 1 1 100%; } .ps-deal p { margin: 4px 0; }
+@media (min-width: 700px) {
+  .ps-board { width: min(100%, max(430px, 100vh - 330px)); margin: 8px auto; }
+  .ps-sq { font-size: 22px; } .ps-sq .nm { display: block; margin-top: 3px; padding: 0 2px; font-size: 9.5px; font-weight: 600; line-height: 1.05; text-align: center; }
+  .ps-band { font-size: 11px; } .ps-sq .em { margin-top: 24%; } .ps-tok { width: 28px; height: 28px; margin: -14px 0 0 -14px; font-size: 14px; } .ps-tok.on { width: 34px; height: 34px; margin: -17px 0 0 -17px; }
+}
+@media (prefers-reduced-motion: no-preference) { .ps-tok { transition: left .16s linear, top .16s linear; } .ps-die.new { animation: ps-roll .4s ease-out; } @keyframes ps-roll { from { transform: rotate(-200deg) scale(.6); } } }

@@ -337,6 +337,8 @@ def features(days=30, admin=False):
         "patterns_shared": one("SELECT COUNT(*) FROM synth_presets WHERE shared = 1 AND updated_at >= ?", (since,)),
         "chess": one("SELECT COUNT(*) FROM game_tables WHERE game = 'chess' AND status = 'over' AND ended_at >= ?", (since,)),
         "holdem": one("SELECT COUNT(*) FROM game_tables WHERE game = 'holdem' AND started_at >= ?", (since,)),
+        "plots": one("SELECT COUNT(*) FROM game_tables WHERE game = 'plots' AND started_at >= ?", (since,)),
+        "durak": one("SELECT COUNT(*) FROM game_tables WHERE game = 'durak' AND started_at >= ?", (since,)),
         "players": one("SELECT COUNT(DISTINCT s.grower_id) FROM game_seats s JOIN game_tables t ON t.id = s.table_id "
                        "WHERE t.updated_at >= ?", (since,)),
         "sales": one("SELECT COUNT(*) FROM pos_orders WHERE status = 'paid' AND paid_at >= ?", (since,)),

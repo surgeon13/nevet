@@ -43,10 +43,12 @@ import invites
 import leaderboards
 import viewers
 import plants
+import plots
 import timeline
 import today
 import traffic
 import digest
+import durak
 import cards
 
 BASE_DIR = Path(os.environ.get("CAMERA_BASE_DIR", str(Path.home() / "camera_captures")))
@@ -2442,7 +2444,10 @@ def games_page():
         return redirect(url_for("games_page"))
     if request.method == "POST":
         try:
-            tid = tables.create(request.form.get("game"), request.form.get("mode"), g.user["id"], request.form.get("sit") or None)
+            tid = tables.create(request.form.get("game"), request.form.get("mode"), g.user["id"], request.form.get("sit") or None,
+                                bots=request.form.get("bots", 0, type=int))
+            if request.form.get("game") in tables.BOT_GAMES and request.form.get("bots", type=int):
+                tables.start(tid, g.user["id"])                              # (against the computer: play at once)
         except ValueError as e:
             error = str(e)
         else:
@@ -2452,7 +2457,7 @@ def games_page():
             return redirect(url_for("table_page", tid=tid))
     return render_template("games.html", lobby=tables.lobby(g.user["id"]), games=tables.GAMES, modes=tables.MODES, error=error,
                            record=tables.record(g.user["id"]), cards=tables.can_play_cards(g.user["id"]), cards_mode=tables.cards_mode(),
-                           cards_modes=tables.CARDS_MODES)
+                           cards_modes=tables.CARDS_MODES, durak_modes=durak.MODES, plots_modes=plots.MODES)
 
 
 @app.route("/games/<int:tid>")
@@ -2464,6 +2469,11 @@ def table_page(tid):
         abort(404)
     if t["game"] == "holdem":
         return _cards_page(t, screen=False)
+    if t["game"] in tables.BOT_GAMES:
+        link = kiosk.reachable_root(request.url_root) + url_for("table_page", tid=tid)
+        return render_template(t["game"] + ".html", t=t, view=tables.view(t, g.user["id"]), catalog=heroes.catalog(),
+                               board={"squares": plots.BOARD, "groups": plots.GROUPS, "gate": plots.GATE, "fee": plots.MUD_FEE},
+                               qr_svg=qr.svg(qr.encode(link), quiet=2, scale=4, title="Join this table"))
     return render_template("table.html", t=t, view=tables.view(t, g.user["id"]), info=tables.GAMES[t["game"]],
                            catalog=heroes.catalog(), link=kiosk.reachable_root(request.url_root) + url_for("table_page", tid=tid),
                            qr_svg=qr.svg(qr.encode(kiosk.reachable_root(request.url_root) + url_for("table_page", tid=tid)), quiet=2, scale=4,
@@ -2508,6 +2518,7 @@ def api_table(tid):
         return _json_error("No such game.", 404)
     screen = request.args.get("screen") == "1"
     if request.method == "GET":
+        t = tables.tick(t)
         if request.args.get("v", type=int) == t["version"]:
             return jsonify({"v": t["version"], "same": True})
         return jsonify(tables.view(t, g.user["id"], screen=screen))
@@ -2518,6 +2529,10 @@ def api_table(tid):
             tables.start(tid, g.user["id"])
         elif action == "sit":
             tables.take_seat(tid, int(data.get("seat", -1)), g.user["id"])
+        elif action == "bots":
+            tables.set_bots(tid, g.user["id"], int(data.get("n", 0)))
+        elif action == "again":
+            return jsonify({"ok": True, "go": url_for("table_page", tid=tables.again(tid, g.user["id"]))})
         elif action == "leave" and t["status"] == "waiting":
             tables.leave_seat(tid, int(data.get("seat", -1)), g.user["id"])
         elif action == "cancel":
@@ -2528,7 +2543,7 @@ def api_table(tid):
     except (ValueError, TypeError) as e:
         return _json_error(str(e))
     t = tables.get(tid)
-    if t["status"] == "over" and t["game"] != "holdem" and action in ("move", "resign", "draw"):
+    if t["status"] == "over" and t["game"] not in tables.HANDS and action in ("move", "resign", "draw"):
         logger.info("Game %s over: %s", tid, t["state"]["result"].get("how"))
     return jsonify(tables.view(t, g.user["id"], screen=screen))
 

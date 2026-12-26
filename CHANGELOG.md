@@ -1,5 +1,17 @@
 # Changelog
 
+## Durak, Plots & Sprouts, and games that wait for you
+
+- **Durak** for two to six players, throw-in or passing, each on their own
+  phone.
+- **Plots & Sprouts**: Nevet's own property game. Buy plots round the farm,
+  grow sprouts, collect rent, bid at auctions and trade. A short game of 15
+  rounds, or a full one until one player is left.
+- **Play on your own**: both can be played against one to five computer
+  players, or friends and computer players together.
+- **Continue**: every game is saved after each move, and yours are at the
+  top of Games whenever you come back.
+
 ## Nevet as an app
 
 - **An Android app** with the whole farm inside: the pages and Nevet's own

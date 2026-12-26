@@ -5,10 +5,24 @@
 {% macro seats_line(t) %}{% for s in t.seats %}<span class="gm-seat gm-{{ s.color | lower | replace(' ', '-') }}">{{ s.who or 'free' }}{% if s.result == 'win' %} 🏆{% endif %}</span>{% endfor %}{% endmacro %}
 <div class="page-head">
   <h2>🎲 Games corner</h2>
-  <p class="muted">Play chess with other heroes on this Nevet: each on your own phone, or together on one tablet.
+  <p class="muted">Play chess and cards with other heroes on this Nevet, or Durak and Plots &amp; Sprouts against the computer.
     Games never give XP or powers (those come from the garden): they give wins and trophies.</p>
 </div>
 {% if error %}<p class="hero-error" role="alert">{{ error }}</p>{% endif %}
+{% if lobby.mine %}
+<section class="panel gm-list">
+  <h3 class="panel-title">Continue</h3>
+  <p class="muted">Your games are saved after every move. Come back whenever you like.</p>
+  <ul>
+    {% for t in lobby.mine %}
+    <li><a href="{{ url_for('table_page', tid=t.id) }}"><b>{{ t.info.emoji }} {{ t.info.name }}{% if t.mode == 'ffa' %} · free-for-all{% elif t.mode == 'teams' %} · teams{% elif t.mode == 'pass' %} · passing{% endif %}</b>
+      {% if t.my_turn %}<span class="gm-badge">Your turn!</span>{% endif %}
+      <small>{{ seats_line(t) }} · {{ 'move' if t.game in ('chess', 'chess4') else 'round' }} {{ t.moves }} · last played {{ t.updated[:16] | replace('T', ' ') }}</small>
+      <span class="gm-go">Continue ›</span></a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 
 <div class="gm-new">
   <form method="post" class="panel gm-card">
@@ -30,6 +44,32 @@
     <div class="gm-buttons">
       {% for c in ['Red', 'Blue', 'Yellow', 'Green'] %}<button class="btn btn-primary gm-{{ c | lower }}-btn" name="sit" value="{{ loop.index0 }}">I'm {{ c }}</button>{% endfor %}
       <button class="btn btn-ghost" name="sit" value="all" title="Everyone takes turns on this device">All of us, one device</button>
+    </div>
+  </form>
+  <form method="post" class="panel gm-card">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="game" value="durak">
+    <h3><span aria-hidden="true">🤡</span> Durak</h3>
+    <p class="muted">Two to six players. Get rid of your cards: the last one holding any is the durak (the fool).</p>
+    <div class="gm-modes">
+      {% for id, label in durak_modes.items() %}<label><input type="radio" name="mode" value="{{ id }}" {% if loop.first %}checked{% endif %}> {{ label }}</label>{% endfor %}
+    </div>
+    <div class="gm-buttons"><button class="btn btn-primary">Set up a table for friends</button></div>
+    <p class="muted" id="dk-solo">On your own? Play now against the computer, with this many players:</p>
+    <div class="gm-buttons" role="group" aria-labelledby="dk-solo">
+      {% for n in range(1, 6) %}<button class="btn btn-ghost" name="bots" value="{{ n }}" aria-label="Against {{ n }} computer player{{ 's' if n > 1 }}">🤖 {{ n }}</button>{% endfor %}
+    </div>
+  </form>
+  <form method="post" class="panel gm-card">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="game" value="plots">
+    <h3><span aria-hidden="true">🏡</span> Plots &amp; Sprouts</h3>
+    <p class="muted">Nevet's own property game. Buy plots round the farm, grow sprouts on them, collect rent and trade. Two to six players, with pretend seeds.</p>
+    <div class="gm-modes">
+      {% for id, label in plots_modes.items() %}<label><input type="radio" name="mode" value="{{ id }}" {% if loop.first %}checked{% endif %}> {{ label }}</label>{% endfor %}
+    </div>
+    <div class="gm-buttons"><button class="btn btn-primary">Set up a table for friends</button></div>
+    <p class="muted" id="ps-solo">On your own? Play now against the computer, with this many players:</p>
+    <div class="gm-buttons" role="group" aria-labelledby="ps-solo">
+      {% for n in range(1, 6) %}<button class="btn btn-ghost" name="bots" value="{{ n }}" aria-label="Against {{ n }} computer player{{ 's' if n > 1 }}">🤖 {{ n }}</button>{% endfor %}
     </div>
   </form>
   {% if cards %}
@@ -59,10 +99,9 @@
   <h3 class="panel-title">Playing now</h3>
   <ul>
     {% for t in lobby.playing %}
-    <li><a href="{{ url_for('table_page', tid=t.id) }}"><b>{{ t.info.emoji }} {{ t.info.name }}{% if t.mode == 'ffa' %} · free-for-all{% elif t.mode == 'teams' %} · teams{% endif %}</b>
-      {% if t.my_turn %}<span class="gm-badge">Your turn!</span>{% endif %}
-      <small>{{ seats_line(t) }} · move {{ t.moves }}</small>
-      <span class="gm-go">{{ 'Play ›' if t.mine else 'Watch ›' }}</span></a></li>
+    <li><a href="{{ url_for('table_page', tid=t.id) }}"><b>{{ t.info.emoji }} {{ t.info.name }}{% if t.mode == 'ffa' %} · free-for-all{% elif t.mode == 'teams' %} · teams{% elif t.mode == 'pass' %} · passing{% endif %}</b>
+      <small>{{ seats_line(t) }} · {{ 'move' if t.game in ('chess', 'chess4') else 'round' }} {{ t.moves }}</small>
+      <span class="gm-go">Watch ›</span></a></li>
     {% endfor %}
   </ul>
 </section>
@@ -73,7 +112,7 @@
   <h3 class="panel-title">Waiting for players</h3>
   <ul>
     {% for t in lobby.waiting %}
-    <li><a href="{{ url_for('table_page', tid=t.id) }}"><b>{{ t.info.emoji }} {{ t.info.name }}{% if t.mode == 'ffa' %} · free-for-all{% elif t.mode == 'teams' %} · teams{% endif %}</b>
+    <li><a href="{{ url_for('table_page', tid=t.id) }}"><b>{{ t.info.emoji }} {{ t.info.name }}{% if t.mode == 'ffa' %} · free-for-all{% elif t.mode == 'teams' %} · teams{% elif t.mode == 'pass' %} · passing{% endif %}</b>
       <small>{{ seats_line(t) }}</small><span class="gm-go">{{ 'Open ›' if t.mine else 'Join ›' }}</span></a></li>
     {% endfor %}
   </ul>

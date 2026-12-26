@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Nevet — Durak{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf_token() }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='chess.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='pos.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='cards.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='durak.css') }}">{% endblock %}
+{% block fab %}{% endblock %}
+{% block content %}
+<div class="dk" id="dk" data-api="{{ url_for('api_table', tid=t.id) }}">
+  <div class="hd-head">
+    <a class="btn btn-ghost btn-small" href="{{ url_for('games_page') }}">‹ Games</a>
+    <h2>🤡 Durak <small>{{ 'passing' if t.mode == 'pass' else 'throw-in' }}</small></h2>
+    <button type="button" class="btn btn-ghost btn-small" id="dk-help-btn" aria-expanded="false" aria-controls="dk-help">? Rules</button>
+  </div>
+  <div class="panel dk-help" id="dk-help" hidden>
+    <ul>
+      <li>Get rid of your cards. The last one still holding any is the <b>durak</b> (the fool).</li>
+      <li><b>⚔️ Attack</b> with any card. <b>🛡 Beat</b> it with a higher card of the same suit, or with a <b>trump</b> (the suit shown under the pack).</li>
+      <li>Everyone but the defender may add cards of the <b>ranks already on the table</b>: six at most, and never more than the defender can answer.</li>
+      <li>All beaten: the cards are gone and the defender attacks. Can't beat them: <b>take</b> them all and miss your attack.</li>
+      <li>After each round everyone draws up to six cards while the pack lasts.</li>
+      {% if t.mode == 'pass' %}<li><b>↪ Passing:</b> before beating anything, add a card of the same rank and the next player has to defend instead.</li>{% endif %}
+    </ul>
+  </div>
+  <p class="hd-status" id="dk-status" role="status" aria-live="polite"></p>
+  <div id="dk-body"></div>
+  <div class="hd-join" id="dk-join" hidden>
+    <div class="cg-qr">{{ qr_svg | safe }}</div>
+    <p>Friends scan this (or open <b>Games</b>) on their own phone and tap <b>Sit here</b>. Everyone sees only their own cards.</p>
+  </div>
+  <div class="pos-toast" id="dk-toast" hidden role="status"></div>
+</div>
+<script>window.NEVET_TABLE = {{ view | tojson }}; window.NEVET_CATALOG = {{ catalog | tojson }};</script>
+<script src="{{ url_for('static', filename='js/three.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/nevet3d.js') }}"></script>
+<script src="{{ url_for('static', filename='js/hero3d.js') }}"></script>
+<script src="{{ url_for('static', filename='js/durak.js') }}"></script>
+{% endblock %}

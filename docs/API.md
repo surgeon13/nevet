@@ -261,6 +261,15 @@ admins: `action=cards_mode`, `cards_mode` = `all` / `adults` / `off`). On `/api/
 table screen's view. A player's view adds `hand`, `hint` and `options` (`check`, `call`, `min_to`, `max_to`); the
 cards of others appear only under `shown` at the showdown.
 
+Durak (`durak.py`) and Plots & Sprouts (`plots.py`): POST `/games` with `game=durak` (`mode` = `throw` / `pass`) or
+`game=plots` (`mode` = `short` / `full`), and `bots` = 1-5 to start at once against the computer. Both: `{"action":
+"bots", "n"}` (before the start), `"start"`, `"leave"` (the computer takes over), `"play_for"` (one move for someone away
+45 s), `"again"` → `{"go"}`. A GET also makes the computer's next move when it's due. Durak: `{"action": "card", "card",
+"on"?}`, `{"action": "pass", "card"}`, `"take"`, `"done"`; only your own view has `hand` and `options`. Plots & Sprouts:
+`"roll"`, `"fee"`, `"boots"`, `"buy"`, `"auction"`, `{"action": "bid", "amount"}`, `"pass"`, `"settle"`, `"giveup"`,
+`"end"`, `{"action": "grow" | "cut" | "lend" | "back", "plot"}`, `{"action": "trade", "to": <seat>, "give", "get", "pay",
+"ask"}`, `"accept"`, `"decline"`, `"withdraw"`; `options.can` and `options.plots` say what's allowed now.
+
 ### The party synth's patterns (`synth.py`)
 
 | Method | Path | Does |

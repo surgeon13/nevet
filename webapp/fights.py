@@ -6,7 +6,8 @@ hero_fights: the kind of game, which match or table, when it ended, the two hero
 - The mud arena (games.py): the bout's winner beat each of the others; of the others, more points
   beat fewer, and the same points is a draw.
 - Football: everyone in the winning team beat everyone in the losing team (teammates don't fight).
-- The games corner (tables.py): chess, chess for four and Texas Hold'em. A winner beat each loser,
+- The games corner (tables.py): chess, chess for four, Texas Hold'em, Durak (everyone who got rid of
+  their cards beat the durak) and Plots & Sprouts; the computer's players don't count. A winner beat each loser,
   a drawn game is a draw between them all, teammates (chess for four in teams) don't count, and a
   hero playing several seats on one tablet doesn't fight themselves.
 
@@ -33,6 +34,8 @@ KINDS = {
     "chess": {"emoji": "♟️", "name": "Chess"},
     "chess4": {"emoji": "♞", "name": "Chess for four"},
     "holdem": {"emoji": "🃏", "name": "Hold'em"},
+    "durak": {"emoji": "🤡", "name": "Durak"},
+    "plots": {"emoji": "🏡", "name": "Plots & Sprouts"},
 }
 PUBLIC = ("arena", "football")      # what guests may see (the games corner is members only)
 GRID_MAX = 12                       # the head-to-head grid shows the heroes with the most fights, up to this many
