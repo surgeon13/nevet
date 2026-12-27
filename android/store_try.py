@@ -64,10 +64,15 @@ def main():
     adb("shell", "pm", "grant", "org.fdroid.fdroid", "android.permission.POST_NOTIFICATIONS")
     adb("shell", "appops", "set", "org.fdroid.fdroid", "REQUEST_INSTALL_PACKAGES", "allow")
     adb("shell", "monkey", "-p", "org.fdroid.fdroid", "1")
-    time.sleep(15)
+    for _ in range(60):                               # (its first look at its own repositories)
+        if any(x == "New apps" for x, _b in screen()):
+            break
+        time.sleep(2)
+    time.sleep(3)
     shot("1-open")
     adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", f"'{link.replace('http://', 'fdroidrepo://')}'", "org.fdroid.fdroid")
-    time.sleep(8)
+    time.sleep(10)
+    print("after the link:", [x for x, _ in screen() if x])
     shot("2-link")
     tap("add repo.*|add|add new repo.*|add repository")
     time.sleep(8)
