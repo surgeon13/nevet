@@ -45,8 +45,17 @@ object Updater {
         return if (Build.VERSION.SDK_INT >= 28) p.longVersionCode else p.versionCode.toLong()
     }
 
+    /** Installed by F-Droid or an app like it? Then the app's updates come from there. */
+    fun store(c: Context): Boolean {
+        val by = try {
+            if (Build.VERSION.SDK_INT >= 30) c.packageManager.getInstallSourceInfo(c.packageName).installingPackageName
+            else @Suppress("DEPRECATION") c.packageManager.getInstallerPackageName(c.packageName)
+        } catch (e: Exception) { null } ?: return false
+        return by.contains("fdroid") || by.contains("droidify")
+    }
+
     /** A newer build we've heard of. */
-    fun known(c: Context) = Nevet.prefs(c).getLong("app_new", 0) > mine(c)
+    fun known(c: Context) = !store(c) && Nevet.prefs(c).getLong("app_new", 0) > mine(c)
 
     /** Has the phone's owner let this app install updates? */
     fun allowed(c: Context) = Build.VERSION.SDK_INT < 26 || c.packageManager.canRequestPackageInstalls()
@@ -137,7 +146,7 @@ object Updater {
     // ------------------------------------------------ by itself, twice a day
     fun plan(c: Context) {
         val jobs = c.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
-        if (!Nevet.updates(c)) { jobs.cancel(JOB); return }
+        if (!Nevet.updates(c) || store(c)) { jobs.cancel(JOB); return }
         if (jobs.allPendingJobs.any { it.id == JOB }) return
         jobs.schedule(JobInfo.Builder(JOB, ComponentName(c, UpdateJob::class.java))
             .setPeriodic(12 * 3600_000L).setPersisted(true)

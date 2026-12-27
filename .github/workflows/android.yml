@@ -11,6 +11,8 @@ on:
 
 permissions:
   contents: write          # to publish the release
+  pages: write             # and Nevet's own F-Droid repository, on GitHub Pages
+  id-token: write
 
 concurrency:
   group: android-${{ github.ref }}
@@ -20,6 +22,8 @@ jobs:
   app:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      store: ${{ steps.store.outputs.made }}
     env:
       TAG: ${{ github.ref == 'refs/heads/main' && 'android' || 'android-test' }}
       GH_TOKEN: ${{ github.token }}
@@ -124,3 +128,36 @@ jobs:
           gh release upload "$TAG" out/nevet.apk --clobber
           gh release upload "$TAG" out/nevet-app.json --clobber      # (the apps look here for a newer build: after the APK)
           if [ "$TAG" = android ]; then gh release edit "$TAG" --title "Nevet for Android $V" --notes-file notes.md; fi
+      # Nevet's own F-Droid repository (android/store.py): only with the private key, which signs its list of apps
+      - name: Make the F-Droid repository
+        id: store
+        if: env.SIGNED == 'yes' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          KEYSTORE_BASE64: ${{ secrets.NEVET_KEYSTORE_BASE64 }}
+          NEVET_KEYSTORE_PASSWORD: ${{ secrets.NEVET_KEYSTORE_PASSWORD }}
+        run: |
+          python -m venv "$RUNNER_TEMP/fd" && "$RUNNER_TEMP/fd/bin/pip" install -q fdroidserver
+          export PATH="$RUNNER_TEMP/fd/bin:$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1):$PATH"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/own.p12"
+          python android/store.py out/nevet.apk "$RUNNER_TEMP/own.p12" store "https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}" || { echo "::warning title=F-Droid repository::It wasn't made. If the key is from before 27 December 2026, make a new one with termux/app-key.sh."; exit 1; }
+          rm -f "$RUNNER_TEMP/own.p12"
+          echo "made=yes" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.store.outputs.made == 'yes'
+        with:
+          path: store
+
+  store:
+    needs: app
+    if: needs.app.outputs.store == 'yes'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: steps.pages.outcome != 'success'
+        run: echo "::warning title=F-Droid repository::GitHub Pages is off. Switch it on under Settings > Pages > Source > GitHub Actions, then run this workflow again."

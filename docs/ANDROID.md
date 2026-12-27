@@ -93,9 +93,9 @@ update that's signed with the same key as the app that's there. Without a
 key of your own, that is `android/nevet-public.p12`, which is in the public
 repository: anyone could sign an app that installs over yours. So, once:
 
-1. In Termux (or on any computer), run
-   `pkg install openssl-tool`, then `bash termux/app-key.sh` in Nevet's
-   folder. It makes the key and shows two secrets.
+1. In Termux, run `nevet update`, `pkg install openssl-tool`, then
+   `bash ~/nevet/termux/app-key.sh`. It makes the key and shows two
+   secrets. (On a computer: the same script in Nevet's folder.)
 2. On GitHub: the repository's **Settings > Secrets and variables >
    Actions > New repository secret**. Add both, with the names it shows.
 3. On GitHub: **Actions > Android app > Run workflow**.
@@ -107,11 +107,27 @@ Nobody has to uninstall anything: the new key is the old one's successor
 Android refuses anything signed with only the public key. (Android 7 and 8
 don't know about successors, and go on with the public one.)
 
-### Google Play
+### In F-Droid and other stores
 
-The app isn't on Google Play. A Play edition would have to go without
-updating itself (Play does that), and be built for Play's newest Android
-version.
+**Nevet's own F-Droid repository.** F-Droid (and Droid-ify, and Neo Store)
+can take apps from more places than its main list. Nevet's place is
+**<https://surgeon13.github.io/nevet/>**: open it on the phone, tap **Add
+Nevet to F-Droid**, and Nevet installs and updates there like any other
+app. An app that came from F-Droid leaves its own updates to F-Droid. (Nevet
+itself, the pages and the server, still updates as set in App settings.)
+
+To switch it on: add your own signing key (above), then on GitHub choose
+**Settings > Pages > Source > GitHub Actions**, and run the **Android app**
+workflow. From then on every build of the app also updates the repository
+(`android/store.py`). Its text and pictures are in `fastlane/metadata`.
+Moving a phone from the public-key app: let it update itself once first, and
+use Android 9 or newer.
+
+**The main F-Droid list** would mean F-Droid builds the app itself, with its
+own key, from an edition that only updates itself if the user switches that
+on. **IzzyOnDroid** doesn't take apps written with AI help, or over 30 MB.
+**Google Play** would need an edition without self-updating (Play does
+that), built for Play's newest Android version.
 
 ## Moving from Termux to the app
 

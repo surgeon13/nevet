@@ -128,8 +128,8 @@ class SettingsActivity : Activity() {
                 s.optString("state") == "stopped" -> "Stopped"
                 else -> "Starting..."
             } + "\nVersion ${s.optString("commit").ifEmpty { "-" }}, app ${Nevet.version(c)}"
-            newer.visibility = if (s.optBoolean("new_app") || Updater.known(c)) View.VISIBLE else View.GONE
-            allow.visibility = if (Updater.allowed(c)) View.GONE else View.VISIBLE
+            newer.visibility = if (!Updater.store(c) && (s.optBoolean("new_app") || Updater.known(c))) View.VISIBLE else View.GONE
+            allow.visibility = if (Updater.allowed(c) || Updater.store(c)) View.GONE else View.VISIBLE
             own.visibility = if (other.isEmpty()) View.VISIBLE else View.GONE
             val power = getSystemService(POWER_SERVICE) as PowerManager
             battery.visibility = if (power.isIgnoringBatteryOptimizations(packageName)) View.GONE else View.VISIBLE
@@ -185,7 +185,7 @@ class SettingsActivity : Activity() {
 
     // ------------------------------------------------ updates, backups, bringing a farm in
     private fun update() = working("Looking for an update...") {
-        val app = Updater.look(this)
+        val app = if (Updater.store(this)) null else Updater.look(this)
         val said = if (Nevet.other(this).isNotEmpty() || Nevet.port(this) == 0) "" else {
             val r = Nevet.json(this, "update", post = true, timeout = 180_000)
             when (r.optString("update")) {
@@ -196,7 +196,7 @@ class SettingsActivity : Activity() {
             }
         }
         main.post {
-            if (app == null) tell("Update", "$said\nThe app is the newest one.".trim())
+            if (app == null) tell("Update", (said + if (Updater.store(this)) "\nThe app itself gets its updates from the store it came from." else "\nThe app is the newest one.").trim())
             else ask("There's a newer app", "$said\nVersion ${app.optString("name")}. The farm stays as it is.".trim(), "Update the app") { appUpdate() }
         }
     }

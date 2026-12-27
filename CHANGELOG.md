@@ -1,5 +1,13 @@
 # Changelog
 
+## Nevet in F-Droid
+
+- **Nevet's own F-Droid repository**: add it to F-Droid, Droid-ify or Neo
+  Store once, and the app installs and updates there. It opens once the
+  station's owner has added a signing key and switched on GitHub Pages; see
+  [Nevet on an Android phone](docs/ANDROID.md).
+- An app installed by F-Droid leaves its updates to F-Droid.
+
 ## The Android app updates itself
 
 - **The app now updates itself** as well as Nevet: it finds a newer build,
