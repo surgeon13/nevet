@@ -55,26 +55,63 @@ settings are under the gear in Nevet:
 | Start with the phone | On unless you turn it off |
 | Others on the Wi-Fi can join | Off: only this phone can open it |
 | Stay awake | Keeps answering with the screen off |
-| Update by itself | New tested versions, when nobody has used it for ten minutes. One that can't start is dropped and the one before it runs |
+| Update by itself | New tested versions of Nevet and of the app, when nobody has used it for ten minutes ([how](#how-the-app-updates-itself)) |
 | Save a backup / Bring a farm in | The whole farm in one zip: heroes, logs, settings, photos |
 
 **Uninstalling the app deletes its farm**, so save a backup first. The
 backup holds the settings and passwords too (scrambled, but still): keep
-it private. The app updates Nevet itself, but now and then the app needs a
-newer one: "Get the newer app" shows up in its settings. Install it over
-the old one, and the farm stays.
+it private.
 
 The app has no garden camera yet (Termux can take photos on a timer), and
 payment keys go in through a backup's `env.txt`.
 
-**How it's built and signed.** GitHub builds it from `android/`, tries it
-on an emulator, and publishes it (`.github/workflows/android.yml`). The
-signing key, `android/nevet-public.p12`, is in the repository, so anyone
-could sign an app that installs over this one: only install it from the
-link above. For a key of your own, add the repository secrets
-`NEVET_KEYSTORE_BASE64` (a PKCS12 file), `NEVET_KEYSTORE_PASSWORD` and
-`NEVET_KEY_ALIAS`. Changing the key means a backup, an uninstall, and
-bringing the farm back in.
+### How the app updates itself
+
+Two things update, both under **App settings > Update by itself**:
+
+- **Nevet** (the pages, the games, the server), often. Every half hour the
+  app looks for a new tested version. One that can't start is dropped and
+  the one before it runs.
+- **The app** round it, now and then. Twice a day, on Wi-Fi, it looks for a
+  newer app, downloads and checks it, and installs it over itself. The farm
+  stays as it is.
+
+Android asks **once** whether Nevet may install updates: tap **Let the app
+install its updates** in App settings and switch on "Allow from this
+source". On Android 12 and newer the updates then usually go in without a
+question. On older phones, or when Android wants a tap, a notification says
+so. **Look for an update now** does both at once.
+
+(The first app, 1.0, can't do this yet: install the new one over it by hand
+once, from the link above.)
+
+### How it's built, and your own signing key
+
+GitHub builds the app from `android/`, tries it on an emulator, and
+publishes it (`.github/workflows/android.yml`). Android only installs an
+update that's signed with the same key as the app that's there. Without a
+key of your own, that is `android/nevet-public.p12`, which is in the public
+repository: anyone could sign an app that installs over yours. So, once:
+
+1. In Termux (or on any computer), run
+   `pkg install openssl-tool`, then `bash termux/app-key.sh` in Nevet's
+   folder. It makes the key and shows two secrets.
+2. On GitHub: the repository's **Settings > Secrets and variables >
+   Actions > New repository secret**. Add both, with the names it shows.
+3. On GitHub: **Actions > Android app > Run workflow**.
+4. Keep `nevet-app.p12` and `password.txt` somewhere safe and private.
+   Without them, installed apps can't get updates any more.
+
+Nobody has to uninstall anything: the new key is the old one's successor
+(`android/sign.sh`), so it installs as a normal update, and after that
+Android refuses anything signed with only the public key. (Android 7 and 8
+don't know about successors, and go on with the public one.)
+
+### Google Play
+
+The app isn't on Google Play. A Play edition would have to go without
+updating itself (Play does that), and be built for Play's newest Android
+version.
 
 ## Moving from Termux to the app
 

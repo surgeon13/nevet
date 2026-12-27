@@ -1,5 +1,14 @@
 # Changelog
 
+## The Android app updates itself
+
+- **The app now updates itself** as well as Nevet: it finds a newer build,
+  checks it and installs it, on Wi-Fi and when nobody is using it. Android
+  asks once whether it may. The first app (1.0) needs this version installed
+  over it by hand.
+- **A private signing key** can take over from the public one without anyone
+  uninstalling. See [Nevet on an Android phone](docs/ANDROID.md).
+
 ## Durak, Plots & Sprouts, and games that wait for you
 
 - **Durak** for two to six players, throw-in or passing, each on their own
