@@ -1,0 +1,12 @@
+Nevet is for people who grow things together: families, neighbours and community gardens. Your farm runs on this phone, and others on the same Wi-Fi can open it from theirs. No cloud, no ads, no tracking.
+
+• Plants, garden beds, harvests, worm bins and a log of the work
+• Every gardener is a hero who grows with real garden work, never by paying
+• A 3D farm that comes alive with what happens in the garden
+• A map, events, QR and NFC tags for plants
+• Games: chess, Texas Hold'em with play chips, Durak, and Plots & Sprouts, Nevet's own property game, with friends or against the computer
+• A party synth and a shared music list
+
+The app can also show a Nevet that runs elsewhere, such as on a Raspberry Pi.
+
+Good to know: while it runs, there's a notification with a Stop button. By default it updates itself with tested versions from the project's GitHub page; you can switch that off in App settings. Uninstalling the app deletes its farm, so save a backup first.

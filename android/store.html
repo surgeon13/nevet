@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nevet for Android</title>
+<meta name="description" content="Install the Nevet garden app, and get its updates through F-Droid.">
+<link rel="icon" href="icon.png">
+<style>
+:root { color-scheme: light dark; --bg: #f4f7f2; --card: #fff; --ink: #22301f; --soft: #5d6b59; --line: #dbe4d6; --leaf: #2f6a3a; }
+@media (prefers-color-scheme: dark) { :root { --bg: #101812; --card: #18241b; --ink: #e8f0e6; --soft: #a3b3a0; --line: #2b3a2e; --leaf: #7cc98a; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.5 system-ui, sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: 28px 18px 48px; }
+header { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; }
+header img { width: 76px; height: 76px; border-radius: 20px; }
+h1 { margin: 0; font-size: 30px; line-height: 1.15; } header p { margin: 4px 0 0; color: var(--soft); }
+section { margin: 16px 0; padding: 18px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; }
+h2 { margin: 0 0 8px; font-size: 21px; } ol { padding-left: 22px; margin: 8px 0; } li { margin: 6px 0; }
+.btn { display: block; margin: 14px 0; padding: 14px 18px; border-radius: 14px; background: #2f6a3a; color: #fff; font-weight: 700; text-align: center; text-decoration: none; }
+.btn.plain { background: none; color: var(--leaf); border: 2px solid var(--leaf); }
+a { color: var(--leaf); } a:focus-visible { outline: 3px solid #1a73e8; outline-offset: 3px; }
+.qr { width: 200px; margin: 14px auto; padding: 8px; background: #fff; border-radius: 12px; } .qr svg { display: block; width: 100%; height: auto; }
+code { display: block; margin: 6px 0; padding: 10px; overflow-wrap: anywhere; font-size: 14px; background: var(--bg); border-radius: 10px; }
+small { color: var(--soft); }
+</style>
+</head>
+<body>
+<main>
+  <header><img src="icon.png" alt=""><div><h1>Nevet for Android</h1><p>A garden's own app, with a 3D farm and games. Version {{VERSION}}</p></div></header>
+  <section>
+    <h2>With F-Droid</h2>
+    <p>F-Droid is a free app store. Add Nevet's own shelf to it once, and Nevet installs and updates there.</p>
+    <ol>
+      <li>Install <a href="https://f-droid.org">F-Droid</a> (or Droid-ify, or Neo Store).</li>
+      <li>On the phone, tap the button. From another screen, scan the code in F-Droid under <b>Settings &gt; Repositories &gt; +</b>.</li>
+      <li>Find <b>Nevet</b> there and install it.</li>
+    </ol>
+    <a class="btn" href="{{OPEN}}">Add Nevet to F-Droid</a>
+    <div class="qr">{{QR}}</div>
+    <small>Or type the address:</small><code>{{LINK}}</code>
+    <small>The key's fingerprint:</small><code>{{PRINT}}</code>
+  </section>
+  <section>
+    <h2>Without a store</h2>
+    <p>Download the app and open the file. It updates itself afterwards.</p>
+    <a class="btn plain" href="{{APK}}" download="nevet.apk">Download nevet.apk</a>
+  </section>
+  <p><a href="https://github.com/surgeon13/nevet">The source code</a> · <a href="https://github.com/surgeon13/nevet/blob/main/docs/ANDROID.md">The guide</a></p>
+</main>
+</body>
+</html>
