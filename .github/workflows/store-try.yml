@@ -15,6 +15,8 @@ jobs:
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: "17"}
       - run: |
+          mkdir -p out; exec > >(tee out/store-log.txt) 2>&1
+          trap 'sleep 1; echo "::error::$(tail -25 out/store-log.txt | cut -c1-300 | sed "s/%/%25/g" | awk "{printf \"%s%%0A\", \$0}")"' ERR
           pip install -q fdroidserver
           export PATH="$PATH:$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)"
           bash termux/app-key.sh "$PWD/k" quiet
@@ -39,4 +41,4 @@ jobs:
           disable-animations: true
           script: python android/store_try.py F-Droid.apk st out > log.txt 2>&1
       - if: always()
-        run: cp log.txt out/store-log.txt; gh release upload android-test out/* --clobber
+        run: cp log.txt out/store-log.txt || true; gh release upload android-test out/* --clobber
