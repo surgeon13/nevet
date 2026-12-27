@@ -39,6 +39,6 @@ jobs:
           disk-size: 6000M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: python android/store_try.py F-Droid.apk st out > log.txt 2>&1
+          script: python android/store_try.py F-Droid.apk st out signed.apk > log.txt 2>&1
       - if: always()
         run: cp log.txt out/store-log.txt || true; gh release upload android-test out/* --clobber

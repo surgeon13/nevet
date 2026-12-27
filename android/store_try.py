@@ -90,6 +90,15 @@ def main():
     words = [x for x, _ in screen() if x]
     print("the page now:", words)
     assert not any(re.search("incompatible|different sign|not compatible", x, re.I) for x in words), words
+    if len(sys.argv) > 4:                             # a phone that already has the app from GitHub (both keys)
+        adb("uninstall", "farm.nevet.app")
+        print(adb("install", "-r", sys.argv[4]).strip())
+        adb("shell", "am", "force-stop", "org.fdroid.fdroid")
+        adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", "market://details?id=farm.nevet.app", "org.fdroid.fdroid")
+        time.sleep(10)
+        shot("7-from-github")
+        print("over the GitHub app:", [x for x, _ in screen() if x])
+        print("installed over it:", adb("install", "-r", str(next(Path(store).glob("fdroid/repo/*.apk")))).strip())
     print("ok  F-Droid adds the repository and installs Nevet from it")
 
 

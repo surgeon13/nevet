@@ -10,6 +10,7 @@ import hashlib
 import html
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -33,14 +34,23 @@ def fingerprint(key, password):
     return hashlib.sha256(der).hexdigest()
 
 
+def only_ours(apk, key, out):
+    """The APK signed with the private key alone. (The one on GitHub carries the public key too, for phones that had it
+    before; F-Droid doesn't take an app with two keys. To Android 9 and newer they're the same app.)"""
+    tool = shutil.which("apksigner") or str(sorted(Path(os.environ["ANDROID_HOME"]).glob("build-tools/*/apksigner"), key=lambda p: [int(x) for x in re.findall(r"\d+", p.parent.name)])[-1])
+    subprocess.run([tool, "sign", "--ks", key, "--ks-type", "PKCS12", "--ks-pass", "env:NEVET_KEYSTORE_PASSWORD", "--v4-signing-enabled", "false",
+                    "--out", str(out), str(apk)], check=True)
+
+
 def main(apk, key, out, address):
     password, out, address = os.environ["NEVET_KEYSTORE_PASSWORD"], Path(out).resolve(), address.rstrip("/")
     print_ = fingerprint(key, password)
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         (work / "repo").mkdir()
-        name = f"nevet_{hashlib.sha256(Path(apk).read_bytes()).hexdigest()[:10]}.apk"    # (a new name each time: no stale copies on the way)
-        shutil.copy(apk, work / "repo" / name)
+        only_ours(apk, key, work / "ours.apk")
+        name = f"nevet_{hashlib.sha256((work / 'ours.apk').read_bytes()).hexdigest()[:10]}.apk"    # (a new name each time: no stale copies on the way)
+        shutil.move(work / "ours.apk", work / "repo" / name)
         shutil.copy(REPO / "webapp/static/icons/icon-192.png", work / "icon.png")
         shutil.copy(key, work / "key.p12")
         config = {"repo_url": f"{address}/fdroid/repo", "repo_name": "Nevet", "repo_icon": "icon.png", "archive_older": 0,

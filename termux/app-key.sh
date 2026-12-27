@@ -2,6 +2,7 @@
 # Makes the private key that signs the Nevet Android app, and shows the two secrets to put on GitHub
 # (docs/ANDROID.md, "Your own signing key"). Run it once, in Termux or on any computer with openssl:
 #   bash termux/app-key.sh [folder to keep it in]
+# (The same key signs Nevet's own F-Droid repository, android/store.py.)
 # Lose the key and installed apps can't be updated any more; whoever has it can make updates. Keep it, and keep it private.
 set -euo pipefail
 dir="${1:-$HOME/nevet-app-key}"
