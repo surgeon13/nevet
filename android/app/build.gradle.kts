@@ -6,8 +6,6 @@ plugins {
     id("com.chaquo.python")
 }
 
-val ownKey = System.getenv("NEVET_KEYSTORE")?.takeIf { it.isNotEmpty() && file(it).isFile }
-
 android {
     namespace = "farm.nevet.app"
     compileSdk = 35
@@ -21,13 +19,13 @@ android {
     }
     signingConfigs {
         // The key in this folder is public (so is the repo): it lets every build install over the last one, and proves
-        // nothing about who made it. A private key can be given instead (docs/ANDROID.md).
+        // nothing about who made it. With the private key in GitHub's secrets, sign.sh signs again with that one.
         create("nevet") {
-            storeFile = if (ownKey != null) file(ownKey) else rootProject.file("nevet-public.p12")
+            storeFile = rootProject.file("nevet-public.p12")
             storeType = "PKCS12"
-            storePassword = if (ownKey != null) System.getenv("NEVET_KEYSTORE_PASSWORD") else "nevet-public"
-            keyAlias = if (ownKey != null) System.getenv("NEVET_KEY_ALIAS") else "nevet"
-            keyPassword = storePassword
+            storePassword = "nevet-public"
+            keyAlias = "nevet"
+            keyPassword = "nevet-public"
         }
     }
     buildTypes {

@@ -156,6 +156,7 @@ def test_nevet_runs_in_the_app_and_a_farm_moves(tmp_path):
         conn.close()
         (root / "media/photos").mkdir(parents=True, exist_ok=True)
         (root / "media/photos/leaf.jpg").write_bytes(b"jpg")
+        assert json.loads(_get(port, "/_app/status", key))["idle"] >= 0
         saved = _get(port, "/_app/backup", key)
         _get(port, "/_app/restart", key, "POST")
         assert p.wait(15) == 0                                              # (the app starts it again)

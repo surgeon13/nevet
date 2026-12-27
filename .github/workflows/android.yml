@@ -38,16 +38,9 @@ jobs:
         with:
           gradle-version: "8.13"
       - name: Build
-        env:
-          KEYSTORE_BASE64: ${{ secrets.NEVET_KEYSTORE_BASE64 }}
-          NEVET_KEYSTORE_PASSWORD: ${{ secrets.NEVET_KEYSTORE_PASSWORD }}
-          NEVET_KEY_ALIAS: ${{ secrets.NEVET_KEY_ALIAS }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/own.p12"
-            export NEVET_KEYSTORE="$RUNNER_TEMP/own.p12"
-          fi
           export NEVET_VERSION_CODE="$(git rev-list --count HEAD)"
+          echo "CODE=$NEVET_VERSION_CODE" >> "$GITHUB_ENV"
           cd android
           set -o pipefail
           built=""
@@ -59,7 +52,33 @@ jobs:
           done
           [ -n "$built" ] || { echo "::error title=Build::$(echo "$why" | cut -c1-400 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
           mkdir -p ../out && cp app/build/outputs/apk/release/app-release.apk ../out/nevet.apk
-          ls -la ../out
+          # two more for the emulator test: a newer build, and a newer one signed with only the public key
+          mkdir -p ../try
+          NEVET_VERSION_CODE=$((NEVET_VERSION_CODE + 1)) gradle --no-daemon -q :app:assembleRelease && cp app/build/outputs/apk/release/app-release.apk ../try/newer.apk
+          NEVET_VERSION_CODE=$((NEVET_VERSION_CODE + 2)) gradle --no-daemon -q :app:assembleRelease && cp app/build/outputs/apk/release/app-release.apk ../try/public.apk
+          ls -la ../out ../try
+      - name: Sign with the private key (if there is one in the repository's secrets)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.NEVET_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.NEVET_KEYSTORE_PASSWORD }}
+        run: |
+          key="$RUNNER_TEMP/key"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            mkdir -p "$key" && echo "$KEYSTORE_BASE64" | base64 -d > "$key/nevet-app.p12"
+            export NEVET_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD"
+            bash android/sign.sh out/nevet.apk out/signed.apk "$key/nevet-app.p12" && mv out/signed.apk out/nevet.apk
+            echo "SIGNED=yes" >> "$GITHUB_ENV"
+          else
+            bash termux/app-key.sh "$key" quiet           # (none yet: a throwaway one, to try the change of keys with)
+            export NEVET_KEYSTORE_PASSWORD="$(cat "$key/password.txt")"
+          fi
+          bash android/sign.sh try/newer.apk try/signed.apk "$key/nevet-app.p12" && mv try/signed.apk try/newer.apk
+          rm -rf "$key" out/*.idsig try/*.idsig
+          python3 - <<EOT
+          import hashlib, json
+          for apk, code, to in (("out/nevet.apk", $CODE, "out/nevet-app.json"), ("try/newer.apk", $CODE + 1, "try/nevet-app.json")):
+              json.dump({"code": code, "name": open("android/VERSION").read().strip(), "sha256": hashlib.sha256(open(apk, "rb").read()).hexdigest()}, open(to, "w"))
+          EOT
       - name: Let the emulator use the machine
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -78,7 +97,7 @@ jobs:
           disk-size: 6000M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: python android/smoke.py out/nevet.apk out/shots
+          script: python android/smoke.py out/nevet.apk out/shots try
       - name: Keep the pictures
         if: always()
         uses: actions/upload-artifact@v4
@@ -99,8 +118,9 @@ jobs:
 
           Open **nevet.apk** on the phone, allow the browser to install it, and tap Install. How it works, and how to move a farm over from Termux: [docs/ANDROID.md](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/ANDROID.md)
 
-          SHA-256: \`$(sha256sum out/nevet.apk | cut -d' ' -f1)\`
+          Signed with $([ -n "${SIGNED:-}" ] && echo "the private key" || echo "the public key in the repository"). SHA-256: \`$(sha256sum out/nevet.apk | cut -d' ' -f1)\`
           EOT
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --title "Nevet for Android" --notes-file notes.md
           gh release upload "$TAG" out/nevet.apk --clobber
+          gh release upload "$TAG" out/nevet-app.json --clobber      # (the apps look here for a newer build: after the APK)
           if [ "$TAG" = android ]; then gh release edit "$TAG" --title "Nevet for Android $V" --notes-file notes.md; fi

@@ -38,6 +38,7 @@ class SettingsActivity : Activity() {
     private lateinit var now: TextView
     private lateinit var newer: Button
     private lateinit var battery: Button
+    private lateinit var allow: Button
     private lateinit var own: LinearLayout
     private var busy: AlertDialog? = null
 
@@ -52,9 +53,14 @@ class SettingsActivity : Activity() {
 
         val status = card("Nevet")
         now = words(status, "")
-        newer = button(status, "Get the newer app") { view(Uri.parse(Nevet.APK)) }
+        newer = button(status, "Update the app") { appUpdate() }
 
         which()
+
+        val up = card("Updates")
+        switch(up, "Update by itself", "New tested versions of Nevet and of this app, when nobody is using it. The app itself only on Wi-Fi.", "updates", true, restart = true) { Updater.plan(this) }
+        allow = button(up, "Let the app install its updates") { allowInstalls() }
+        button(up, "Look for an update now") { update() }
 
         own = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         page.addView(own)
@@ -62,11 +68,9 @@ class SettingsActivity : Activity() {
         switch(run, "Start with the phone", "Nevet comes up by itself when the phone does.", "boot", true)
         switch(run, "Others on the Wi-Fi can join", "Heroes with an account can open it from their own phones.", "wifi", true, restart = true)
         switch(run, "Stay awake", "Keeps answering while the screen is off. Best with the charger in.", "awake", true, restart = true)
-        switch(run, "Update by itself", "Takes each new tested version, when nobody is using it.", "updates", true, restart = true)
         battery = button(run, "Let it run without battery limits") {
             view(Uri.parse("package:$packageName"), Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
         }
-        button(run, "Look for an update now") { update() }
         button(run, "Restart Nevet") { Nevet.command(this, NevetService.RESTART) }
         button(run, "Stop Nevet") {
             ask("Stop Nevet?", "Nobody can open it until you open this app again.", "Stop") {
@@ -87,11 +91,13 @@ class SettingsActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        Updater.visible++
         main.post(tick)
     }
 
     override fun onStop() {
         super.onStop()
+        Updater.visible--
         main.removeCallbacks(tick)
     }
 
@@ -122,7 +128,8 @@ class SettingsActivity : Activity() {
                 s.optString("state") == "stopped" -> "Stopped"
                 else -> "Starting..."
             } + "\nVersion ${s.optString("commit").ifEmpty { "-" }}, app ${Nevet.version(c)}"
-            newer.visibility = if (s.optBoolean("new_app")) View.VISIBLE else View.GONE
+            newer.visibility = if (s.optBoolean("new_app") || Updater.known(c)) View.VISIBLE else View.GONE
+            allow.visibility = if (Updater.allowed(c)) View.GONE else View.VISIBLE
             own.visibility = if (other.isEmpty()) View.VISIBLE else View.GONE
             val power = getSystemService(POWER_SERVICE) as PowerManager
             battery.visibility = if (power.isIgnoringBatteryOptimizations(packageName)) View.GONE else View.VISIBLE
@@ -178,14 +185,43 @@ class SettingsActivity : Activity() {
 
     // ------------------------------------------------ updates, backups, bringing a farm in
     private fun update() = working("Looking for an update...") {
-        val r = Nevet.json(this, "update", post = true, timeout = 180_000)
-        val said = when (r.optString("update")) {
-            "ready" -> "There's a new version. Nevet is starting again with it."
-            "current" -> "This is the newest version."
-            "needs_app" -> "The new version needs the newer app: use \"Get the newer app\" at the top."
-            else -> "Couldn't look: ${r.optString("error")}"
+        val app = Updater.look(this)
+        val said = if (Nevet.other(this).isNotEmpty() || Nevet.port(this) == 0) "" else {
+            val r = Nevet.json(this, "update", post = true, timeout = 180_000)
+            when (r.optString("update")) {
+                "ready" -> "There's a new version of Nevet. It's starting again with it."
+                "current" -> "Nevet is the newest version."
+                "needs_app" -> "The new Nevet needs the newer app."
+                else -> "Couldn't look for a new Nevet: ${r.optString("error")}"
+            }
         }
-        main.post { tell("Update", said) }
+        main.post {
+            if (app == null) tell("Update", "$said\nThe app is the newest one.".trim())
+            else ask("There's a newer app", "$said\nVersion ${app.optString("name")}. The farm stays as it is.".trim(), "Update the app") { appUpdate() }
+        }
+    }
+
+    private fun allowInstalls() {
+        ask("Let Nevet update itself?", "Android asks once: on the next screen, switch on \"Allow from this source\" for Nevet. It's only used for the app's own updates.", "Open it") {
+            view(Uri.parse("package:$packageName"), Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+        }
+    }
+
+    private fun appUpdate() {
+        if (!Updater.allowed(this)) return allowInstalls()
+        Nevet.prefs(this).edit().putString("app_error", "").apply()
+        working("Getting the newer app...") {
+            val o = Updater.look(this)
+            if (o == null) main.post { tell("Update", "The app is the newest one.") }
+            else {
+                Updater.install(this, Updater.fetch(this, o))
+                for (i in 0 until 20) {                                  // (it's replaced and closes; or something is wrong)
+                    Thread.sleep(500)
+                    val wrong = Nevet.prefs(this).getString("app_error", "") ?: ""
+                    if (wrong.isNotEmpty()) throw java.io.IOException(wrong)
+                }
+            }
+        }
     }
 
     private fun choose(i: Intent, code: Int) {
@@ -262,7 +298,7 @@ class SettingsActivity : Activity() {
         box.addView(this, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
     }
 
-    private fun switch(box: LinearLayout, t: String, about: String, key: String, start: Boolean, restart: Boolean = false) {
+    private fun switch(box: LinearLayout, t: String, about: String, key: String, start: Boolean, restart: Boolean = false, then: () -> Unit = {}) {
         box.addView(Switch(this).apply {
             text = t
             textSize = 16f
@@ -272,6 +308,7 @@ class SettingsActivity : Activity() {
             setOnCheckedChangeListener { _, on ->
                 Nevet.prefs(context).edit().putBoolean(key, on).commit()       // (written now: Python's process reads it)
                 if (restart && Nevet.other(context).isEmpty()) Nevet.command(context, NevetService.RESTART)
+                then()
             }
         }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         box.addView(TextView(this).apply { text = about; textSize = 13f; setTextColor(color(R.color.soft)); setPadding(0, 0, px(56), px(8)) })

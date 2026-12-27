@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Try the built app on an emulator (the GitHub workflow runs this): does Nevet start in it, do its pages show, does it
-come back after its process is killed and after an app update? Screenshots go to OUT. Usage: smoke.py APK OUT"""
+come back after its process is killed and after an app update? Screenshots go to OUT. Usage: smoke.py APK OUT [TRY]
+(TRY: a folder with newer.apk, nevet-app.json and public.apk, to let the app update itself with)."""
 import http.cookiejar
+import http.server
 import json
 import re
 import subprocess
 import sys
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -143,8 +146,52 @@ def main():
     print("ok  the farm is still there")
 
 
+def code():
+    return int(re.search(r"versionCode=(\d+)", adb("shell", "dumpsys", "package", APP))[1])
+
+
+def updates_itself(folder):
+    """The app finds a newer build (served from here), installs it by itself with nobody touching the screen, and goes on
+    with the same farm. That build is signed with the private key, as the public one's successor; after it, a build with
+    only the public key must be refused."""
+    class Files(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *a):
+            super().__init__(*a, directory=folder)
+
+        def do_GET(self):
+            self.path = self.path.replace("/nevet.apk", "/newer.apk")
+            super().do_GET()
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 18999), Files)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    adb("root")
+    time.sleep(4)
+    adb("wait-for-device")
+    adb("reverse", "tcp:18999", "tcp:18999")
+    adb("forward", f"tcp:{PORT}", "tcp:8000")
+    adb("shell", f"echo http://127.0.0.1:18999 > /data/data/{APP}/files/nevet/update_from && chmod 644 /data/data/{APP}/files/nevet/update_from")
+    before = code()
+    adb("shell", "input", "keyevent", "HOME")
+    adb("shell", "cmd", "jobscheduler", "run", "-f", APP, "77")
+    time.sleep(12)
+    assert code() == before, "it installed something without being allowed to"
+    adb("shell", "cmd", "statusbar", "expand-notifications")
+    time.sleep(2)
+    shot("9-newer-app")
+    adb("shell", "cmd", "statusbar", "collapse")
+    adb("shell", "appops", "set", APP, "REQUEST_INSTALL_PACKAGES", "allow")
+    adb("shell", "cmd", "jobscheduler", "run", "-f", APP, "77")
+    wait("the app updates itself, with nobody touching the phone", lambda: code() == before + 1, 150)
+    wait("it starts again after updating itself", up, 180)
+    assert "Sprout" in urllib.request.urlopen(f"{URL}/login", timeout=20).read().decode(), "the farm's data is gone"
+    r = adb("install", "-r", f"{folder}/public.apk", check=False)
+    assert code() == before + 1, "a build with the public key was let in"
+    print("ok  a build with only the public key is refused:", r.strip()[-200:])
+
+
 try:
     main()
+    if len(sys.argv) > 3:
+        updates_itself(sys.argv[3])
 except BaseException as e:
     try:
         shot("0-when-it-failed")

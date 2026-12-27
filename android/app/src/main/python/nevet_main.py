@@ -437,7 +437,7 @@ class Controls:
             return self._answer(start_response, "404 Not Found", {"error": "not found"})
         what, post = path[6:], environ.get("REQUEST_METHOD") == "POST"
         if what == "status":
-            return self._answer(start_response, "200 OK", self.box.read("status"))
+            return self._answer(start_response, "200 OK", {**self.box.read("status"), "idle": round(time.time() - self.used, 1)})
         if what == "update" and post:
             result = check_update(self.box, self.app_version)
             if result == "ready":

@@ -80,11 +80,13 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        Updater.visible++
         begin()
     }
 
     override fun onStop() {
         super.onStop()
+        Updater.visible--
         main.removeCallbacks(look)
         looking = false
         CookieManager.getInstance().flush()       // (so nobody has to log in again)

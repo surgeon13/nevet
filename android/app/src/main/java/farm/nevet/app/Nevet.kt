@@ -14,7 +14,12 @@ import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.net.URL
 
-class App : Application()
+class App : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        if (android.os.Build.VERSION.SDK_INT < 28 || getProcessName() == packageName) Updater.plan(this)
+    }
+}
 
 /** What the screens and the service share: the settings, what Python says it's doing, and how to talk to it. */
 object Nevet {
