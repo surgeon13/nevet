@@ -59,6 +59,7 @@ def main():
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 18998), functools.partial(http.server.SimpleHTTPRequestHandler, directory=store))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     adb("reverse", "tcp:18998", "tcp:18998")
+    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")          # (the slow emulator's own complaints)
     adb("uninstall", "farm.nevet.app")
     print(adb("install", "-r", fdroid).strip())
     adb("shell", "pm", "grant", "org.fdroid.fdroid", "android.permission.POST_NOTIFICATIONS")
@@ -70,11 +71,28 @@ def main():
         time.sleep(2)
     time.sleep(3)
     shot("1-open")
-    adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", f"'{link.replace('http://', 'fdroidrepo://')}'", "org.fdroid.fdroid")
-    time.sleep(10)
-    print("after the link:", [x for x, _ in screen() if x])
-    shot("2-link")
-    tap("add repo.*|add|add new repo.*|add repository")
+    add = "add repo.*|add|add new repo.*|add repository"
+    ways = [link.replace("http://", "fdroidrepo://"), link.replace("http://", "FDROIDREPO://"), "https://fdroid.link/#" + link, link]
+    for n, way in enumerate(ways):
+        print("link", way[:40], adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-c", "android.intent.category.BROWSABLE", "-d", f"'{way}'", "org.fdroid.fdroid").strip())
+        time.sleep(8)
+        print("then:", [x for x, _ in screen() if x][:14])
+        shot(f"2-link{n}")
+        if tap(add, 6, need=False):
+            break
+    else:                                             # by hand, as someone typing the address would
+        tap("repositories")
+        shot("2-repos")
+        tap("add repo.*|add|add new repo.*|add repository")
+        time.sleep(3)
+        print("by hand:", [x for x, _ in screen() if x])
+        shot("2-hand")
+        tap("enter.*manually.*|.*manual.*")
+        adb("shell", "input", "text", f"'{link}'")
+        shot("2-typed")
+        tap("add|add repo.*")
+        time.sleep(6)
+        tap(add)
     time.sleep(8)
     shot("3-added")
     adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", "market://details?id=farm.nevet.app", "org.fdroid.fdroid")
