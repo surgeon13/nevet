@@ -5,13 +5,14 @@ results, invites): nothing is stored, so the boards are always up to date and no
 The main ranking is XP, and XP only comes from logging real garden work (heroes.action_xp: bigger jobs and
 weighed ones, like feeding the worms, earn more); a period ranks by the XP earned in it. The other boards are
 smaller top fives: most active, steadiest fractal rhythm, top harvesters, worm feeders, strongest fighters,
-arena glory, top scorers and top inviters.
+arena glory, top scorers, top inviters and top catchers (the surprises tapped away on the 3D farm: just for fun, no XP).
 """
 from datetime import datetime, timedelta
 
 import farm_db
 import games
 import heroes
+import usage
 
 TOP = 5                    # each small board shows this many
 
@@ -47,6 +48,12 @@ def rankings(days=None, me=None):
     P = games.all_powers(conn)
     conn.close()
     games_board = {r["id"]: r for r in games.leaderboard(days)}
+    caught = {r["id"]: r for r in usage.catch_board(days)}
+
+    def favourite(p):                                         # what they caught most of
+        kinds = caught[p["id"]]["kinds"]
+        k = max(usage.CATCHES, key=lambda x: kinds.get(x, 0))
+        return f"mostly {usage.CATCHES[k][0]} {usage.CATCHES[k][1].lower()}"
 
     people = []
     for r in rows:
@@ -63,7 +70,7 @@ def rankings(days=None, me=None):
             "invited": invited.get(gid, 0), "rhythm": pw.get("rhythm", 0.0), "style": pw.get("style") or games.style_of(games.mandel_c(0)),
             "power": pw.get("total", 0), "powers": pw.get("powers") or {}, "level_k": pw.get("level_k", 1), "rhythm_k": pw.get("rhythm_k", games.RHYTHM_LOW),
             "glory": gb.get("glory", 0), "wins": gb.get("wins", 0), "bouts": gb.get("bouts", 0), "championships": gb.get("championships", 0),
-            "goals": gb.get("goals", 0), "matches": gb.get("matches", 0), "me": gid == me,
+            "goals": gb.get("goals", 0), "matches": gb.get("matches", 0), "caught": caught.get(gid, {}).get("total", 0), "me": gid == me,
             "appearance": heroes.hero_for_row(r)[1],
         })
     key = (lambda p: (-p["xp_period"], -p["xp"], p["name"].lower())) if days else (lambda p: (-p["xp"], p["name"].lower()))
@@ -92,6 +99,7 @@ def rankings(days=None, me=None):
             lambda p: f"{p['wins']} win{'s' if p['wins'] != 1 else ''}" + (f" · {p['championships']}🏆" if p["championships"] else ""), unit="glory"),
         top("Top scorers", "⚽", lambda p: p["goals"], str, lambda p: f"{p['matches']} match{'es' if p['matches'] != 1 else ''}", unit="goals"),
         top("Top inviters", "🌸", lambda p: p["invited"], str, lambda p: "friends joined", unit="joined"),
+        top("Top catchers", "👆", lambda p: p["caught"], lambda v: f"{v:,}", favourite, unit="caught"),
     ]
     mine = next((p for p in main if p["me"]), None)
     return {"main": main, "boards": [b for b in boards if b["rows"]], "me": mine, "count": len(main), "days": days, "when": when}

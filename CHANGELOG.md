@@ -7,7 +7,8 @@
   disco chickens and falling vegetables, each in its own way. The big saucer
   takes five taps.
 - **Each hero's catches are counted**, by kind: on their page, on the
-  Leaderboards, and as a total in Numbers.
+  Leaderboards (a **Top catchers** top five and a full table), and as a total
+  in Numbers.
 
 ## Nevet in F-Droid
 

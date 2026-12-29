@@ -49,7 +49,7 @@ other pages redirect to `/login?why=members`.
 | POST | `/assets/<id>/species` | Pick which plant model it's drawn with: `species` = a catalog id, or `auto` (from the name) |
 | GET | `/gallery` | Photos/videos grouped by date |
 | GET | `/media/<path>` | One media file (guarded to stay inside `CAMERA_BASE_DIR`) |
-| GET | `/leaderboards` | The Leaderboards tab (`/stats` still works): the hero ranking by XP with a podium (`?period=7`, `30` or `all`: XP earned in that time), top fives (most active, steadiest rhythm, harvest, strongest fighters, glory, goals, inviters), the mud arena (glory, records, the tournament's bracket, the hall of champions), football, the latest matches, and the stats other programs send |
+| GET | `/leaderboards` | The Leaderboards tab (`/stats` still works): the hero ranking by XP with a podium (`?period=7`, `30` or `all`: XP earned in that time), top fives (most active, steadiest rhythm, harvest, strongest fighters, glory, goals, inviters, catchers), the mud arena (glory, records, the tournament's bracket, the hall of champions), football, the latest matches, and the stats other programs send |
 | GET | `/settings` | ⚙️ Settings (members; the gear in the top bar): you, the look, this farm (more for admins), System (the logs and `sysinfo.facts()`: version from `.git`, device, uptime, Python, database size, free space) |
 | GET | `/logs` | System logs (watchdog, capture, web app, updates), refreshes every 5s; under Settings › System |
 | GET | `/manifest.webmanifest`, `/sw.js`, `/offline` | the home-screen app: its name and icons, its service worker, and the page it shows when Nevet is out of reach |

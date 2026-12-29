@@ -618,7 +618,8 @@ own way:
 
 The banner counts yours as you go. They're also added up for the hero who's
 signed in: **Caught on the farm** on the hero's page (each kind, today, and
-all time), everyone's on the **Leaderboards**, and the farm's total in
+all time), everyone's on the **Leaderboards** (a **Top catchers** top five
+and a full table by kind), and the farm's total in
 **Numbers**. It's just for fun: no XP. Guests can tap too, but aren't
 counted. (The unicorn stays: tapping it opens the event.)
 
@@ -1181,8 +1182,8 @@ The **🏆 Leaderboards** tab (next to Dashboard and Time, at
 earned in that time) or all time. The top three stand on a podium, your
 own place shows at the top ("You're #4 of 19"), and smaller top fives
 show the most active, the steadiest rhythm, the top harvesters (kg), the
-worm feeders (kg of food), the strongest fighters, arena glory, top scorers
-and top inviters. The
+worm feeders (kg of food), the strongest fighters, arena glory, top scorers,
+top inviters and the **top catchers** (surprises tapped away on the farm). The
 dashboard has a little board with this week's top five and the arena's
 champion.
 

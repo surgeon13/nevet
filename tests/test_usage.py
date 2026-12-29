@@ -5,6 +5,7 @@ import json
 import pytest
 
 import farm_db
+import leaderboards
 import usage
 from conftest import SEED
 
@@ -139,4 +140,9 @@ def test_surprises_tapped_on_the_farm_are_counted_for_each_hero(member, admin, g
     assert sum(r["total"] for r in board) == sum(usage.catches(r["id"])["total"] for r in board)
     assert guest.get("/api/catches").status_code != 200
     assert "Flying frogs" in member.get(f"/growers/{dana}").get_data(as_text=True)
+    top = next(b for b in leaderboards.rankings(7, dana)["boards"] if b["title"] == "Top catchers")
+    assert [(r["name"], r["value"]) for r in top["rows"]] == [("Dana", "409"), ("Michael", "3")] and "flying frogs" in top["rows"][0]["sub"]
+    main = leaderboards.rankings(None, dana)["main"]                              # (the hero ranking is still garden work only)
+    assert [p["xp"] for p in main] == sorted((p["xp"] for p in main), reverse=True)
+    assert "Top catchers" in member.get("/stats").get_data(as_text=True)
     assert "Caught on the farm" in member.get("/stats").get_data(as_text=True) and "tapped away" in member.get("/numbers").get_data(as_text=True)
