@@ -67,7 +67,8 @@ in one go.
   dashboard has a clear "what's on" card above the brain too).
 - 🎈 **Events** for parties, festivals and work days: the next ones on the
   dashboard with one-tap "Going", a QR code and printable poster to invite
-  people, volunteer jobs, a map of the site, check-ins and photos. While
+  people, volunteer jobs, a map of the site, a venue plan with tables and seats,
+  check-ins and photos. While
   one is on it drives the 3D farm, with its line-up on the stage.
 - 🏪 **Places that do things**: venues on the map that host events, and
   points of sale and service (bars, food stalls, the farm stand, shops,

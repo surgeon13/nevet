@@ -282,6 +282,15 @@ def get_conn():
         );
         CREATE INDEX IF NOT EXISTS idx_event_notes ON event_notes(event_id, at);
         CREATE INDEX IF NOT EXISTS idx_event_heads ON event_headcount(event_id, at);
+        -- an event's rooms, drawn in metres (venue_plan.py), and who sits where: a hero, or a typed name
+        CREATE TABLE IF NOT EXISTS event_plans (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+            name TEXT NOT NULL, doc TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1,
+            image BLOB, image_type TEXT, updated_by INTEGER, updated_at TEXT);
+        CREATE INDEX IF NOT EXISTS idx_event_plans ON event_plans(event_id);
+        CREATE TABLE IF NOT EXISTS event_seats (
+            plan_id INTEGER NOT NULL REFERENCES event_plans(id) ON DELETE CASCADE, item TEXT NOT NULL, n INTEGER NOT NULL,
+            grower_id INTEGER, name TEXT, PRIMARY KEY (plan_id, item, n));
     """)
     # NFC / RFID tags (added later, see tags.py): a sticker on a plant, a card for a whole-farm action,
     # an event's check-in tag or a hero's key fob; tag_scans keeps every tap and every reader scan.
@@ -1155,7 +1164,7 @@ def purge_hero(grower_id):
         conn.execute("UPDATE map_features SET updated_by = NULL WHERE updated_by = ?", (grower_id,))
         conn.execute("DELETE FROM relationships WHERE a_id = ? OR b_id = ?", (grower_id, grower_id))
         conn.execute("DELETE FROM group_members WHERE grower_id = ?", (grower_id,))
-        for table in ("event_rsvps", "event_task_people", "event_checkins", "event_feedback"):
+        for table in ("event_rsvps", "event_task_people", "event_checkins", "event_feedback", "event_seats"):
             conn.execute(f"DELETE FROM {table} WHERE grower_id = ?", (grower_id,))
         conn.execute("UPDATE event_notes SET grower_id = NULL WHERE grower_id = ?", (grower_id,))
         conn.execute("UPDATE event_headcount SET by_id = NULL WHERE by_id = ?", (grower_id,))

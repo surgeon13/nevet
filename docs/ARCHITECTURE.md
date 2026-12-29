@@ -291,6 +291,12 @@ A Flask app served by waitress on port 8000:
   `D.event` and the garden as a faded `D.background`, saving through
   `/api/events/<id>/map/*`. `today.py`, `timeline.py` and the farm page
   (`data.event`) read events too.
+- **Venue plans** — `venue_plan.py`: an event's rooms, drawn in metres.
+  `event_plans` keeps each as one JSON document (`room`, `items`) with a
+  `version`, so a save over somebody else's is refused; `clean()` checks
+  every document on the way in. `event_seats` says who sits where (a hero
+  has one seat per event), and seats that vanish from the drawing are given
+  up. `static/js/venue-plan.js` draws it as one SVG whose units are metres.
 - **The village view's levels** — `farm_levels.py`. `PLACES` gives the
   three places with a level one measure each from the records (garden
   beds: plants added; waterflow: waterings; mother tree: heroes), and

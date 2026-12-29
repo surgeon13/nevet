@@ -14,6 +14,7 @@ from flask import Flask, render_template, request, redirect, url_for, session, s
 from logging_config import setup_logging, LOGS_DIR
 import about
 import usage
+import venue_plan
 import fights
 import sysinfo
 import activity_views as av
@@ -1824,7 +1825,7 @@ def event_page(event_id):
         notes=events.notes(event_id), photos=events.photos(ev), feedback=fb,
         my_feedback=next((f for f in fb if f["grower_id"] == me), None),
         summary=events.summary(ev), arrivals=events.arrivals(ev), lineup=events.lineup(ev), on_now=events.now_next(ev)[0],
-        map_count=len(garden_map.list_features(event_id)),
+        map_count=len(garden_map.list_features(event_id)), plan=venue_plan.numbers(event_id), my_seat=venue_plan.seats_of(event_id).get(me),
         venue=_venue_feature(ev), points=[p for p in places.board(event_id)["places"] if p["pos"]], statuses=places.STATUS,
         acts=dict(events.FARM_ACTS),
         link=_event_link(ev), qr_svg=_event_qr(ev, scale=5),
@@ -2040,6 +2041,114 @@ def api_event_map_deleted(event_id):
     _event_or_404(event_id)
     return jsonify({"features": [garden_map.feature_dict(r) | {"deleted_at": r["deleted_at"]}
                                  for r in garden_map.recently_deleted(event_id=event_id)]})
+
+
+# ---------- venue plans: an event's rooms, tables and seats (venue_plan.py) ----------
+def _plan_or_404(pid, manage=True):
+    """A plan of a live event (which only its organizer and the admin may change)."""
+    r = venue_plan.row(pid)
+    ev = events.get(r["event_id"]) if r else None
+    if not ev:
+        abort(404)
+    if manage and not events.can_manage(ev, g.user):
+        abort(403)
+    return r, ev
+
+
+def _plan_data(ev):
+    manage = events.can_manage(ev, g.user)
+    points = [{"id": p["id"], "name": p["name"], "status": p.get("status"), "status_label": p.get("status_label") or "",
+               "color": (places.STATUS.get(p.get("status")) or {}).get("color", "#b9bfb9"), "url": url_for("pos_page", fid=p["id"])}
+              for p in places.board(ev["id"])["places"] if p["pos"]]
+    return {"plans": venue_plan.plans(ev["id"]), "manage": manage, "me": g.user["id"], "points": points,
+            "coming": {"expected": ev["expected"], "waiting": venue_plan.unseated(ev["id"])},
+            "heroes": [{"id": r["id"], "name": r["name"]} for r in farm_db.list_growers()] if manage else []}
+
+
+@app.route("/events/<int:event_id>/plan")
+def event_plan(event_id):
+    ev = _event_or_404(event_id)
+    first = request.args.get("plan", type=int)
+    return render_template("venue_plan.html", ev=ev, data=_plan_data(ev), first=first, others=venue_plan.others(event_id), order=list(venue_plan.ITEMS),
+                           items={k: dict(zip(("group", "emoji", "label", "w", "h", "n"), v)) for k, v in venue_plan.ITEMS.items()},
+                           templates=[{"id": k, "emoji": v[0], "name": v[1], "w": v[2], "h": v[3]} for k, v in venue_plan.TEMPLATES.items()],
+                           suggest=venue_plan.BY_KIND.get(ev["kind"], "party"))
+
+
+@app.route("/api/events/<int:event_id>/plans", methods=["GET", "POST"])
+def api_event_plans(event_id):
+    ev = _event_or_404(event_id)
+    if request.method == "GET":
+        return jsonify(_plan_data(ev))
+    _event_manager(ev)
+    d = request.get_json(silent=True) or {}
+    try:
+        pid = venue_plan.create(event_id, d.get("name"), d.get("template"), d.get("copy") if isinstance(d.get("copy"), int) else None, g.user["id"])
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    return jsonify(_plan_data(ev) | {"created": pid})
+
+
+@app.route("/api/plans/<int:pid>", methods=["POST"])
+def api_plan_save(pid):
+    _r, ev = _plan_or_404(pid)
+    d = request.get_json(silent=True) or {}
+    try:
+        version = venue_plan.save(pid, d.get("version"), d.get("doc"), d.get("name"), g.user["id"])
+    except venue_plan.Conflict as e:
+        return jsonify(_plan_data(ev) | {"error": str(e)}), 409
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    return jsonify({"version": version, "seats": next(p["seats"] for p in venue_plan.plans(ev["id"]) if p["id"] == pid)})
+
+
+@app.route("/api/plans/<int:pid>/delete", methods=["POST"])
+def api_plan_delete(pid):
+    _r, ev = _plan_or_404(pid)
+    venue_plan.delete(pid)
+    return jsonify(_plan_data(ev))
+
+
+@app.route("/api/plans/<int:pid>/image", methods=["GET", "POST"])
+def api_plan_image(pid):
+    """The picture under a plan (a photo of the real floor plan, to trace over). POST: the file's bytes, or nothing to
+    take it away."""
+    _r, ev = _plan_or_404(pid, manage=request.method == "POST")
+    if request.method == "GET":
+        got = venue_plan.image(pid)
+        if not got:
+            abort(404)
+        return app.response_class(got[0], mimetype=got[1], headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=600"})
+    if (request.content_length or 0) > venue_plan.IMAGE_MAX:
+        return jsonify({"error": "That picture is too big (3 MB at most)."}), 413
+    try:
+        venue_plan.set_image(pid, request.get_data(cache=False))
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    return jsonify(_plan_data(ev))
+
+
+@app.route("/api/plans/<int:pid>/seat", methods=["POST"])
+def api_plan_seat(pid):
+    """Who sits where. The organizer: {"item", "n", "hero" or "name" (neither: free the seat)}, or {"auto": true} for
+    everyone who's coming. Anyone: {"item", "n", "me": true} where seats are open to choose, {"leave": true}."""
+    r, ev = _plan_or_404(pid, manage=False)
+    d, me = request.get_json(silent=True) or {}, g.user["id"]
+    extra = {}
+    try:
+        if d.get("leave"):
+            venue_plan.stand_up(ev["id"], me)
+        elif d.get("me"):
+            venue_plan.take(pid, str(d.get("item") or ""), int(d.get("n") or 0), me)
+        elif not events.can_manage(ev, g.user):
+            abort(403)
+        elif d.get("auto"):
+            extra["seated"], extra["left"] = venue_plan.seat_everyone(pid)
+        else:
+            venue_plan.seat(pid, str(d.get("item") or ""), int(d.get("n") or 0), d.get("hero") if isinstance(d.get("hero"), int) else None, d.get("name"))
+    except (TypeError, ValueError) as e:
+        return jsonify({"error": str(e) if isinstance(e, ValueError) else "Choose a seat."}), 400
+    return jsonify(_plan_data(ev) | extra)
 
 
 # ---------- places: venues, points of sale and service, supplies, the control room (places.py) ----------

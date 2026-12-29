@@ -83,9 +83,16 @@
 {% macro map_panel() %}
 <section class="ev-panel" id="map">
   <h3>🗺️ Event map</h3>
-  <p class="muted">Map the surroundings: draw the stage, dance floor, food, parking, camping and keep-out areas, and pin the entrance, toilets, first aid, water and power, right on top of the garden map.</p>
+  <p class="muted">Outside, the big picture: draw the stage, dance floor, food, parking, camping and keep-out areas, and pin the entrance, toilets, first aid, water and power, right on top of the garden map.</p>
   <p style="margin: 0 0 10px;">{% if map_count %}<b>{{ map_count }}</b> thing{{ 's' if map_count != 1 }} mapped{% if s.mapped_m2 %} · {{ '{:,.0f}'.format(s.mapped_m2) }} m² of areas{% endif %}.{% else %}Nothing mapped yet.{% endif %}</p>
   <a class="btn btn-primary btn-small" href="{{ url_for('event_map', event_id=ev.id) }}">{{ 'Open the event map' if map_count else 'Start mapping' }}</a>
+</section>
+<section class="ev-panel" id="plan">
+  <h3>📐 Venue plan</h3>
+  <p class="muted">Inside, up close: the tables with their seats, the bar, the stage, doors and walls, in real metres.</p>
+  {% if my_seat %}<p class="ev-seat">🪑 Your seat: <b>{{ my_seat }}</b></p>{% endif %}
+  <p style="margin: 0 0 10px;">{% if plan.plans %}<b>{{ plan.plans }}</b> plan{{ 's' if plan.plans != 1 }}{% if plan.seats %} · <b>{{ plan.seats }}</b> seats, {{ plan.taken }} taken{% if ev.expected %} · {{ ev.expected }} people coming{% endif %}{% endif %}.{% else %}Nothing drawn yet.{% endif %}</p>
+  {% if plan.plans or manage %}<a class="btn btn-primary btn-small" href="{{ url_for('event_plan', event_id=ev.id) }}">{{ 'Open the plan' if plan.plans else 'Draw the venue' }}</a>{% endif %}
 </section>
 <section class="ev-panel" id="points">
   <h3>🏪 Points of sale and service</h3>
@@ -284,6 +291,7 @@
 </div>
 <div class="ev-actions">
   <a class="btn btn-ghost btn-small" href="{{ url_for('event_map', event_id=ev.id) }}">🗺️ Event map</a>
+  {% if plan.plans or manage %}<a class="btn btn-ghost btn-small" href="{{ url_for('event_plan', event_id=ev.id) }}">📐 Venue plan</a>{% endif %}
   <a class="btn btn-ghost btn-small" href="{{ url_for('event_control', event_id=ev.id) }}">🎛️ Control room</a>
   <a class="btn btn-ghost btn-small" href="{{ url_for('tags_page', kind='event', target=ev.id) }}#new">🏷️ Check-in tag</a>
   <a class="btn btn-ghost btn-small" href="{{ url_for('farm_page', act=ev.farm_act) }}">✨ On the 3D farm: {{ acts.get(ev.farm_act, 'Party') }}</a>

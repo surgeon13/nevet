@@ -40,6 +40,7 @@ other pages redirect to `/login?why=members`.
 | GET | `/map` | Garden map: draw beds/areas, paths and points, pin plants; `?asset=ID` shows (or starts pinning) that plant, `?place=ID` opens a place's panel |
 | GET | `/map/control` | The control room for the garden map's places (venues, farm stand, storage) |
 | GET | `/events/<id>/map` | An event's map (`?place=ID` opens a place's panel) |
+| GET | `/events/<id>/plan` | The event's venue plan: rooms, tables and seats |
 | GET | `/events/<id>/control` | The event's control room: every point of sale and service live, alerts, the supplies board |
 | GET/POST | `/pos` | Registers: every register you can sell at (members); POST `name`, `preset` (or empty), `where` (an event's id, or empty for the garden) makes a new register in one step and opens it with `?new=1` |
 | GET | `/pos/<id>` | POS mode: the register of one point of sale (the crew, the admin, or anyone while it has no crew); `?new=1` shows the first-time tips |
@@ -200,6 +201,10 @@ sale), `section`, `sold`, `sold_today`, `low_now`, `out`), `sales`
 | POST | `/api/places/<id>/preset` | `{"preset": "farm" \| "bar" \| "club" \| "restaurant" \| "shop" \| "members" \| "festival"}` adds a starter menu |
 | POST | `/api/flows` | Supplies: `{"to_id", "from_id" (null: from anyone), "item", "qty", "unit", "note", "send"}` (`send`: on the way now) |
 | POST | `/api/flows/<id>/send` \| `arrive` \| `cancel` | Moves them along (`send` may say `{"from_id"}`); the stock follows |
+| GET, POST | `/api/events/<id>/plans` | The event's venue plans with their seats, and who's coming. POST (organizer, admin) makes one: `name`, `template` or `copy` (a plan's id) |
+| POST | `/api/plans/<id>`, `/api/plans/<id>/delete` | Save `doc` over `version` (organizer, admin; 409 with the newest plans if somebody saved in between), or delete it |
+| GET, POST | `/api/plans/<id>/image` | The picture to trace over: the raw JPEG, PNG or WebP (3 MB at most), empty to remove it |
+| POST | `/api/plans/<id>/seat` | `{item, n, hero}` or `{item, n, name}` gives a seat, `{auto: true}` seats everyone (organizer, admin); `{item, n, me: true}` takes one if the plan is open, `{leave: true}` gives it up |
 | GET | `/api/map/board`, `/api/events/<id>/board` | The control room: `places`, `flows`, `alerts` (worst first), `totals`, the `event` |
 
 ### The register (`/api/pos/<place_id>/...`)

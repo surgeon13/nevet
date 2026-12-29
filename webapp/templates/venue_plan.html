@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Nevet — {{ ev.title }} · venue plan{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf_token() }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='venue-plan.css') }}">{% endblock %}
+{% block main_attrs %} class="vp-main"{% endblock %}
+{% block fab %}{% endblock %}
+{% block content %}
+<div class="vp" id="vp">
+  <div class="vp-head">
+    <a class="vp-back" href="{{ url_for('event_page', event_id=ev.id) }}" aria-label="Back to {{ ev.title }}">‹</a>
+    <div class="vp-tabs" id="vp-tabs" role="tablist" aria-label="Plans"></div>
+    <span class="vp-saved" id="vp-saved" role="status"></span>
+    <button type="button" class="btn btn-ghost btn-small" id="vp-more" aria-haspopup="true" aria-label="More">⋯</button>
+    <button type="button" class="btn btn-primary btn-small" id="vp-edit" hidden>Edit</button>
+  </div>
+  <h2 class="vp-print-title">{{ ev.title }} · {{ ev.when }}</h2>
+  <div class="vp-stage" id="vp-stage">
+    <svg id="vp-svg" xmlns="http://www.w3.org/2000/svg" tabindex="0" role="application" aria-label="Venue plan"></svg>
+    <div class="vp-zoom"><button type="button" data-z="in" aria-label="Zoom in">+</button><button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="fit" aria-label="Show it all">⤢</button></div>
+    <div class="vp-undo" id="vp-undo" hidden><button type="button" data-u="undo" aria-label="Undo">↶</button><button type="button" data-u="redo" aria-label="Redo">↷</button></div>
+    <div class="vp-start" id="vp-start" hidden></div>
+  </div>
+  <div class="vp-panel" id="vp-panel"></div>
+  <div class="vp-list" id="vp-list"></div>
+  <dialog class="vp-dialog" id="vp-dialog"></dialog>
+  <input type="file" id="vp-file" accept="image/*" hidden>
+  <div class="vp-toast" id="vp-toast" role="status" hidden></div>
+</div>
+<script>window.NEVET_VENUE = {{ {"data": data, "items": items, "order": order, "templates": templates, "suggest": suggest, "others": others, "first": first, "title": ev.title,
+  "urls": {"plans": url_for("api_event_plans", event_id=ev.id), "plan": "/api/plans/", "map": url_for("event_map", event_id=ev.id)}} | tojson }};</script>
+<script src="{{ url_for('static', filename='js/venue-plan.js') }}"></script>
+{% endblock %}

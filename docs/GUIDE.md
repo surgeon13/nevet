@@ -695,6 +695,31 @@ with "on now" marked. Afterwards the event's numbers include the **garden
 work** done while it was on: jobs, helpers, kilograms harvested and fed to
 the worms, and the XP earned.
 
+### The venue plan: tables, seats, the bar
+
+The event map is the big picture, outdoors on a real map. For a room, a
+hall or a yard, open the event and tap **📐 Venue plan**. The event's
+organizer (and the admin) draws it; every member can look.
+
+- **Start** from the nearest one: a party in a hall, dinner at long tables,
+  a club night, a show with rows of chairs, a yard with a fire, a festival
+  field or an empty room. Everything is in real metres.
+- **Add** tables, chairs, sofas, the bar, food, the DJ, a dance floor, a
+  stage, walls, doors, toilets and more: tap one, then drag it. The top
+  handle turns it and the corner one stretches it. **Repeat** makes a whole
+  block (3 across, 2 down) and numbers the tables. Undo and redo are there,
+  and it saves by itself.
+- **⋯** has the room's size and name, more rooms, a copy from another event,
+  and **a picture to trace over**: a photo or drawing of the venue's own
+  floor plan, laid faintly underneath.
+- **Seats**: tap a table, then a seat, and choose who sits there: someone
+  who's coming, one of their guests, or any name. **Seat everyone** puts all
+  who are coming at the tables, each with their own guests where there's
+  room. Or let **people choose their own seats**. Everyone sees their seat
+  on the event page.
+- A bar or stall can be tied to its **register**, and shows how it's doing.
+- **Print it** with the seating list for the door, or save it as a picture.
+
 ### Places: venues, points of sale and supplies
 
 Any point or area on a map can be a **place**. Tap it on the map: below

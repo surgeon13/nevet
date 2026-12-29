@@ -1,5 +1,15 @@
 # Changelog
 
+## Venue plans
+
+- **📐 Venue plan** on every event: draw the room in real metres, with tables
+  and their seats, the bar, the DJ, the dance floor, walls and doors. Start
+  from a ready room or trace over a picture of the venue's own plan.
+- **Seating**: give seats to people and their guests, seat everyone in one
+  tap, or let people choose. Everyone sees their seat on the event page.
+- Print it with the seating list, or save it as a picture. The event map
+  stays for the big picture outdoors.
+
 ## Tap every surprise
 
 - **Everything that visits the 3D farm can be tapped away now**, not only the

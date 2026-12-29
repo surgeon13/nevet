@@ -11,6 +11,7 @@ Each event has a time and place, and gathers data as it goes:
 
 An event also has its own map on top of the garden map (garden_map.py,
 EVENT_CATEGORIES: stage, dance floor, food, parking, first aid...).
+And it can have plans of its rooms, with tables and seats (venue_plan.py).
 Tables are created in farm_db.get_conn().
 """
 import csv
@@ -20,6 +21,7 @@ import re
 from datetime import datetime, timedelta
 
 import farm_db
+import venue_plan
 
 # id, label, emoji, what the heroes do on the 3D farm meanwhile
 KINDS = [
@@ -485,7 +487,7 @@ def people_csv(ev):
 
     def row(gid, name):
         return rows.setdefault(gid, {"hero": name, "answer": "", "guests": "", "bringing": "", "checked_in": "",
-                                     "tasks": [], "rating": "", "comment": ""})
+                                     "tasks": [], "rating": "", "comment": "", "seat": ""})
     for r in rsvps(ev["id"]):
         x = row(r["grower_id"], r["name"])
         x.update(answer=ANSWERS.get(r["answer"], r["answer"]), guests=r["guests"] or "", bringing=r["bring"] or "")
@@ -497,11 +499,14 @@ def people_csv(ev):
     for f in feedback(ev["id"]):
         x = row(f["grower_id"], f["name"])
         x.update(rating=f["rating"], comment=f["comment"] or "")
+    sits = venue_plan.seats_of(ev["id"])
+    for gid, x in rows.items():
+        x["seat"] = sits.get(gid, "")
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["Hero", "Answer", "Guests", "Bringing", "Checked in", "Volunteer tasks", "Rating", "Comment"])
+    w.writerow(["Hero", "Answer", "Guests", "Bringing", "Checked in", "Volunteer tasks", "Rating", "Comment", "Seat"])
     for x in sorted(rows.values(), key=lambda x: x["hero"].lower()):
-        w.writerow([x["hero"], x["answer"], x["guests"], x["bringing"], x["checked_in"], "; ".join(x["tasks"]), x["rating"], x["comment"]])
+        w.writerow([x["hero"], x["answer"], x["guests"], x["bringing"], x["checked_in"], "; ".join(x["tasks"]), x["rating"], x["comment"], x["seat"]])
     w.writerow([])
     w.writerow(["Walk-ins at the gate (+1 / -1)", "Time"])
     for h in _q("SELECT delta, at FROM event_headcount WHERE event_id = ? ORDER BY at", (ev["id"],)):
@@ -527,6 +532,7 @@ def export(ev):
         "photos": [p["path"] for p in photos(ev, 1000)],
         "map": garden_map.feature_collection(event_id=ev["id"], garden_name=ev["title"]),
         "places": places_export(ev),
+        "venue_plans": venue_plan.export(ev["id"]),
     }
 
 

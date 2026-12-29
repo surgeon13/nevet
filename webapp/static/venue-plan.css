@@ -1,0 +1,58 @@
+/* Venue plans (venue_plan.html): the drawing on top, what you can add or change below it */
+.vp-main { max-width: 1200px; padding-top: 8px; }
+.vp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.vp-head { display: flex; align-items: center; gap: 8px; }
+.vp-back { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text); font-size: 24px; line-height: 1; text-decoration: none; }
+.vp-tabs { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.vp-tabs button { flex: none; min-height: 40px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-card); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.vp-tabs button[aria-selected=true] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--bg-card)); }
+.vp-head .btn { min-height: 40px; } .vp-saved { font-size: 12px; color: var(--text-dim); white-space: nowrap; }
+.vp-print-title { display: none; }
+.vp-stage { position: relative; height: 56vh; min-height: 300px; border: 1px solid var(--border); border-radius: 18px; overflow: hidden; background: color-mix(in srgb, var(--text) 8%, var(--bg)); }
+.vp-stage svg { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
+.vp-stage svg:focus-visible { box-shadow: inset 0 0 0 3px #1a73e8; }
+.vp-zoom, .vp-undo { position: absolute; bottom: 10px; display: flex; gap: 6px; } .vp-zoom { right: 10px; } .vp-undo { left: 10px; } .vp-undo[hidden] { display: none; }
+.vp-zoom button, .vp-undo button { width: 42px; height: 42px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-card); color: var(--text); font-size: 20px; line-height: 1; cursor: pointer; }
+.vp-undo button:disabled { opacity: .35; }
+.vp-start { position: absolute; inset: 0; overflow: auto; padding: 16px; background: var(--bg-card); }
+.vp-stage.starting { height: auto; } .vp-stage.starting svg, .vp-stage.starting .vp-zoom, .vp-stage.starting .vp-undo { display: none; } .starting .vp-start { position: static; }
+.vp-start h3 { margin: 0 0 4px; } .vp-temps { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 12px 0; }
+.vp-temps button { padding: 12px 8px; border: 2px solid var(--border); border-radius: 14px; background: var(--bg); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.vp-temps button.on { border-color: var(--accent); } .vp-temps span { display: block; font-size: 28px; } .vp-temps small { display: block; font-weight: 400; color: var(--text-dim); }
+.vp-panel:empty, .vp-list:empty { display: none; }
+.vp-panel, .vp-list { padding: 12px 14px; border: 1px solid var(--border); border-radius: 18px; background: var(--bg-card); }
+.vp-panel h3, .vp-list h3 { margin: 0 0 6px; font-size: 1.05rem; } .vp-panel p, .vp-list p { margin: 4px 0; }
+.vp-groups { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 8px; scrollbar-width: none; }
+.vp-groups button { flex: none; padding: 7px 12px; border: 1px solid var(--border); border-radius: 99px; background: none; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.vp-groups button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.vp-pal { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.vp-pal button { min-height: 66px; padding: 6px 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--text); font: inherit; font-size: 12.5px; line-height: 1.15; cursor: pointer; }
+.vp-pal span { display: block; font-size: 23px; line-height: 1.3; }
+.vp-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; } .vp-tools .btn { min-height: 42px; }
+.vp-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px 12px; margin: 8px 0; }
+.vp-fields label, .vp-dialog label { display: block; font-size: 13px; color: var(--text-dim); }
+.vp input[type=text], .vp input[type=number], .vp select { width: 100%; min-height: 42px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; font-size: 16px; }
+.vp-step { display: flex; gap: 6px; } .vp-step button { flex: none; width: 42px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font-size: 20px; cursor: pointer; } .vp-step input { text-align: center; }
+.vp-colors { display: flex; flex-wrap: wrap; gap: 6px; } .vp-colors button { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--border); cursor: pointer; } .vp-colors button[aria-pressed=true] { outline: 3px solid var(--accent); outline-offset: 1px; }
+.vp-seats { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.vp-seats button, .vp-seats span.s { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--text); font: inherit; text-align: left; }
+.vp-seats button { cursor: pointer; } .vp-seats i { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--border); font-style: normal; font-size: 12px; font-weight: 700; }
+.vp-seats .taken i { background: #4c9a5b; color: #fff; } .vp-seats .mine i { background: #f0b429; color: #3a2a00; } .vp-seats .free { color: var(--text-dim); }
+.vp-list details { border-top: 1px solid var(--border); padding: 8px 0; } .vp-list summary { cursor: pointer; font-weight: 600; } .vp-list summary small { font-weight: 400; color: var(--text-dim); }
+.vp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; } .vp-chips button, .vp-chips span { padding: 8px 12px; border: 1px solid var(--border); border-radius: 99px; background: var(--bg); color: var(--text); font: inherit; font-size: 14px; } .vp-chips button { cursor: pointer; min-height: 40px; }
+.vp-dialog { width: min(460px, calc(100vw - 24px)); max-height: 86vh; overflow: auto; padding: 16px; border: 0; border-radius: 20px; background: var(--bg-card); color: var(--text); box-shadow: 0 10px 40px rgba(0,0,0,.4); }
+.vp-dialog::backdrop { background: rgba(0,0,0,.45); } .vp-dialog h3 { margin: 0 0 8px; } .vp-dialog .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .vp-dialog .row .btn, .vp-dialog .menu .btn { min-height: 46px; }
+.vp-dialog .menu { display: grid; gap: 8px; } .vp-dialog .menu .btn { text-align: left; }
+.vp-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: 90vw; padding: 10px 16px; border-radius: 12px; background: #1f2d22; color: #fff; font-weight: 600; z-index: 50; } .vp-toast[hidden] { display: none; }
+.vp-check { display: flex !important; align-items: center; gap: 10px; min-height: 42px; color: var(--text) !important; font-size: 15px !important; } .vp-check input { width: 20px; height: 20px; }
+@media (max-width: 939px) { .vp-stage:not(.starting) { position: sticky; top: 58px; z-index: 5; } }
+@media (min-width: 940px) {
+  .vp { grid-template-columns: minmax(0, 1fr) 350px; grid-template-rows: auto auto minmax(0, 1fr); align-items: start; } .vp-head { grid-column: 1 / -1; }
+  .vp-stage { height: calc(100vh - 150px); grid-area: 2 / 1 / span 2 / 2; } .vp-stage.starting { height: auto; grid-column: 1 / -1; }
+  .vp-panel { grid-area: 2 / 2; } .vp-list { grid-area: 3 / 2; } .vp-panel:empty + .vp-list { grid-row: 2 / span 2; }
+}
+@media print {
+  body * { visibility: hidden; } .vp-stage, .vp-stage svg, .vp-stage svg *, .vp-print-title, .vp-list, .vp-list * { visibility: visible; }
+  .vp-zoom, .vp-undo, .vp-list button { display: none; } .vp { display: block; position: absolute; inset: 0; } .vp-head, .vp-panel { display: none; }
+  .vp-print-title { display: block; margin: 0 0 6px; font-size: 18px; color: #000; } .vp-stage { position: static !important; height: 165mm !important; border: 0; background: #fff; } .vp-list { border: 0; color: #000; background: #fff; }
+}
