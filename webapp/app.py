@@ -14,6 +14,7 @@ from flask import Flask, render_template, request, redirect, url_for, session, s
 from logging_config import setup_logging, LOGS_DIR
 import about
 import usage
+import event_menu
 import venue_plan
 import fights
 import sysinfo
@@ -83,7 +84,8 @@ traffic_counter = traffic.TrafficCounter(farm_db.get_conn).install(app)
 # as viewers (viewers.ENDPOINTS: the brain, the farm, the story, leaderboards...), but can't change anything.
 PUBLIC_ENDPOINTS = {"login", "register", "join", "invite_link", "event_join", "healthz", "static", "api_add_stats", "api_map_geojson", "api_tag_scan",
                     "cards_import", "api_site", "api_places_feed", "api_pay_webhook", "pay_test", "pay_done", "api_net_sync",
-                    "manifest", "service_worker", "offline"}
+                    "manifest", "service_worker", "offline",
+                    "event_menu_page", "api_event_menu"}               # (an event's menu, only if its organizer opened it to everyone)
 # their own API key (or the Pi itself), a provider's signature, another Nevet's signature:
 CSRF_EXEMPT = {"api_add_stats", "api_tag_scan", "api_pay_webhook", "api_net_sync"}
 # A device turned into a self-service register (kiosk.py) is signed out and can only open these (and the static files):
@@ -1825,7 +1827,7 @@ def event_page(event_id):
         notes=events.notes(event_id), photos=events.photos(ev), feedback=fb,
         my_feedback=next((f for f in fb if f["grower_id"] == me), None),
         summary=events.summary(ev), arrivals=events.arrivals(ev), lineup=events.lineup(ev), on_now=events.now_next(ev)[0],
-        map_count=len(garden_map.list_features(event_id)), plan=venue_plan.numbers(event_id), my_seat=venue_plan.seats_of(event_id).get(me),
+        map_count=len(garden_map.list_features(event_id)), plan=venue_plan.numbers(event_id), menu=event_menu.numbers(event_id), my_seat=venue_plan.seats_of(event_id).get(me),
         venue=_venue_feature(ev), points=[p for p in places.board(event_id)["places"] if p["pos"]], statuses=places.STATUS,
         acts=dict(events.FARM_ACTS),
         link=_event_link(ev), qr_svg=_event_qr(ev, scale=5),
@@ -2041,6 +2043,83 @@ def api_event_map_deleted(event_id):
     _event_or_404(event_id)
     return jsonify({"features": [garden_map.feature_dict(r) | {"deleted_at": r["deleted_at"]}
                                  for r in garden_map.recently_deleted(event_id=event_id)]})
+
+
+# ---------- the menu: what an event has to eat and drink (event_menu.py) ----------
+def _menu_data(ev):
+    """The menu for whoever is asking: readers get what's on it; the organizer and the admin also how it's put together."""
+    manage = bool(g.user) and events.can_manage(ev, g.user)
+    doc = event_menu.view(ev["id"])
+    if not manage:
+        return {"manage": False, "doc": {"note": doc["note"], "sections": [
+            {"id": s["id"], "name": s["name"], "items": [{k: i[k] for k in ("id", "name", "about", "price", "tags", "out")} for i in s["items"]]}
+            for s in doc["sections"] if s["items"]]}}
+    return {"manage": True, "doc": doc, "version": event_menu.get(ev["id"])[1], "others": event_menu.others(ev["id"]),
+            "points": [{"id": p["id"], "name": p["name"], "url": url_for("pos_page", fid=p["id"]), "sells": sum(i["for_sale"] for i in p["items"])}
+                       for p in event_menu.points(ev["id"])]}
+
+
+def _menu_event(event_id):
+    """The event, if this visitor may read its menu: members, and everyone else once the organizer opened it."""
+    ev = events.get(event_id)
+    return ev if ev and (g.user or event_menu.get(event_id)[0]["public"]) else None
+
+
+@app.route("/events/<int:event_id>/menu")
+def event_menu_page(event_id):
+    ev = _menu_event(event_id)
+    if not ev:
+        if g.user:
+            abort(404)
+        return redirect(url_for("login", next=request.path, why="members"))
+    return render_template("event_menu.html", ev=ev, data=_menu_data(ev), currency=places.currency_default(),
+                           tags=[{"id": k, "emoji": v[0], "label": v[1], "diet": v[2]} for k, v in event_menu.TAGS.items()])
+
+
+@app.route("/events/<int:event_id>/menu/cards")
+def event_menu_cards(event_id):
+    """A sheet of small cards for the tables and the bar, each with the QR code of the menu."""
+    ev = _event_or_404(event_id)
+    link = _tag_base() + f"events/{event_id}/menu"
+    return render_template("event_menu_cards.html", ev=ev, public=event_menu.get(event_id)[0]["public"], shown=link.split("://", 1)[-1],
+                           qr_svg=qr.svg(qr.encode(link), quiet=2, scale=6, title="QR code of the menu"))
+
+
+@app.route("/api/events/<int:event_id>/menu", methods=["GET", "POST"])
+def api_event_menu(event_id):
+    ev = _menu_event(event_id)
+    if not ev:
+        return jsonify({"error": "There's no menu to see here."}), 404 if g.user else 401
+    if request.method == "GET":
+        return jsonify(_menu_data(ev))
+    if not g.user:
+        return jsonify({"error": "login required"}), 401
+    _event_manager(ev)
+    d = request.get_json(silent=True)
+    d = d if isinstance(d, dict) else {}
+    extra = {}
+    try:
+        if isinstance(d.get("register"), str):                  # a new register at the event, for a section to be sold at
+            extra["register"] = pos.new_till(d["register"], "", event_id, g.user["id"])
+        else:
+            doc = d.get("doc")
+            if "doc" not in d:
+                doc = event_menu.view(event_id)
+                if "paste" in d:
+                    extra["added"] = event_menu.paste(doc, d["paste"])
+                elif "bring" in d:
+                    extra["added"] = event_menu.bring(doc, event_id, d["bring"])
+                elif "copy" in d:
+                    if not events.get(d["copy"] if isinstance(d["copy"], int) else 0):
+                        raise ValueError("That event isn't there any more.")
+                    doc = event_menu.copy(event_id, d["copy"])
+            event_menu.save(event_id, d.get("version"), doc, g.user, [x for x in d.get("push") or [] if isinstance(x, str)],
+                            [x for x in d.get("drop") or [] if isinstance(x, int)])
+    except event_menu.Conflict as e:
+        return jsonify(_menu_data(ev) | {"error": str(e)}), 409
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    return jsonify(_menu_data(ev) | extra)
 
 
 # ---------- venue plans: an event's rooms, tables and seats (venue_plan.py) ----------

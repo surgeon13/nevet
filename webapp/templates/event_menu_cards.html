@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ ev.title }} · menu cards</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #eee; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1e2a20; }
+  .bar { display: flex; gap: 10px; justify-content: center; align-items: center; padding: 12px 16px; flex-wrap: wrap; text-align: center; }
+  .bar button { font: inherit; padding: 10px 18px; border-radius: 999px; border: 0; background: #2f7a47; color: #fff; cursor: pointer; } .bar a { color: #2f7a47; }
+  .warn { flex-basis: 100%; margin: 0; }
+  .sheet { width: min(210mm, 100%); margin: 0 auto 24px; padding: 8mm; background: #fff; display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+  .card { border: 1px dashed #9aa79c; border-radius: 6mm; padding: 6mm 4mm; text-align: center; break-inside: avoid; }
+  .card h1 { margin: 0; font-size: 22px; } .card p { margin: 2mm 0; overflow-wrap: anywhere; } .card svg { width: 42mm; height: auto; max-width: 100%; } .card small { color: #5c6b5e; overflow-wrap: anywhere; }
+  @media print { body { background: #fff; } .bar { display: none; } .sheet { margin: 0; width: auto; padding: 0; } @page { size: A4; margin: 10mm; } }
+</style>
+</head>
+<body>
+<div class="bar">
+  <button type="button" onclick="window.print()">🖨️ Print</button>
+  <a href="{{ url_for('event_menu_page', event_id=ev.id) }}">Back to the menu</a>
+  {% if not public %}<p class="warn">Only members can open the menu now. To let everyone read it, choose “Anyone with the link can read it” under ⋯ on the menu.</p>{% endif %}
+</div>
+<div class="sheet">
+  {% for _ in range(6) %}<div class="card"><h1>🍽️ Menu</h1><p>{{ ev.title }}</p>{{ qr_svg | safe }}<p><b>Scan to see it</b></p><small>{{ shown }}</small></div>{% endfor %}
+</div>
+</body>
+</html>

@@ -720,6 +720,27 @@ organizer (and the admin) draws it; every member can look.
 - A bar or stall can be tied to its **register**, and shows how it's doing.
 - **Print it** with the seating list for the door, or save it as a picture.
 
+### The menu
+
+Open the event and tap **🍽️ Menu**. The event's organizer (and the admin)
+writes it; every member can read it.
+
+- **Add** things one by one, or **type or paste a whole list**: one thing a
+  line, like `Mulled wine, with orange 25`; a line that ends in `:` starts a
+  section. A thing can have a price, what's in it, and signs (vegan,
+  gluten-free, kosher, alcohol, has nuts and more). Readers can show only
+  what's vegan, vegetarian, gluten-free or kosher.
+- **Sold at a register**: tap **Change** on a section and choose a register
+  of the event, or make a new one there. Everything with a price goes on that
+  register, and the two stay the same: change a price or mark something sold
+  out in either place, and when the register's stock runs out the menu says
+  so. A register with a crew can only be changed by its crew (and the admin).
+- **Bring what a register sells** goes the other way: its items come to the
+  menu. You can also copy another event's menu.
+- **⋯** has printing, **QR cards for the tables**, a line at the top, and
+  **Anyone with the link can read it**: until you switch that on, only
+  members can open the menu.
+
 ### Places: venues, points of sale and supplies
 
 Any point or area on a map can be a **place**. Tap it on the map: below

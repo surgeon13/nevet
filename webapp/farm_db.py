@@ -291,6 +291,10 @@ def get_conn():
         CREATE TABLE IF NOT EXISTS event_seats (
             plan_id INTEGER NOT NULL REFERENCES event_plans(id) ON DELETE CASCADE, item TEXT NOT NULL, n INTEGER NOT NULL,
             grower_id INTEGER, name TEXT, PRIMARY KEY (plan_id, item, n));
+        -- what there is to eat and drink (event_menu.py): one JSON document an event
+        CREATE TABLE IF NOT EXISTS event_menus (
+            event_id INTEGER PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE, doc TEXT NOT NULL,
+            version INTEGER NOT NULL DEFAULT 1, updated_by INTEGER, updated_at TEXT);
     """)
     # NFC / RFID tags (added later, see tags.py): a sticker on a plant, a card for a whole-farm action,
     # an event's check-in tag or a hero's key fob; tag_scans keeps every tap and every reader scan.

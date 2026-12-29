@@ -94,6 +94,12 @@
   <p style="margin: 0 0 10px;">{% if plan.plans %}<b>{{ plan.plans }}</b> plan{{ 's' if plan.plans != 1 }}{% if plan.seats %} · <b>{{ plan.seats }}</b> seats, {{ plan.taken }} taken{% if ev.expected %} · {{ ev.expected }} people coming{% endif %}{% endif %}.{% else %}Nothing drawn yet.{% endif %}</p>
   {% if plan.plans or manage %}<a class="btn btn-primary btn-small" href="{{ url_for('event_plan', event_id=ev.id) }}">{{ 'Open the plan' if plan.plans else 'Draw the venue' }}</a>{% endif %}
 </section>
+<section class="ev-panel" id="menu">
+  <h3>🍽️ Menu</h3>
+  <p class="muted">What there is to eat and drink. Its sections can be sold at the registers, with the same prices.</p>
+  <p style="margin: 0 0 10px;">{% if menu['items'] %}<b>{{ menu['items'] }}</b> thing{{ 's' if menu['items'] != 1 }}: {{ menu.sections | join(', ') }}{% if menu.out %} · {{ menu.out }} sold out{% endif %}{% else %}Nothing on it yet{% endif %}.</p>
+  {% if menu['items'] or manage %}<a class="btn btn-primary btn-small" href="{{ url_for('event_menu_page', event_id=ev.id) }}">{{ 'See the menu' if menu['items'] else 'Write the menu' }}</a>{% endif %}
+</section>
 <section class="ev-panel" id="points">
   <h3>🏪 Points of sale and service</h3>
   {% if points %}
@@ -292,6 +298,7 @@
 <div class="ev-actions">
   <a class="btn btn-ghost btn-small" href="{{ url_for('event_map', event_id=ev.id) }}">🗺️ Event map</a>
   {% if plan.plans or manage %}<a class="btn btn-ghost btn-small" href="{{ url_for('event_plan', event_id=ev.id) }}">📐 Venue plan</a>{% endif %}
+  {% if menu['items'] or manage %}<a class="btn btn-ghost btn-small" href="{{ url_for('event_menu_page', event_id=ev.id) }}">🍽️ Menu</a>{% endif %}
   <a class="btn btn-ghost btn-small" href="{{ url_for('event_control', event_id=ev.id) }}">🎛️ Control room</a>
   <a class="btn btn-ghost btn-small" href="{{ url_for('tags_page', kind='event', target=ev.id) }}#new">🏷️ Check-in tag</a>
   <a class="btn btn-ghost btn-small" href="{{ url_for('farm_page', act=ev.farm_act) }}">✨ On the 3D farm: {{ acts.get(ev.farm_act, 'Party') }}</a>

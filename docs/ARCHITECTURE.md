@@ -291,6 +291,11 @@ A Flask app served by waitress on port 8000:
   `D.event` and the garden as a faded `D.background`, saving through
   `/api/events/<id>/map/*`. `today.py`, `timeline.py` and the farm page
   (`data.event`) read events too.
+- **Event menus** — `event_menu.py`: one JSON document an event
+  (`event_menus`), checked by `clean()`. A section's `place` is the register
+  that sells it, and `sell()` keeps `place_items` in step on every save; the
+  register's row is the truth for the price and the stock, and `view()` reads
+  it from there. Readers without an account get it only when `public` is on.
 - **Venue plans** — `venue_plan.py`: an event's rooms, drawn in metres.
   `event_plans` keeps each as one JSON document (`room`, `items`) with a
   `version`, so a save over somebody else's is refused; `clean()` checks

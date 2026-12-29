@@ -11,7 +11,7 @@ Each event has a time and place, and gathers data as it goes:
 
 An event also has its own map on top of the garden map (garden_map.py,
 EVENT_CATEGORIES: stage, dance floor, food, parking, first aid...).
-And it can have plans of its rooms, with tables and seats (venue_plan.py).
+And it can have plans of its rooms, with tables and seats (venue_plan.py), and a menu (event_menu.py).
 Tables are created in farm_db.get_conn().
 """
 import csv
@@ -21,6 +21,7 @@ import re
 from datetime import datetime, timedelta
 
 import farm_db
+import event_menu
 import venue_plan
 
 # id, label, emoji, what the heroes do on the 3D farm meanwhile
@@ -532,6 +533,7 @@ def export(ev):
         "photos": [p["path"] for p in photos(ev, 1000)],
         "map": garden_map.feature_collection(event_id=ev["id"], garden_name=ev["title"]),
         "places": places_export(ev),
+        "menu": event_menu.export(ev["id"]),
         "venue_plans": venue_plan.export(ev["id"]),
     }
 

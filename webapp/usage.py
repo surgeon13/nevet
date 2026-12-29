@@ -65,7 +65,7 @@ ENDPOINTS = {
     "log_action": "logging", "log_new": "logging", "activity": "logging",
     "map_page": "map", "control_room": "map", "event_map": "map",
     "events_page": "events", "event_page": "events", "event_new": "events", "event_edit": "events",
-    "event_control": "events", "event_plan": "events", "event_join": "events", "event_poster": "events",
+    "event_control": "events", "event_plan": "events", "event_menu_page": "events", "event_join": "events", "event_poster": "events",
     "time_page": "story", "digest_page": "story",
     "stats": "leaderboards", "powers_page": "leaderboards",
     "numbers_page": "numbers",

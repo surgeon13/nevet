@@ -1,5 +1,15 @@
 # Changelog
 
+## Event menus
+
+- **🍽️ Menu** on every event: sections, prices, what's in it, and signs like
+  vegan or has nuts. Type or paste a whole list at once, or copy another
+  event's.
+- **The menu and the register are one**: choose where a section is sold and
+  it's on that register, with the same prices and "sold out" in both.
+- Print it, or put QR cards on the tables. The organizer decides whether
+  people without an account can read it.
+
 ## Venue plans
 
 - **📐 Venue plan** on every event: draw the room in real metres, with tables

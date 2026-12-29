@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ ev.title }} · menu{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf_token() }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='event-menu.css') }}">{% endblock %}
+{% block main_attrs %} class="em-main"{% endblock %}
+{% block fab %}{% endblock %}
+{% block content %}
+<div class="em" id="em">
+  <div class="em-bar">
+    <a class="em-back" href="{{ url_for('event_page', event_id=ev.id) if current_user else url_for('event_join', event_id=ev.id) }}" aria-label="Back to {{ ev.title }}">‹</a>
+    <span class="em-gap" id="em-saved" role="status"></span>
+    <button type="button" class="btn btn-ghost btn-small" data-do="more">⋯<span class="em-sr"> More</span></button>
+    <button type="button" class="btn btn-primary btn-small" data-do="edit" id="em-edit" hidden>Edit</button>
+  </div>
+  <header class="em-head"><p>{{ ev.kind_info.emoji }} {{ ev.title }}</p><h2>Menu</h2><small>{{ ev.when }}</small></header>
+  <div id="em-body"></div>
+  <dialog class="em-dialog" id="em-dialog"></dialog>
+  <div class="em-toast" id="em-toast" role="status" hidden></div>
+</div>
+<script>window.NEVET_MENU = {{ {"data": data, "tags": tags, "currency": currency, "member": current_user is not none and current_user is defined, "url": url_for("api_event_menu", event_id=ev.id), "cards": url_for("event_menu_cards", event_id=ev.id)} | tojson }};</script>
+<script src="{{ url_for('static', filename='js/event-menu.js') }}"></script>
+{% endblock %}
