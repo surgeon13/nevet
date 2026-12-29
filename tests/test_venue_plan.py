@@ -1,6 +1,7 @@
 """Venue plans (venue_plan.py): rooms drawn in metres, checked on the way in; who may draw, who may sit; seats given out,
 chosen and lost; saving over somebody else's change; and the drawing screen itself in a real browser."""
 import os
+from datetime import date, timedelta
 
 import pytest
 
@@ -16,7 +17,7 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 40
 def ev():
     """A party of Michael's: Dana comes with two guests, Yoav alone, Noa can't."""
     ids = SEED["ids"]
-    eid = events.create({"title": "New Year's party", "kind": "party", "starts_at": "2026-12-31T21:00", "ends_at": None, "place": None,
+    eid = events.create({"title": "New Year's party", "kind": "party", "starts_at": (date.today() + timedelta(days=2)).isoformat() + "T21:00", "ends_at": None, "place": None,
                          "description": None, "capacity": None, "farm_act": "party"}, ids["Michael"])
     events.set_rsvp(eid, ids["Dana"], "going", 2)
     events.set_rsvp(eid, ids["Yoav"], "going")
