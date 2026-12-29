@@ -381,8 +381,9 @@ A Flask app served by waitress on port 8000:
   `surprise(id, {emoji, title, sub, weight, look, lookUp, lookDist, tilt, build})`. `build(S)` gets a
   stage (a spot near the heroes, speech bubbles, the heroes who watch and
   cheer, water splashes, timers, the banner) and returns `{step, done, state}`; it may move `S.at` (the frogs
-  go to the garden) and set `S.tap(e)` (a tap on the canvas goes to the surprise first: a frog to the pond, a bubble
-  to pop). Six so far: aliens (a portal, the 15 m saucer, escorts, a crop circle and a random three of the
+  go to the garden) and set `S.targets()`: what can be tapped now, as `[{p, r, hit}]`. A tap on the canvas goes to the
+  surprise first (`S.tap` finds the nearest target on the screen); `hit()` sends it away and calls `S.caught(kind)`, which
+  counts it in the banner and in `usage_marks` (`tap.<kind>`, `usage.CATCHES`) for the signed-in hero. Six so far: aliens (a portal, the 15 m saucer, escorts, a crop circle and a random three of the
   `ALIEN_EXTRAS`), zombies, frogs, bubbles, disco and veg. Crowds (60 frogs, 160 bubbles, 36 chickens, 90
   vegetables) are drawn with `crowd()`: one shape with its colours baked into vertex colours (`bake()`), one
   `InstancedMesh` plus one for its ink outline, so a crowd costs a few draw calls. Eaten plants carry `p.eaten`

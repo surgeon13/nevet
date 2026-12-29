@@ -618,7 +618,7 @@ def grower_page(grower_id):
         rel_candidates=[r for r in farm_db.list_growers() if r["id"] != grower_id],
         powers=pw, powers_k=games.LEVEL_POWER, skills=games.SKILLS, game_stats=games.hero_stats(grower_id), glory=games.glory(games.hero_stats(grower_id)),
         matches=games.recent_matches(6, grower_id), styles=games.ARENA_STYLES,
-        fight_record=fights.record(grower_id, None, fights.kinds_for(not g.viewer)),
+        fight_record=fights.record(grower_id, None, fights.kinds_for(not g.viewer)), catches=usage.catches(grower_id),
         invites=invites.summary(grower_id), mine=_my_invite(grower_id) if g.user["id"] == grower_id and not g.viewer else None,
         passports=_passports(grower_id),
         inviter_candidates=[] if g.viewer else _inviter_candidates(grower_id),
@@ -1350,7 +1350,15 @@ def stats():
                            bracket=games.bracket(), champions=games.champions(8), records=games.records(games.leaderboard(None)),
                            moves=[k for k in ("punches", "pushes", "strikes") if any(r.get(k) for r in fighters)],
                            names={g["id"]: g["name"] for g in farm_db.list_growers()},
-                           fight_board=fights.board(days, fights.kinds_for(not g.viewer)), fight_grid=fights.grid(days, fights.kinds_for(not g.viewer)))
+                           fight_board=fights.board(days, fights.kinds_for(not g.viewer)), fight_grid=fights.grid(days, fights.kinds_for(not g.viewer)),
+                           catch_board=usage.catch_board(days), catch_kinds=usage.CATCHES)
+
+
+@app.route("/api/catches")
+def api_catches():
+    """What each hero tapped away on the 3D farm: frogs, bubbles, cows... (?days=7|30, default all time). Members only."""
+    days = request.args.get("days", type=int)
+    return jsonify({"board": usage.catch_board(days), "kinds": {k: {"emoji": e, "name": n, "did": d} for k, (e, n, d) in usage.CATCHES.items()}})
 
 
 # ---------- fights (fights.py): every hero's record against every other ----------

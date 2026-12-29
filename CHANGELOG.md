@@ -1,5 +1,14 @@
 # Changelog
 
+## Tap every surprise
+
+- **Everything that visits the 3D farm can be tapped away now**, not only the
+  frogs and bubbles: zombie cows, little aliens, saucers and other craft,
+  disco chickens and falling vegetables, each in its own way. The big saucer
+  takes five taps.
+- **Each hero's catches are counted**, by kind: on their page, on the
+  Leaderboards, and as a total in Numbers.
+
 ## Nevet in F-Droid
 
 - **Nevet's own F-Droid repository**: add it to F-Droid, Droid-ify or Neo

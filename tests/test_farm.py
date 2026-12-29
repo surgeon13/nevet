@@ -9,7 +9,7 @@ import threading
 
 import pytest
 
-from conftest import PASSWORD, nevet_app
+from conftest import PASSWORD, SEED, nevet_app
 
 playwright = pytest.importorskip("playwright.sync_api", reason="Playwright isn't installed") if not os.environ.get("CI") \
     else __import__("playwright.sync_api", fromlist=["sync_playwright"])
@@ -389,6 +389,18 @@ def test_holdem_phones_and_the_table_screen(server):
         browser.close()
 
 
+TAP_ONE = """() => {
+    var S = NevetFarm.surpriseStage(), r = NevetFarm.renderer.domElement.getBoundingClientRect(), list = S.targets(), n = list.length;
+    for (var i = 0; i < n; i++) {
+        var v = list[i].p.clone().project(NevetFarm.camera);
+        if (v.z > 1 || Math.abs(v.x) > 0.95 || Math.abs(v.y) > 0.95) continue;
+        var ok = S.tap({ clientX: r.left + (v.x + 1) / 2 * r.width, clientY: r.top + (1 - v.y) / 2 * r.height });
+        if (S.mine) return { tapped: ok, mine: S.mine, before: n, after: S.targets().length };          // (the big saucer needs five)
+    }
+    return null;
+}"""
+
+
 def test_surprises_play_out(server):
     """The farm's random events (the alien invasion, zombie cow waves, pink flying frogs, the bubble storm, the chicken
     disco, the vegetable rain, the golden unicorn with the news) run from start to end without a JavaScript error, say so in the banner, and clean up after
@@ -419,15 +431,12 @@ def test_surprises_play_out(server):
             if kind == "frogs":                                                       # they eat the leaves; tap one and it goes for a swim
                 page.evaluate("NevetFarm.simulate(6)")
                 assert page.evaluate("NevetFarm.plants.filter(function (p) { return p.eaten > 0; }).length") > 0
-                tapped = page.evaluate("""() => {
-                    var S = NevetFarm.surpriseStage(), a = S.play.state().aim;
-                    if (!a) return null;
-                    var v = new THREE.Vector3(a[0], a[1], a[2]).project(NevetFarm.camera), r = NevetFarm.renderer.domElement.getBoundingClientRect();
-                    return S.tap({ clientX: r.left + (v.x + 1) / 2 * r.width, clientY: r.top + (1 - v.y) / 2 * r.height });
-                }""")
-                assert tapped in (True, None)
-                if tapped:
-                    assert page.evaluate("NevetFarm.surprise().play.tapped") == 1
+            if kind != "unicorn":                                                     # everything can be tapped away, and it counts
+                page.evaluate("NevetFarm.simulate(%d)" % {"aliens": 7, "zombies": 0, "frogs": 0}.get(kind, 3))
+                got = page.evaluate(TAP_ONE)
+                assert got and got["tapped"] and got["mine"] == 1, (kind, got)
+                assert got["after"] < got["before"], (kind, got)
+                assert "1 by you" in page.locator(".farm-surprise small").inner_text()
             if kind == "unicorn":                                                     # the event on its banner; tap it for the event's card
                 assert s["play"]["title"] and page.locator(".farm-surprise .fs-go").is_visible()
                 page.evaluate("NevetFarm.simulate(4)")
@@ -453,6 +462,46 @@ def test_surprises_play_out(server):
         assert page.evaluate("NevetFarm.surprise().count") == 0
         assert page.evaluate("NevetFarm.surprise('frogs')") is True                    # (by hand it still works)
         assert not errors, errors
+        browser.close()
+
+
+def test_the_big_saucer_takes_five_taps_and_heroes_keep_count(server):
+    """Five taps on the big saucer and they all leave early; what a signed-in hero taps lands on their own page."""
+    import usage
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(args=GL)
+        page = browser.new_page(viewport={"width": 900, "height": 640})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(server + "/login")
+        page.fill("input[name=name]", "Dana") if page.locator("input[name=name]").is_visible() else \
+            page.locator(".picker-hero[data-name='Dana']").first.click()
+        page.fill("input[name=password]", PASSWORD)
+        page.locator("button[type=submit]").first.click()
+        page.wait_for_load_state()
+        before = usage.catches(SEED["ids"]["Dana"])
+        page.goto(f"{server}/farm?act=harvest&surprise=aliens&aliens=all")
+        page.wait_for_function("window.NevetFarm && NevetFarm.heroes && NevetFarm.heroes.length > 0", timeout=60000)
+        page.evaluate("NevetFarm.simulate(13)")
+        n = page.evaluate("""() => {
+            var S = NevetFarm.surpriseStage(), big = function () { return S.targets().filter(function (q) { return q.r === 5 && q.p.y > 14 && q.p.distanceTo(S.at) < 17; })[0]; };
+            for (var i = 0; i < 4; i++) big().hit();
+            if (S.mine || S.t > 20) return -1;
+            big().hit();
+            var early = S.t > 23.9;
+            S.targets().slice(0, 6).forEach(function (q) { q.hit(); });
+            return early ? S.mine : -2;
+        }""")
+        assert n >= 2
+        page.evaluate("NevetFarm.simulate(12)")
+        assert page.evaluate("NevetFarm.surprise().active") is None and not errors, errors
+        page.wait_for_timeout(800)                                                    # (sent as soon as it's over)
+        after = usage.catches(SEED["ids"]["Dana"])
+        assert after["total"] == before["total"] + n and after["today"] >= n and after["rank"]
+        page.goto(f"{server}/growers/{SEED['ids']['Dana']}")
+        assert "Saucers and other craft" in page.locator("#catches").inner_text()
+        page.goto(f"{server}/stats")
+        assert "Dana" in page.locator("#catches ~ .board-wrap").first.inner_text()
         browser.close()
 
 

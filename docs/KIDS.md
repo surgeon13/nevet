@@ -85,6 +85,10 @@ eat the leaves 🐸 (tap a frog and it flies off for a swim in the pond!),
 bubbles float everywhere 🫧 (tap them to pop them!), chickens have a disco
 🪩, and a little cloud rains vegetables 🥕🍅.
 
+**Tap everything!** 👆 Cows get cured, aliens get beamed home, chickens fly
+off and leave an egg, and vegetables land in the basket. The big saucer needs
+five taps! Your hero's page counts everything you caught.
+
 **A magic unicorn! 🦄** When a party or event is coming, a big white
 unicorn with a golden horn, a rainbow mane and sparkly wings flies over the
 farm on a rainbow, carrying a banner that says what it is and when. Tap

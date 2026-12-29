@@ -11,9 +11,11 @@ What's kept, per day (farm_db's tables):
   screen_hours(day, hour, seconds)                     everyone together: the hours of the day Nevet is busy.
   hero_looks(day, hero_id, seconds, visits)            time spent on each hero's own page, but not who was looking.
   usage_marks(day, grower_id, mark, count, best)       moments: trips into space (best: how far out), taps on
-                                                       event announcements (the bar over the brain, the unicorn).
+                                                       event announcements (the bar over the brain, the unicorn),
+                                                       and the farm's surprises each hero tapped (CATCHES).
 
-It stays on this Nevet: never shared with linked Nevets, never XP and never a race (no leaderboard of screen time).
+It stays on this Nevet: never shared with linked Nevets, never XP and never a race (no leaderboard of screen time; the
+frogs, cows and bubbles tapped on the farm are a game, so those do have one: catch_board).
 Everyone sees their own numbers and the farm's totals; admins see each person's (parents, their kids'). Deleting a
 hero for good deletes their numbers.
 
@@ -74,7 +76,17 @@ ENDPOINTS = {
     "tags_page": "tags", "tags_print": "tags", "tag_landing": "tags",
     "account": "settings", "recycle_bin": "settings", "logs_page": "settings", "settings_page": "settings",
 }
-MARKS = {"space", "herald"}     # (herald: a tap on an event announcement)
+# the farm's surprises, tapped (farm3d.js, S.caught): kind -> (emoji, what they are, what the hero did). Marks "tap.<kind>"
+CATCHES = {
+    "frogs": ("🐸", "Flying frogs", "sent to the pond"),
+    "bubbles": ("🫧", "Bubbles", "popped"),
+    "cows": ("🐄", "Zombie cows", "cured"),
+    "aliens": ("👽", "Little aliens", "beamed home"),
+    "ufos": ("🛸", "Saucers and other craft", "chased off"),
+    "chickens": ("🐔", "Disco chickens", "sent flying"),
+    "veg": ("🥕", "Falling vegetables", "caught"),
+}
+MARKS = {"space", "herald"} | {f"tap.{k}" for k in CATCHES}     # (herald: a tap on an event announcement)
 SPACE_LEVEL_NAMES = ["Over the farm", "Into the clouds", "Above the clouds", "The sky turns dark", "The edge of space",
                      "Where the space station flies", "Planet Nevet", "Planet Nevet and the Moon", "The inner planets",
                      "The Solar System", "Among the stars", "The Milky Way"]      # (NevetSpace.levels, in order)
@@ -146,7 +158,7 @@ def clean(data, guest=False):
                 looks[hid] = s
         for k, v in (data.get("m") or {}).items() if isinstance(data.get("m"), dict) else ():
             if k in MARKS and isinstance(v, dict):
-                n = _int(v.get("n"), 0, 50)
+                n = _int(v.get("n"), 0, 400 if k.startswith("tap.") else 50)      # (fast fingers in 30 seconds)
                 best = _int(v.get("best"), 0, SPACE_LEVELS - 1) if k == "space" and v.get("best") is not None else None
                 if n or best is not None:
                     marks[k] = (n, best)
@@ -274,7 +286,7 @@ def summary(days=30, me=None, admin=False):
         "hours": [{"hour": h, "seconds": hours.get(h, 0)} for h in range(24)],
         "weekdays": [{"day": n, "seconds": s} for n, s in zip(("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"), weekdays)],
         "space_trips": mark_n.get("space", 0), "space_best": space_best,
-        "herald_taps": mark_n.get("herald", 0),
+        "herald_taps": mark_n.get("herald", 0), "catches": sum(n for m, n in mark_n.items() if m.startswith("tap.")),
     }
     top_h = max(out["hours"], key=lambda r: r["seconds"]) if total else None
     out["busiest_hour"] = top_h["hour"] if top_h and top_h["seconds"] else None
@@ -316,6 +328,37 @@ def _streak(days):
         n += 1
         d -= timedelta(days=1)
     return n
+
+
+def _catch_rows(days, grower_id=None):
+    conn = farm_db.get_conn()
+    rows = conn.execute("SELECT m.grower_id, g.name, m.mark, SUM(m.count) FROM usage_marks m JOIN growers g ON g.id = m.grower_id "
+                        "WHERE g.deleted_at IS NULL AND m.mark LIKE 'tap.%' AND m.day >= ?" + (" AND m.grower_id = ?" if grower_id else "") +
+                        " GROUP BY m.grower_id, m.mark", (_since(days), *([grower_id] if grower_id else []))).fetchall()
+    conn.close()
+    return [(gid, name, mark[4:], n) for gid, name, mark, n in rows if n and mark[4:] in CATCHES]
+
+
+def catch_board(days=None):
+    """Everyone's catches on the 3D farm, most first: [{id, name, total, kinds: {kind: n}, rank}]."""
+    per = {}
+    for gid, name, kind, n in _catch_rows(days):
+        p = per.setdefault(gid, {"id": gid, "name": name, "total": 0, "kinds": {}})
+        p["kinds"][kind] = n
+        p["total"] += n
+    out = sorted(per.values(), key=lambda p: (-p["total"], p["name"].lower()))
+    for p in out:                                      # (the same number, the same place)
+        p["rank"] = 1 + sum(1 for q in out if q["total"] > p["total"])
+    return out
+
+
+def catches(grower_id):
+    """One hero's catches, all time: {"total", "today", "rank", "kinds": [{kind, emoji, name, did, n}]}, most first."""
+    mine = {kind: n for _g, _n, kind, n in _catch_rows(None, grower_id)}
+    rank = next((p["rank"] for p in catch_board() if p["id"] == grower_id), None)
+    kinds = [dict(kind=k, emoji=e, name=name, did=did, n=mine[k]) for k, (e, name, did) in CATCHES.items() if mine.get(k)]
+    return {"total": sum(mine.values()), "today": sum(r[3] for r in _catch_rows(1, grower_id)), "rank": rank,
+            "kinds": sorted(kinds, key=lambda k: -k["n"])}
 
 
 def features(days=30, admin=False):

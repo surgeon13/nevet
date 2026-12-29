@@ -122,3 +122,21 @@ def test_a_deleted_hero_takes_their_numbers(admin):
     farm_db.purge_hero(gid)
     for t, col in (("screen_time", "grower_id"), ("usage_marks", "grower_id"), ("hero_looks", "hero_id")):
         assert rows(f"SELECT COUNT(*) FROM {t} WHERE {col} = ?", (gid,)) == [(0,)]
+
+
+def test_surprises_tapped_on_the_farm_are_counted_for_each_hero(member, admin, guest):
+    send = lambda c, m: c.post("/api/time", json={"m": m}, headers={"X-CSRF-Token": "test-token"})
+    dana, michael = SEED["ids"]["Dana"], SEED["ids"]["Michael"]
+    had = {i: usage.catches(i)["total"] for i in (dana, michael)}
+    send(member, {"tap.frogs": {"n": 7}, "tap.cows": {"n": 2}, "tap.dragons": {"n": 9}})
+    send(member, {"tap.frogs": {"n": 99999}})                                     # (no more than fast fingers can do)
+    send(admin, {"tap.bubbles": {"n": 3}})
+    send(guest, {"tap.frogs": {"n": 5}})                                          # guests can play, but nobody's name is on it
+    c = usage.catches(dana)
+    assert c["total"] == had[dana] + 409 and {k["kind"] for k in c["kinds"]} >= {"frogs", "cows"} and c["kinds"][0]["kind"] == "frogs"
+    board = member.get("/api/catches").get_json()["board"]
+    assert [r["name"] for r in board if r["id"] in (dana, michael)] == ["Dana", "Michael"] and board[0]["rank"] == 1
+    assert sum(r["total"] for r in board) == sum(usage.catches(r["id"])["total"] for r in board)
+    assert guest.get("/api/catches").status_code != 200
+    assert "Flying frogs" in member.get(f"/growers/{dana}").get_data(as_text=True)
+    assert "Caught on the farm" in member.get("/stats").get_data(as_text=True) and "tapped away" in member.get("/numbers").get_data(as_text=True)

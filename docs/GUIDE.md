@@ -603,6 +603,25 @@ farm, with a banner to say what:
 - 🦄 **The magic unicorn** brings the news of an event (below), only
   when there are events.
 
+**Tap them!** 👆 Everything that visits can be tapped, and goes away in its
+own way:
+
+| Tap... | and... |
+|---|---|
+| 🐸 a frog | it flies off for a swim in the pond |
+| 🧟 a zombie cow | it's cured on the spot, lets out a rainbow and vanishes |
+| 👽 a little alien | it's beamed straight back up |
+| 🛸 a saucer, orb or other craft | it zips off into the sky. The big saucer takes **five** taps: then they all go home early and leave the pumpkins |
+| 🫧 a bubble | it pops |
+| 🐔 a chicken | it flaps away and leaves an egg |
+| 🥕 a vegetable | it's caught, even in the air, and goes in the basket |
+
+The banner counts yours as you go. They're also added up for the hero who's
+signed in: **Caught on the farm** on the hero's page (each kind, today, and
+all time), everyone's on the **Leaderboards**, and the farm's total in
+**Numbers**. It's just for fun: no XP. Guests can tap too, but aren't
+counted. (The unicorn stays: tapping it opens the event.)
+
 The creatures are big enough to see easily on a phone (cows, aliens,
 frogs, chickens and vegetables are all bigger now), they come in where
 the camera can see them, and the speech bubbles stay the same readable

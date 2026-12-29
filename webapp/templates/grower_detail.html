@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui with context %}
 {% import "_fights.html" as fx with context %}
+{% import "_catches.html" as ct with context %}
 {% block title %}{{ hero.name }}{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='fights.css') }}">{% endblock %}
 {% block content %}
@@ -168,6 +169,7 @@
 </section>
 
 {% if fight_record %}{{ fx.fight_panel(fight_record, hero, is_me) }}{% endif %}
+{{ ct.catch_panel(catches, hero, is_me) }}
 
 {% if mine %}
 <section class="panel panel-wide">{% include "_invite_card.html" %}</section>

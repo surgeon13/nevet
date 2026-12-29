@@ -1,0 +1,27 @@
+{# The farm's surprises each hero tapped away (usage.CATCHES): one hero's (catch_panel) and everyone's (catch_everyone). #}
+{% macro catch_panel(c, hero, is_me) %}
+<section class="panel panel-wide" id="catches">
+  <h3 class="panel-title">👆 Caught on the farm <span class="muted">· frogs, cows, saucers and other surprises</span></h3>
+  {% if c.total %}
+  <p><b>{{ '{:,}'.format(c.total) }}</b> in all{% if c.today %} · {{ c.today }} today{% endif %}{% if c.rank %} · <a href="{{ url_for('stats') }}#catches">#{{ c.rank }} on this Nevet</a>{% endif %}</p>
+  <div class="fx-kinds">
+    {% for k in c.kinds %}<span class="fx-kind"><span aria-hidden="true">{{ k.emoji }}</span> {{ k.name }} <b>{{ '{:,}'.format(k.n) }}</b> <small>{{ k.did }}</small></span>{% endfor %}
+  </div>
+  {% else %}
+  <p class="muted">Nothing yet. When something funny happens on the <a href="{{ url_for('farm_page') }}">3D farm</a>, {{ 'tap the creatures' if is_me else hero.name + ' can tap the creatures' }} to make them go away.</p>
+  {% endif %}
+</section>
+{% endmacro %}
+
+{% macro catch_everyone(board, kinds, when) %}
+<h3 class="lb-section" id="catches">👆 Caught on the farm</h3>
+{% if board %}
+<p class="muted" style="margin-top: 0;">The frogs, cows, saucers and other surprises each hero tapped away on the 3D farm · {{ when }}. Just for fun: no XP.</p>
+<div class="board-wrap"><table class="history-table board-table">
+  <tr><th>#</th><th>Hero</th><th>All</th>{% for k, v in kinds.items() %}<th title="{{ v[1] }} {{ v[2] }}"><span aria-hidden="true">{{ v[0] }}</span><span class="sr-only">{{ v[1] }}</span></th>{% endfor %}</tr>
+  {% for r in board %}
+  <tr><td>{{ r.rank }}</td><td><a href="{{ url_for('grower_page', grower_id=r.id) }}#catches">{{ r.name }}</a></td><td><b>{{ '{:,}'.format(r.total) }}</b></td>{% for k in kinds %}<td>{{ '{:,}'.format(r.kinds[k]) if r.kinds.get(k) else '·' }}</td>{% endfor %}</tr>
+  {% endfor %}
+</table></div>
+{% else %}<p class="muted">Nobody has tapped a surprise on the <a href="{{ url_for('farm_page') }}">3D farm</a> {{ when }}.</p>{% endif %}
+{% endmacro %}

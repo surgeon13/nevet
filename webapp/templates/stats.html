@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "_fights.html" as fx with context %}
+{% import "_catches.html" as ct with context %}
 {% block title %}Nevet — Leaderboards{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='fights.css') }}">{% endblock %}
 {% block content %}
@@ -205,6 +206,8 @@
 {% else %}<p class="muted">No matches {{ lb.when }}.</p>{% endif %}
 
 {{ fx.fight_everyone(fight_board, fight_grid, lb.when) }}
+
+{{ ct.catch_everyone(catch_board, catch_kinds, lb.when) }}
 
 {% if recent %}
 <h3 class="lb-section">Latest</h3>
